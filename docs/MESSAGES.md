@@ -1,8 +1,8 @@
 # Public pages and messages
 
 A person can show a few lines about themselves, and two people who share a members-only community can
-write to each other. Both parts are behind `profiles` and `messages` in `src/features.ts`, and the beta
-and pilot builds never have them (`hasPeople`).
+write to each other. Both parts are behind `profiles` and `messages` in `src/features.ts`, on for staging and
+the main site; the beta and pilot builds never have them (`hasPeople`).
 
 Messages are encrypted twice. Inside is Olm, the double ratchet of Matrix, from the Matrix.org
 Foundation's `vodozemac` (Least Authority audited an earlier version in 2022). Outside is a layer of ours
@@ -51,6 +51,10 @@ A wants to write to B.
 5. Both write with `send(seq, envelope)`. What cannot be sent waits on the device. It is tried again at each look
    at the list, and the screens look when the connection is back (`catchUp` in `engine.ts`). Nothing tells the app that
    only the other person's server came back: the message then goes at the next look.
+6. A server gets 12 seconds to answer. One that gave no answer is left alone for two minutes, or until the person
+   taps "Try again" (`answered`, `askAgain` in `engine.ts`). Servers are asked before the lock of the store is taken,
+   so one that is silent holds up neither a screen nor what goes to others. Meanwhile the screens show what the
+   browser holds (`peekConversation`, `peekConversations`).
 
 A request with no answer may be written again after 7 days (`REQUEST_AGAIN_AFTER_DAYS`), whether it was
 deleted, lost or not read: the sender is told the same in each case. A request made for a key that
@@ -58,11 +62,13 @@ changed is made again after "Keep writing". One made for a device that changed, 
 versions old, is made again by itself, looked at once a session.
 
 If both write first, the person with the lower agent address accepts the other's request and only they
-deploy, also when they had deleted the other's earlier request. The higher address puts its own request
+deploy, also when they had deleted the other's earlier request. Two contracts for one thread: the lower id counts,
+but only until the other person has written in the first, so a second one can never take away what they said. The higher address puts its own request
 in the other inbox again, once a session, in case it was lost there. If two devices make the next epoch at once, the contract takes the first and the other reads again.
 
 The host reads and writes with the peer's node stopped. The peer needs the host's node up. While it is away the
-app shows the messages it keeps and those that wait (`hostAway`), in the order of the senders' clocks. Someone
+app shows the messages it keeps and those that wait (`hostAway`), in the order of the senders' clocks. A block changes nothing the other
+person can see: their app gets the same answers and the same guest as anyone's (`judgeRequest`, `takePointer`). Someone
 blocked can be unblocked only while the conversation can be read: its count says what stays hidden.
 
 A community that cannot be read is not the same as no community shared: the app then says it could not find out, and
@@ -118,15 +124,18 @@ it goes on in a new session, so no key is used twice.
 ## What a browser keeps, and the copy
 
 In IndexedDB, encrypted under a key that cannot be exported: one blob per person (root, device keys, sessions,
-pinned keys, counters, requests, outbox) and one row per message sent or opened. A pinned key is replaced only by
+pinned keys, counters, requests, outbox, names of the people written with) and one row per message sent or opened. A pinned key is replaced only by
 "Keep writing"; the key before it then opens only the epochs this device had seen under it. Sign-out clears
 every unsent draft in the tab but leaves the store; "Remove messages from this phone" empties it.
 
 Who chose a copy has a `Backup` contract on their own node. `copy.ts` adds what is new in the store after
 each look, encrypted under the root and bound to its contract and place. It holds words, never a device key or a
 session. On a new device the code brings them back up to the first chunk that is missing or moved, and the
-app says up to when. Without a copy, only new messages can be read there. "Start again" makes a new key: an old
-copy cannot be opened with it, and a browser opened with the new code stops adding to the old copy.
+app says up to when. Without a copy, only new messages can be read there.
+What could not be done about the copy at the time (read it, start it, stop it) stays in the store as `toRestore` or
+`wantCopy` and is done at the next look; the pages say that the copy can't be reached. "Start again" makes a new key: an old
+copy cannot be opened with it, and a browser opened with the new code stops adding to the old copy. The pinned keys of others stay. Cut off before the
+new key reached the card, the new code finishes it in that browser (`unpublished`); elsewhere the old code still counts.
 
 "Start again" sets aside every conversation the node holds, and each opens again when the person accepts it. Turning
 messages on in a browser that holds no key does the same, because the key of before may be lost. Where a conversation's
@@ -139,10 +148,17 @@ at the first look that can read it.
 - Anyone who can find your profile can see that you take messages, and can see when someone leaves you
   a request, not who.
 - The server that keeps a conversation can see when you open Gloki and when you open that conversation.
+- So can the server of any fellow member who leaves an address in your inbox, with an app of their own: your app
+  goes there to join. It cannot refuse without showing whom you blocked.
+- The device record and its number are public: anyone with your card's address can see that you changed phones.
 - A request card whose sender's name the app does not hold reads their profile from their server,
   unsigned: that server sees a read from the reader's address.
 - A block hides a person from you. It does not hide you from them or remove what they sent.
 - Nothing can be deleted from a server's records, and the person written to can copy what was sent.
+- A new phone holds no pinned keys: it takes each key as it stands on the other person's card, and numbers compared
+  before have to be compared again.
+- Two members can use the same name, and the app does not tell them apart. While a person's server is away the
+  app shows the name it last had for them, and "A member" where it never had one.
 - An unlocked phone in other hands shows what is stored on it.
 - With a copy, whoever has the code and the node's records can read what is in it.
 - The first messages, before the other person's first answer, can be opened by someone who takes the reader's

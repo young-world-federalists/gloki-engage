@@ -6,6 +6,7 @@ import PhotoPicker from '../../identity/PhotoPicker';
 import { type DigitalAgent } from '../../identity/agent/digitalAgentStore';
 import { COUNTRIES, OTHER_COUNTRY, getCountryName } from '../../../utils/countries';
 import { LANGUAGE_OPTIONS } from '../../../utils/languages';
+import { nodeReads } from '../../../utils/nodeReads';
 import styles from './steps.module.scss';
 
 interface AgentFields {
@@ -160,7 +161,7 @@ const AgentStep: React.FC<Props> = ({ agent, onContinue, onBack, saving, failed,
       <div className={styles.know}>
         <p>{t('onboarding.agent.visible', 'Anyone can see your name, photo and country.')}</p>
         {isBeta && (
-          <p>{t('beta.node.know.read', 'Whoever runs your node can read what you store on it. It is not encrypted yet.')}</p>
+          <p>{nodeReads(t)}</p>
         )}
       </div>
 

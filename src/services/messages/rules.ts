@@ -1,7 +1,7 @@
 // The decisions of the message protocol (docs/MESSAGES.md), with no node, no
 // store and no screen in them, so that each can be tested (rules.test.ts). The
 // engine reads what they ask about and does what they answer.
-import type { CanWrite, ConversationLine, Delivery } from './types.ts';
+import type { CanWrite, ConversationLine, ConversationView, Delivery } from './types.ts';
 
 /** Who may send a first message: people in a community the reader is in that is for members only. */
 const REQUESTS_FROM = 'membersOnly';
@@ -170,8 +170,10 @@ export type RequestAction = 'show' | 'ignore' | 'accept-now' | 'wait' | 'resend-
  * `show` and `accept-now` still need the request's signature and text to open.
  */
 export function judgeRequest(f: Intake): RequestAction {
-  if (same(f.me, f.from) || f.blocked || f.foreignThread) return 'ignore';
+  if (same(f.me, f.from) || f.foreignThread) return 'ignore';
+  // Before `blocked`: an address that stops coming would tell them they are.
   if (f.hosted) return 'resend-pointer';
+  if (f.blocked) return 'ignore';
   if (f.joined || f.community === null) return 'ignore';
   // Writing to someone whose request was deleted is choosing to talk: it goes before `declined`.
   if (f.ownRequestOpen) return f.me.toLowerCase() < f.from.toLowerCase() ? 'accept-now' : 'wait';
@@ -329,6 +331,18 @@ export function keptLines(
     out.push(row.text === undefined ? { ...base, failed: 'cannot-open' } : { ...base, text: row.text });
   }
   return out;
+}
+
+/**
+ * A view already on screen, brought up to date from this browser's store alone
+ * while the node is asked: what waits, and what of the reader's own went since.
+ */
+export function withWaiting(view: ConversationView, now: ConversationView): ConversationView {
+  const waits = (l: ConversationLine) => l.kind === 'message' && l.delivery !== 'sent';
+  const lines = view.lines.filter((l) => !waits(l));
+  const seqOf = (l: ConversationLine) => (l.id.startsWith('me:') ? Number(l.id.slice(3)) : 0);
+  const newest = lines.reduce((most, l) => Math.max(most, seqOf(l)), 0);
+  return { ...view, lines: [...lines, ...now.lines.filter((l) => waits(l) || (l.kind === 'message' && seqOf(l) > newest))] };
 }
 
 /**

@@ -2,6 +2,7 @@ import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'reac
 import { Button } from '../shared';
 import { useT } from '../../i18n';
 import { useDraft } from '../../hooks/useDraft';
+import { isBlank } from '../../utils/plainText';
 import { useAppSelector } from '../../store/hooks';
 import { useFailure } from '../../hooks/useFailure';
 import { send } from '../../services/messages';
@@ -104,7 +105,7 @@ const Composer: React.FC<{ peer: string; name: string; onSent: () => void }> = (
     e.preventDefault();
     const written = draft.value;
     const text = written.trim();
-    if (!text || over || sending) return;
+    if (isBlank(text) || over || sending) return;
     setSending(true);
     try {
       await send(peer, text);
@@ -144,7 +145,7 @@ const Composer: React.FC<{ peer: string; name: string; onSent: () => void }> = (
           aria-invalid={over || undefined}
           aria-describedby={`${id}-count`}
         />
-        <Button type="submit" disabled={!draft.value.trim() || over} loading={sending}>
+        <Button type="submit" disabled={isBlank(draft.value) || over} loading={sending}>
           {t('people.messages.send', 'Send')}
         </Button>
       </div>

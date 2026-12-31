@@ -30,7 +30,7 @@ const fr: Dictionary = {
   'people.profile.open': 'Ouvrir ma page publique',
   'people.profile.on': 'Activée. Les personnes de vos communautés peuvent ouvrir votre page.',
   'people.profile.off': 'Désactivée. Les gens voient votre nom, votre photo et votre pays, comme aujourd’hui.',
-  'people.profile.intro': 'Ajoutez quelques lignes sur vous et jusqu’à 3 liens. Les personnes de vos communautés peuvent ouvrir votre page. Toute autre personne qui obtient son adresse peut aussi la lire, sans se connecter.',
+  'people.profile.intro': 'Ajoutez quelques lignes sur vous et jusqu’à 3 liens. Les personnes de vos communautés peuvent ouvrir votre page. Elle n’est pas privée : votre serveur la montre à toute personne qui la demande, sans connexion.',
   'people.profile.never': 'Jamais montrés : vos communautés, vos votes, ce que vous avez écrit, qui s’est porté garant de vous.',
   'people.profile.later': 'Vous pourrez la masquer plus tard. Les copies que des personnes ont enregistrées resteront, et votre propre serveur garde l’ancien texte dans ses registres.',
   'people.profile.aboutLabel': 'À propos de vous',
@@ -55,6 +55,7 @@ const fr: Dictionary = {
   'people.home.messages.other': '{n} nouveaux messages',
   'people.keeps.opens': 'Le serveur qui garde une conversation peut voir quand vous ouvrez Gloki et quand vous ouvrez cette conversation.',
   'people.keeps.backup': 'Une copie chiffrée de vos messages, si vous avez choisi d’en garder une.',
+  'people.about.notYet': 'Pas encore fait : à part les messages, ce que vous enregistrez n’est pas chiffré, donc quiconque fait fonctionner votre nœud peut le lire. Une clé d’accès perdue ne peut pas être récupérée. Le logiciel n’a pas eu d’audit de sécurité.',
 };
 
 export default fr;

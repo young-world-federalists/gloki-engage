@@ -2,6 +2,7 @@
 // Nothing in the ballot, issue or pilot code imports this, nor the reverse.
 export {
   accept,
+  askAgain,
   block,
   canWriteTo,
   decline,
@@ -10,14 +11,19 @@ export {
   dropWaiting,
   forgetHere,
   keepWriting,
+  knownNames,
   listBlocked,
   listConversations,
   listRequests,
+  listSent,
   markRead,
   onChange,
   openHere,
   openWithCode,
+  peekConversation,
+  peekConversations,
   readConversation,
+  rememberName,
   retry,
   safetyCode,
   send,
@@ -44,4 +50,5 @@ export type {
   MessageRequest,
   MessagesStatus,
   SafetyCode,
+  SentRequest,
 } from './types';

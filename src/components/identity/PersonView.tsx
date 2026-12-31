@@ -5,6 +5,7 @@
 import React from 'react';
 import { CountryFlag, PersonFigure } from '../shared';
 import { SmartImage } from '../shared/connectivity';
+import { isBlank, withoutTurns } from '../../utils/plainText';
 import { safePhoto } from '../../utils/safePhoto';
 import { webLinks } from './webLinks';
 import styles from './PersonPage.module.scss';
@@ -35,7 +36,7 @@ const PersonView: React.FC<PersonViewProps> = ({ name, photo, country, about = '
           {country && <CountryFlag code={country} showName />}
         </div>
       </div>
-      {about.trim() !== '' && <p className={styles.about} dir="auto">{about}</p>}
+      {!isBlank(about) && <p className={styles.about} dir="auto">{withoutTurns(about)}</p>}
       {shown.length > 0 && (
         <ul className={styles.links} role="list">
           {shown.map((url, i) => (

@@ -246,8 +246,12 @@ function regionNames(locale: string): Intl.DisplayNames | null {
 
 export function getCountryName(code: string, locale?: string): string {
   if (locale && code !== 'OTHER') {
-    const localized = regionNames(locale)?.of(code);
-    if (localized && localized !== code) return localized;
+    try {
+      const localized = regionNames(locale)?.of(code);
+      if (localized && localized !== code) return localized;
+    } catch {
+      // Not the shape of a country code: a profile can hold any text, and one must not take a list down.
+    }
   }
   return getCountryByCode(code).name;
 }

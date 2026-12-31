@@ -1,6 +1,7 @@
 import { getStoredLocale, translate, type Locale } from '../i18n';
 import { currentAgent } from '../services/ibc';
 import type { IProfile } from '../services/interfaces';
+import { isBlank, withoutTurns } from './plainText';
 
 type Profile = Partial<IProfile> | null | undefined;
 
@@ -13,12 +14,21 @@ export interface NameOptions {
   midSentence?: boolean;
 }
 
+/** Longer than any name people go by: one of hundreds of letters would push the buttons off a screen. */
+const MOST_LETTERS = 60;
+
+/** A name as it may stand among the app's own words: it turns no text around, shows something and ends. */
+function plainName(name: string): string {
+  const plain = withoutTurns(name).trim();
+  if (isBlank(plain)) return '';
+  const letters = [...plain];
+  return letters.length > MOST_LETTERS ? `${letters.slice(0, MOST_LETTERS).join('').trim()}…` : plain;
+}
+
 /** The name a person chose to show: their public name or pseudonym, else first
  *  and last name, else ''. */
 export function publicNameFor(profile: Profile): string {
-  const pseudonym = profile?.displayName?.trim();
-  if (pseudonym) return pseudonym;
-  return `${profile?.firstName ?? ''} ${profile?.lastName ?? ''}`.trim();
+  return plainName(profile?.displayName ?? '') || plainName(`${profile?.firstName ?? ''} ${profile?.lastName ?? ''}`);
 }
 
 /**

@@ -26,7 +26,7 @@ const MessagesSettings: React.FC = () => {
   const [blocked, setBlocked] = useState<string[] | null>(null);
   const nameOf = usePeerName(blocked ?? []);
   const [busy, setBusy] = useState(false);
-  const [copy, setCopyShown] = useState<DeviceNotice['copy'] | null>(null);
+  const [copy, setCopyShown] = useState<DeviceNotice['copy'] | 'waits' | null>(null);
   const [pending, setPending] = useState<TurningOn | null>(null);
   const again = useStartAgain(setPending);
   const held = useHeldHere(status);
@@ -59,7 +59,7 @@ const MessagesSettings: React.FC = () => {
     if (!copyKnown) return;
     const load = () => {
       if (on) void loadBlocked();
-      deviceNotice().then((n) => setCopyShown(n.copy), () => undefined);
+      deviceNotice().then((n) => setCopyShown(n.copyWaits ? 'waits' : n.copy), () => undefined);
     };
     load();
     return onChange(load);
@@ -99,7 +99,7 @@ const MessagesSettings: React.FC = () => {
     const yes = await showConfirm(
       forGood
         ? t('people.messages.forgetBodyOff', 'The messages on this phone will be gone for good. If you kept a copy, it can\u2019t be opened after this.')
-        : copy === 'on' || copy === 'stopped'
+        : copy === 'on' || copy === 'stopped' || copy === 'waits'
           ? t('people.messages.forgetBody', 'You will need your code to use messages here again. Only what is in your copy comes back with it.')
           : t('people.messages.forgetBodyNoCopy', 'You keep no copy, so the messages on this phone are gone for good. You will need your code to use messages here again.'),
       { title: t('people.messages.forgetTitle', 'Remove messages from this phone?'), confirmLabel: t('people.messages.remove', 'Remove'), destructive: true },
@@ -120,7 +120,7 @@ const MessagesSettings: React.FC = () => {
 
   const onTurnOff = async () => {
     const yes = await showConfirm(
-      t('people.messages.turnOffBody', 'Nobody can send you new messages or requests. What was already sent stays on the servers.'),
+      t('people.messages.turnOffBody', 'Nobody can send you new messages or requests. What was already sent stays on the servers. If you turn messages on again on another phone, you get a new code, and your copy can\u2019t be opened there.'),
       { title: t('people.messages.turnOffTitle', 'Turn off messages?'), confirmLabel: t('people.messages.turnOff', 'Turn off'), destructive: true },
     );
     if (yes) await act(turnOff, 'people.messages.turnOffFailed', 'Messages were not turned off. {detail}');
@@ -170,16 +170,19 @@ const MessagesSettings: React.FC = () => {
           <p className={styles.body}>
             {copy === 'on' && t('people.messages.copyOn', 'You keep an encrypted copy on your server. Your messages come back on a new phone with your code. Someone with your code and access to your server could read them.')}
             {copy === 'stopped' && t('people.messages.copyStopped', 'New messages are not copied. What was copied before can still come back with your code.')}
+            {copy === 'waits' && t('people.messages.copyWaits', 'Your copy can\u2019t be reached right now. Gloki tries again each time you open your messages.')}
             {copy === 'none' && t('people.messages.copyOff', 'You keep no copy. If this phone\u2019s data is cleared, your messages are gone and your code cannot bring them back.')}
           </p>
           <p className={styles.note}>
             {t('people.messages.copyBoth', 'The people you write to choose for their own copy. Messages a phone had not yet read when it lost its data are gone either way.')}
           </p>
-          <div className={styles.actions}>
-            <Button variant="secondary" disabled={busy} onClick={() => void onCopy()}>
-              {copy === 'on' ? t('people.messages.copyStop', 'Stop the copy') : t('people.messages.copyYes', 'Keep an encrypted copy on my server')}
-            </Button>
-          </div>
+          {copy !== 'waits' && (
+            <div className={styles.actions}>
+              <Button variant="secondary" disabled={busy} onClick={() => void onCopy()}>
+                {copy === 'on' ? t('people.messages.copyStop', 'Stop the copy') : t('people.messages.copyYes', 'Keep an encrypted copy on my server')}
+              </Button>
+            </div>
+          )}
         </section>
       )}
       <section className={styles.section}>
@@ -201,8 +204,11 @@ const MessagesSettings: React.FC = () => {
       </section>
       <section className={styles.section}>
         <h2>{t('people.messages.thisPhone', 'This phone')}</h2>
-        <div className={styles.actions} ref={focusMainOnLeave}>
-          {forget}
+        <div className={styles.actions} ref={focusMainOnLeave}>{forget}</div>
+      </section>
+      <section className={styles.section}>
+        <h2>{t('people.messages.allDevices', 'On all your devices')}</h2>
+        <div className={styles.actions}>
           <Button variant="destructive" aria-disabled={busy || undefined} onClick={() => { if (!busy) void onTurnOff(); }}>{t('people.messages.turnOffAll', 'Turn off messages')}</Button>
         </div>
       </section>

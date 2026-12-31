@@ -101,6 +101,7 @@ const SaveCode: React.FC<{ pending: TurningOn; onDone: () => void }> = ({ pendin
         <span>{t('people.messages.saved', 'I saved it')}</span>
       </label>
       <CopyChoice value={copy} onChange={setCopy} />
+      <p className={styles.note}>{t('people.messages.codeAfter', 'The code works once you tap Continue.')}</p>
       <div className={styles.actions}>
         <Button fullWidth disabled={!saved || copy === null} loading={busy} onClick={onContinue}>
           {t('people.messages.continue', 'Continue')}

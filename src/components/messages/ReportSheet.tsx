@@ -4,9 +4,14 @@ import { useI18n } from '../../i18n';
 import { block } from '../../services/messages';
 import { formatDateTime } from '../../utils/formatDateTime';
 import { focusMain } from '../../utils/focusMain';
+import { withoutTurns } from '../../utils/plainText';
 import { CONTACT_EMAIL } from '../identity/projectLinks';
 import { useSheetFailure } from './useSheetFailure';
 import styles from './Messages.module.scss';
+
+// Every line of theirs starts with "> ", so that none passes for a line of the report. Half a character
+// (another node can send one) cannot stand in a link.
+const quoted = (text: string): string => withoutTurns(text).replace(/\p{Surrogate}/gu, '\uFFFD').replace(/^/gm, '> ');
 
 // A longer email link is cut off or ignored by some phones: copying is the way then.
 const MAILTO_LIMIT = 1800;
@@ -48,7 +53,7 @@ const ReportSheet: React.FC<ReportSheetProps> = ({ peer, name, lines, onClose, o
     '',
     ...items
       .filter((l) => ticked.has(l.id))
-      .map((l) => `[${formatDateTime(l.at, locale)}] ${l.mine ? t('people.messages.reportMe', 'Me') : name}:\n${l.text}\n`),
+      .map((l) => `[${formatDateTime(l.at, locale)}] ${l.mine ? t('people.messages.reportMe', 'Me') : name}:\n${quoted(l.text)}\n`),
   ].join('\n');
   const mailto = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(report)}`;
   const tooLong = mailto.length > MAILTO_LIMIT;
@@ -126,7 +131,7 @@ const ReportSheet: React.FC<ReportSheetProps> = ({ peer, name, lines, onClose, o
                   <span className={styles.meta}>
                     {line.mine ? t('people.messages.you', 'You') : name}, {formatDateTime(line.at, locale)}
                   </span>
-                  <p className={styles.text}>{line.text}</p>
+                  <p className={styles.text}>{withoutTurns(line.text)}</p>
                 </span>
               </label>
             </li>

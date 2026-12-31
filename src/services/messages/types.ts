@@ -85,6 +85,16 @@ export interface DeviceNotice {
   restored: { until: number; whole: boolean } | null;
   /** Whether an encrypted copy is kept. `stopped`: nothing is added, and what is in it can still come back. */
   copy: 'none' | 'on' | 'stopped';
+  /** The copy could not be started, stopped or read yet: it is tried again at each look. */
+  copyWaits: boolean;
+}
+
+/** A first message of the reader's own that nobody answered yet. */
+export interface SentRequest {
+  to: string;
+  at: number;
+  /** It reached the other person's server. */
+  delivered: boolean;
 }
 
 export interface SafetyCode {

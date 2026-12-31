@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { useT } from '../i18n';
 import { useToast } from '../components/shared/useToast';
-import { errorText, reportError } from '../services/errorText';
+import { failureText, reportError } from '../services/errorText';
 
 /**
  * What a button press does when it fails and the screen has no error slot of
@@ -13,7 +13,8 @@ import { errorText, reportError } from '../services/errorText';
  *   const fail = useFailure();
  *   ...catch (err) { fail('ChatTopic', err, 'chat.sendFailed', 'Your message was not sent. {detail}'); }
  *
- * `{detail}` in the sentence is filled with one plain sentence about the cause.
+ * `{detail}` in the sentence is filled with one plain sentence about the cause. Where nobody
+ * knows whether it went through, that sentence stands alone (failureText).
  */
 export function useFailure(): (tag: string, err: unknown, key: string, sentence: string) => void {
   const t = useT();
@@ -21,7 +22,7 @@ export function useFailure(): (tag: string, err: unknown, key: string, sentence:
   return useCallback(
     (tag, err, key, sentence) => {
       reportError(tag, err);
-      toast.show({ tone: 'error', message: t(key, sentence, { detail: errorText(err, t) }) });
+      toast.show({ tone: 'error', message: failureText(err, t, (detail) => t(key, sentence, { detail })) });
     },
     [t, toast],
   );

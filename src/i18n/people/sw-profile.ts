@@ -30,7 +30,7 @@ const sw: Dictionary = {
   'people.profile.open': 'Fungua ukurasa wangu wa umma',
   'people.profile.on': 'Umewashwa. Watu walio katika jumuiya zako wanaweza kufungua ukurasa wako.',
   'people.profile.off': 'Umezimwa. Watu wanaona jina, picha na nchi yako, kama ilivyo sasa.',
-  'people.profile.intro': 'Ongeza mistari michache kukuhusu na viungo visivyozidi 3. Watu walio katika jumuiya zako wanaweza kufungua ukurasa wako. Mtu mwingine yeyote anayepata anwani yake anaweza pia kuusoma, bila kuingia.',
+  'people.profile.intro': 'Ongeza mistari michache kukuhusu na viungo visivyozidi 3. Watu walio katika jumuiya zako wanaweza kufungua ukurasa wako. Si wa faragha: seva yako inauonyesha kwa yeyote anayeuomba, bila kuingia.',
   'people.profile.never': 'Havionyeshwi kamwe: jumuiya zako, kura zako, ulichoandika, waliokudhamini.',
   'people.profile.later': 'Unaweza kuuficha baadaye. Nakala ambazo watu wamehifadhi zitabaki, na seva yako mwenyewe hubaki na maandishi ya zamani kwenye kumbukumbu zake.',
   'people.profile.aboutLabel': 'Kukuhusu',
@@ -55,6 +55,7 @@ const sw: Dictionary = {
   'people.home.messages.other': 'Ujumbe mpya {n}',
   'people.keeps.opens': 'Seva inayohifadhi mazungumzo inaweza kuona unapofungua Gloki na unapofungua mazungumzo hayo.',
   'people.keeps.backup': 'Nakala ya ujumbe wako iliyosimbwa kwa njia fiche, ikiwa ulichagua kuiweka.',
+  'people.about.notYet': 'Bado hayajafanyika: isipokuwa ujumbe, unachohifadhi hakijasimbwa kwa njia fiche, kwa hiyo anayeendesha nodi yako anaweza kukisoma. Ufunguo wa kuingia uliopotea hauwezi kurejeshwa. Programu bado haijafanyiwa ukaguzi wa usalama.',
 };
 
 export default sw;

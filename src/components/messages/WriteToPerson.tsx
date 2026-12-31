@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Banner, Button, ErrorState, LoadingState, Modal } from '../shared';
 import { useI18n, useT } from '../../i18n';
 import { useDraft } from '../../hooks/useDraft';
+import { isBlank } from '../../utils/plainText';
 import { useAppSelector } from '../../store/hooks';
 import { useFailure } from '../../hooks/useFailure';
 import { canWriteTo, keepWriting, listRequests, onChange, retry, sendRequest, sentRequest, status } from '../../services/messages';
@@ -60,7 +61,7 @@ const RequestSheet: React.FC<{ peer: string; name: string; onClose: () => void; 
   const submit = async () => {
     const written = draft.value;
     const text = written.trim();
-    if (!text || over) return;
+    if (isBlank(text) || over) return;
     clear();
     setSending(true);
     try {
@@ -95,7 +96,7 @@ const RequestSheet: React.FC<{ peer: string; name: string; onClose: () => void; 
       footer={
         <>
           {failure && <Banner tone="error" className={styles.failure}>{failure}</Banner>}
-          <Button disabled={!draft.value.trim() || over} loading={sending} onClick={submit}>
+          <Button disabled={isBlank(draft.value) || over} loading={sending} onClick={submit}>
             {t('people.messages.send', 'Send')}
           </Button>
         </>

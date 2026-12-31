@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useT } from '../../i18n';
-import { errorText, reportError } from '../../services/errorText';
+import { failureText, reportError } from '../../services/errorText';
 
 /**
  * useFailure for a full screen sheet, which covers a toast: `failure` is the
@@ -12,7 +12,7 @@ export function useSheetFailure() {
   const fail = useCallback(
     (tag: string, err: unknown, key: string, sentence: string) => {
       reportError(tag, err);
-      setFailure(t(key, sentence, { detail: errorText(err, t) }));
+      setFailure(failureText(err, t, (detail) => t(key, sentence, { detail })));
     },
     [t],
   );

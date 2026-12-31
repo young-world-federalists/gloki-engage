@@ -89,7 +89,7 @@ const PageForm: React.FC<{ saved: PageText; onSaved: (next: PageText) => void }>
           : t('people.profile.off', 'Off. People see your name, photo and country, as today.')}
       </p>
       <div className={styles.explain}>
-        <p>{t('people.profile.intro', 'Add a few lines about you and up to 3 links. People in your communities can open your page. Anyone else who gets its address can read it too, without signing in.')}</p>
+        <p>{t('people.profile.intro', 'Add a few lines about you and up to 3 links. People in your communities can open your page. It is not private: your server shows it to anyone who asks for it, without signing in.')}</p>
         <p>{t('people.profile.never', 'Never shown: your communities, your votes, what you wrote, who vouched for you.')}</p>
         <p>{t('people.profile.later', 'You can hide it later. Copies that people saved will stay, and your own server keeps the old text in its records.')}</p>
       </div>

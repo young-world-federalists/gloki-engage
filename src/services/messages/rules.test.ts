@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildLines, canWriteTo, emptyNotes, isBlocked, isHidden, isPaused, judgeRequest, keptLines, keyChanged, keysForEpoch, lastShown,
   mayWriteAgain, mergeNotes, messageAt, parseNotes, pickConversation, replacedPin, sharedCommunity, threadTaken,
-  unreadCount, withBlock, wasSetAside, withDeclined, withPaused, withResumed, withUnblock, type Intake, type WriteFacts,
+  unreadCount, withBlock, wasSetAside, withDeclined, withPaused, withResumed, withUnblock, withWaiting, type Intake, type WriteFacts,
 } from './rules.ts';
 import { cardIdFrom, cardMarker, visibleLanguages, withMarkers } from '../people/marker.ts';
 
@@ -31,7 +31,7 @@ test('which request shows', () => {
   assert.equal(judgeRequest({ ...intake, from: H }), 'ignore');
   assert.equal(judgeRequest({ ...intake, joined: true }), 'ignore');
   assert.equal(judgeRequest({ ...intake, hosted: true, community: null }), 'resend-pointer');
-  assert.equal(judgeRequest({ ...intake, hosted: true, blocked: true }), 'ignore');
+  assert.equal(judgeRequest({ ...intake, hosted: true, blocked: true }), 'resend-pointer', 'as for anyone else: no answer would tell them');
 });
 
 test('when both wrote first, only the lower address accepts', () => {
@@ -234,4 +234,15 @@ test('a conversation set aside by its contract id, then by its thread, is opened
   assert.equal(isPaused(notes, thread), false);
   // A look that notes it again does not close it.
   assert.equal(isPaused(withPaused(notes, thread), thread), false);
+});
+
+test('a view on screen takes in what this browser knows since: what waits, and what went', () => {
+  const line = (id: string, text: string, delivery: 'sent' | 'sending' | 'waiting') =>
+    ({ kind: 'message' as const, id, mine: true, text, at: 1, delivery });
+  const view = { peer: H, thread: 't', canWrite: 'yes' as const, hasEarlier: true, stuck: false };
+  const shown = { ...view, lines: [line('me:1', 'a', 'sent'), line('x', 'b', 'sending')] };
+  const now = { ...view, hasEarlier: false, lines: [line('me:1', 'a', 'sent'), line('me:2', 'b', 'sent'), line('y', 'c', 'waiting')] };
+  const got = withWaiting(shown, now);
+  assert.deepEqual(got.lines.map((l) => l.id), ['me:1', 'me:2', 'y']);
+  assert.equal(got.hasEarlier, true);
 });

@@ -63,7 +63,7 @@ const DeviceNotices: React.FC<{ onCode: (pending: TurningOn) => void }> = ({ onC
   const { t, locale } = useI18n();
   const notice = useDeviceNotice();
   const again = useStartAgain(onCode);
-  if (!notice || (!notice.alarm && !notice.restored)) return null;
+  if (!notice || (!notice.alarm && !notice.restored && !notice.copyWaits)) return null;
   const { restored } = notice;
   const date = restored?.until ? formatDateTime(restored.until, locale) : '';
   return (
@@ -77,6 +77,11 @@ const DeviceNotices: React.FC<{ onCode: (pending: TurningOn) => void }> = ({ onC
             <Button variant="secondary" loading={again.busy} onClick={() => void again.ask()}>{t('people.messages.again', 'Start again')}</Button>
             <Button variant="ghost" onClick={() => void dismissNotices()}>{t('people.messages.wasMe', 'It was me')}</Button>
           </div>
+        </Banner>
+      )}
+      {notice.copyWaits && (
+        <Banner tone="warning">
+          <p className={styles.body}>{t('people.messages.copyWaits', 'Your copy can\u2019t be reached right now. Gloki tries again each time you open your messages.')}</p>
         </Banner>
       )}
       {!notice.alarm && restored && (
