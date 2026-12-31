@@ -161,6 +161,9 @@ Follow the steps above with these changes:
   name server other than 127.0.0.53 (`cat /etc/resolv.conf`) and it is on a
   denied address, add it to `IPAddressAllow`.
 
+`node1/` holds these steps as scripts for the machine that runs node1 and box1: install, Caddy
+(once the name points there), and a check that the walls hold.
+
 - **In step 5**, do not replace the Caddyfile: it serves the node and the box.
   Leave the other sites' logs as they are too. With no other `log` line in the
   file, the site's own log is called `log0`, so this throws away the push site's
