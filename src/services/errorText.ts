@@ -10,7 +10,7 @@
 // put on what they throw, and falls back to the wording of older throws.
 import type { TFunction } from '../i18n';
 
-export type ErrorKind = 'network' | 'windowClosed' | 'popupBlocked' | 'signedOut' | 'notFound' | 'alreadyVoted' | 'declined' | 'refused' | 'unsure' | 'noAnswer' | 'otherAccount' | 'clock' | 'generic';
+export type ErrorKind = 'network' | 'windowClosed' | 'popupBlocked' | 'signedOut' | 'notFound' | 'alreadyVoted' | 'declined' | 'refused' | 'unsure' | 'noAnswer' | 'otherAccount' | 'clock' | 'askLimit' | 'noFounder' | 'notFounder' | 'notStarted' | 'placeTaken' | 'tooLong' | 'generic';
 
 /** The codes thrown errors carry (`coded` below). */
 export type ErrorCode = 'blocked' | 'closed' | 'dismissed' | 'signed-out' | 'not-found' | 'refused' | 'unreachable' | 'no-answer' | 'other-account' | 'forum-not-open' | 'too-late' | 'time-ran-out' | 'clock';
@@ -70,10 +70,24 @@ const BY_CODE: Record<string, ErrorKind> = {
   clock: 'clock',
 };
 
+const OWN_WORDS: [RegExp, ErrorKind][] = [
+  [/You have asked as many people as you can/, 'askLimit'],
+  [/No founder is named yet/, 'noFounder'],
+  [/Only the named founder can start verification/, 'notFounder'],
+  [/Verification has not started/, 'notStarted'],
+  [/Someone else is being verified right now/, 'placeTaken'],
+  // Several contracts say it, of a text or an address.
+  [/(^|: )Too long$/, 'tooLong'],
+];
+
 export function errorKind(err: unknown): ErrorKind {
   const message = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
   // A vote that is already in is final: "try again" can never work, so it has its own sentence.
   if (/already voted/i.test(message)) return 'alreadyVoted';
+  // The verified list's own refusals (GlokiVerification.sol, ApplicationSettings.sol,
+  // verificationRegistry.ts): reloading the page changes nothing for any of them.
+  const known = OWN_WORDS.find(([words]) => words.test(message));
+  if (known) return known[1];
   const code = errorCode(err);
   if (code && BY_CODE[code]) return BY_CODE[code];
   if (WRONG_TIME.test(message)) return 'clock';
@@ -117,6 +131,18 @@ export function errorText(err: unknown, t: TFunction): string {
       return t('error.notFound', 'This was not found on the network. It may come from an older version of the app.');
     case 'alreadyVoted':
       return t('error.alreadyVoted', 'Your vote is already recorded. You cannot vote again.');
+    case 'askLimit':
+      return t('error.askLimit', 'You have asked 50 people, the most one person can ask at a time. Take back one of your requests under “People you asked”, then ask again.');
+    case 'noFounder':
+      return t('error.noFounder', 'The project team has not named the first person yet, so nobody can start.');
+    case 'notFounder':
+      return t('error.notFounder', 'Only the person the project team has named can start this, and that is not this account. Nothing was changed.');
+    case 'notStarted':
+      return t('error.notStarted', 'Nobody is verified on this network yet, so nobody can vouch for you. Come back once the project team has started.');
+    case 'placeTaken':
+      return t('error.placeTaken', 'Someone else is being verified now. While fewer than four people are verified, only one person can be verified at a time. Try again when the place is free.');
+    case 'tooLong':
+      return t('error.tooLong', 'A text or an address in this is longer than the network takes, so it was not saved.');
     case 'declined':
       return t('error.declined', 'You did not approve this in the window from your node, so it was not sent.');
     case 'refused':

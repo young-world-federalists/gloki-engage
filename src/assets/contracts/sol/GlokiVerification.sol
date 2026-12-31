@@ -12,10 +12,11 @@ pragma solidity ^0.8.24;
 //     own members must be able to check it;
 //   - anyone else who signs reads what concerns them (get_mine): their
 //     requests, the vouches they hold, the verified people they asked and,
-//     as the sequential phase's candidate whom a verified person has vouched
-//     for, everyone they must ask (asking alone opens nothing: anyone can
-//     ask); and, for agent ids they already know, whether each is verified
-//     (get_trust), which the app needs to show and apply a community's rules;
+//     as the sequential phase's candidate, everyone they must ask (a person
+//     is the candidate only once a verified person has vouched for them;
+//     asking alone opens nothing: anyone can ask); and, for agent ids they
+//     already know, whether each is verified (get_trust), which the app needs
+//     to show and apply a community's rules;
 //   - an unsigned read (the public copy) gets a count (get_summary).
 // A person finds a verified person to ask outside the app: that person gives
 // them their agent id (a link). This keeps the list from strangers. It hides
@@ -27,13 +28,23 @@ pragma solidity ^0.8.24;
 //   V == 1..3  sequential  one candidate at a time; every verified person
 //                          must vouch before register() accepts them.
 //   V >= 4     open        any requester; four vouches from verified people.
+// Anyone may ask in both. In the sequential phase the first vouch, not the
+// asking, makes a person the candidate, so a stranger can never take the one
+// place. Until the candidate registers or the steward resets them, nobody else
+// can be vouched for; other people's requests wait, untouched, and can be
+// answered as soon as the place is free. So in this phase every vouch is for
+// the candidate.
 //
 // Anyone may ask for a vouch, so no one's asking may stop another person's
-// read or write: what a person writes is short (MAX_NODE, MAX_ID), one person
-// asks at most MAX_ASKS people, a read answers at most PAGE requests and PAGE
-// vouches (the newest, near enough: an entry that goes is replaced by the last
-// one; the paged reads give the rest), no write walks other people's entries,
-// and what is dropped leaves the storage.
+// read or write: what a person writes is short (MAX_NODE, MAX_ID); one person
+// asks at most MAX_ASKS people at a time, and can take a request back; a read
+// answers at most PAGE requests and PAGE vouches, and the paged reads give the
+// rest; no write walks other people's entries; and what is dropped leaves the
+// storage. The requests a person reads are the newest that wait on them, in the
+// order they were made, and asking again makes a request the newest: a stranger
+// can bury one only by asking anew from PAGE accounts, and the candidate's
+// always shows. (The vouches are the newest near enough: one that goes is
+// replaced by the last.)
 contract GlokiVerification {
     uint256 private constant OPEN_THRESHOLD = 4;
     uint256 private constant MAX_NODE = 200; // bytes: a node's address
@@ -59,6 +70,12 @@ contract GlokiVerification {
         string status; // pending | approved | declined
     }
 
+    // The requests before and after one in its approver's line; zero = none.
+    struct Neighbours {
+        address older;
+        address newer;
+    }
+
     struct Vouch {
         address voucher;
         address requester;
@@ -79,7 +96,7 @@ contract GlokiVerification {
         address steward;
         uint256 verifiedCount;
         bool verified; // the reader is on the list: get_status answers them
-        bool candidateTaken; // sequential phase: someone is being verified
+        bool candidateTaken; // sequential phase: someone has a first vouch and is being verified
         bool candidate; // and it is the reader
         Verified[] people; // the verified people the reader asked; all of them for the candidate
         Request[] requests; // the reader's own
@@ -96,8 +113,10 @@ contract GlokiVerification {
 
     mapping(bytes32 => Request) private requests; // by _pair(requester, approver)
     mapping(address => address[]) private asked; // requester => the people they asked
-    mapping(address => address[]) private waiting; // approver => who waits for their answer
+    mapping(address => address[]) private waiting; // approver => who waits for their answer, in no order, for paging
     mapping(bytes32 => uint256) private waitingIndex; // 1-based into waiting[approver]; 0 = not waiting
+    mapping(address => address) private newest; // approver => who asked last of those who wait
+    mapping(bytes32 => Neighbours) private line; // by _pair(requester, approver): the same people, in the order they asked
     Vouch[] private vouches;
     mapping(bytes32 => uint256) private vouchIndex; // 1-based; 0 = none or dropped
 
@@ -141,7 +160,7 @@ contract GlokiVerification {
 
     // The rest of the list, for verified people, page by page from `from`:
     // everyone verified, every vouch for people not verified yet, who waits
-    // for `approver`'s answer, and everything `requester` asked.
+    // for `approver`'s answer (in no order), and everything `requester` asked.
     modifier verifiedReader() {
         require(isVerified[msg.sender], "Only verified people can read the list");
         _;
@@ -184,9 +203,9 @@ contract GlokiVerification {
         }
 
         // The people the reader may see, each without who vouched for them.
-        // The candidate sees everyone only once one verified person has
-        // vouched for them: a stranger can make themself the candidate.
-        if (mine.candidate && mine.vouches.length > 0) {
+        // The candidate sees everyone they must ask: a verified person has
+        // vouched for them, or they would not be the candidate.
+        if (mine.candidate) {
             mine.people = new Verified[](verifiedKeys.length);
             for (uint256 i = 0; i < verifiedKeys.length; i++) mine.people[i] = _bare(verified[verifiedKeys[i]]);
         } else {
@@ -208,19 +227,14 @@ contract GlokiVerification {
 
     // ─── Requests and vouches ───────────────────────────────────────────────
 
+    // Open to anyone, whoever is being verified. Asking again makes the request
+    // the approver's newest, so one that strangers have buried can be seen.
     function request_vouch(address approver, string memory node, string memory profile) external {
         address requester = msg.sender;
         _checkLengths(node, profile);
         require(requester != approver, "Invalid request");
         require(!isVerified[requester], "You are already verified");
         require(isVerified[approver], "Only verified people can vouch");
-        if (_isSequential()) {
-            require(candidate == address(0) || candidate == requester, "Someone else is being verified right now");
-            if (candidate == address(0)) {
-                candidate = requester;
-                candidateSince = block.timestamp;
-            }
-        }
         bytes32 key = _pair(requester, approver);
         if (vouchIndex[_pair(approver, requester)] != 0) return;
         if (requests[key].requester == address(0)) {
@@ -228,18 +242,40 @@ contract GlokiVerification {
             asked[requester].push(approver);
         }
         requests[key] = Request(requester, approver, node, profile, block.timestamp, "pending");
-        if (waitingIndex[key] == 0) {
-            waiting[approver].push(requester);
-            waitingIndex[key] = waiting[approver].length;
+        _stopWaiting(requester, approver);
+        _startWaiting(requester, approver);
+    }
+
+    // The requester takes back a request, waiting or declined, which makes
+    // room for another. Not one that was answered with a vouch: a vouch stays.
+    function withdraw_request(address approver) external {
+        address requester = msg.sender;
+        require(requests[_pair(requester, approver)].requester != address(0), "You have not asked this person");
+        require(vouchIndex[_pair(approver, requester)] == 0, "This person has vouched for you");
+        _dropRequest(requester, approver);
+        address[] storage approvers = asked[requester];
+        for (uint256 i = 0; i < approvers.length; i++) {
+            if (approvers[i] != approver) continue;
+            approvers[i] = approvers[approvers.length - 1];
+            approvers.pop();
+            return;
         }
     }
 
+    // In the sequential phase the first vouch takes the one place.
     function vouch(address requester) external {
         address voucher = msg.sender;
         require(isVerified[voucher], "Only verified people can vouch");
         require(!isVerified[requester], "Already verified");
         bytes32 asking = _pair(requester, voucher);
         require(requests[asking].requester != address(0), "No request from this person");
+        if (_isSequential()) {
+            require(candidate == address(0) || candidate == requester, "Someone else is being verified right now");
+            if (candidate == address(0)) {
+                candidate = requester;
+                candidateSince = block.timestamp;
+            }
+        }
         requests[asking].status = "approved";
         _stopWaiting(requester, voucher);
         bytes32 key = _pair(voucher, requester);
@@ -251,9 +287,9 @@ contract GlokiVerification {
         }
     }
 
-    // The requester still reads that they were declined. In the sequential
-    // phase everyone must vouch, so one refusal also frees the place, unless
-    // someone has vouched for the candidate: then the steward decides.
+    // The requester still reads that they were declined, and may ask again. A
+    // candidate keeps the place, as someone has vouched for them: the steward
+    // decides whether to free it.
     function decline_vouch(address requester) external {
         Request storage r = requests[_pair(requester, msg.sender)];
         require(r.requester != address(0), "No request from this person");
@@ -262,15 +298,6 @@ contract GlokiVerification {
         delete r.node;
         delete r.profile;
         _stopWaiting(requester, msg.sender);
-
-        if (candidate != requester) return;
-        address[] storage approvers = asked[requester];
-        for (uint256 i = 0; i < approvers.length; i++) if (vouchIndex[_pair(approvers[i], requester)] != 0) return;
-        candidate = address(0);
-        candidateSince = 0;
-        for (uint256 i = 0; i < approvers.length; i++) if (approvers[i] != msg.sender) _dropRequest(requester, approvers[i]);
-        delete asked[requester];
-        asked[requester].push(msg.sender);
     }
 
     // ─── Registration: the only way onto the verified list after the founder ─
@@ -300,6 +327,8 @@ contract GlokiVerification {
 
     // ─── Steward ────────────────────────────────────────────────────────────
 
+    // Frees the one place and drops the candidate's requests and vouches. They
+    // may ask again. Nobody else's requests change.
     function reset_candidate() external {
         require(msg.sender == steward, "Only the steward can reset the candidate");
         address current = candidate;
@@ -353,6 +382,17 @@ contract GlokiVerification {
         vouches.pop();
     }
 
+    // At the end of the approver's line, as the newest.
+    function _startWaiting(address requester, address approver) private {
+        bytes32 key = _pair(requester, approver);
+        waiting[approver].push(requester);
+        waitingIndex[key] = waiting[approver].length;
+        address before = newest[approver];
+        line[key].older = before;
+        if (before != address(0)) line[_pair(before, approver)].newer = requester;
+        newest[approver] = requester;
+    }
+
     function _stopWaiting(address requester, address approver) private {
         bytes32 key = _pair(requester, approver);
         uint256 i = waitingIndex[key];
@@ -363,6 +403,12 @@ contract GlokiVerification {
         waitingIndex[_pair(last, approver)] = i;
         delete waitingIndex[key];
         list.pop();
+        // The line closes up; nobody else's place in it changes.
+        Neighbours memory n = line[key];
+        delete line[key];
+        if (n.older != address(0)) line[_pair(n.older, approver)].newer = n.newer;
+        if (n.newer != address(0)) line[_pair(n.newer, approver)].older = n.older;
+        else newest[approver] = n.older;
     }
 
     // At most MAX_ASKS.
@@ -372,17 +418,23 @@ contract GlokiVerification {
         for (uint256 i = 0; i < out.length; i++) out[i] = requests[_pair(requester, approvers[i])];
     }
 
-    // The newest PAGE requests waiting on `reader`, then the candidate's others.
+    // The newest PAGE requests waiting on `reader`, oldest first, then the
+    // candidate's that are not among them.
     function _concerning(address reader) private view returns (Request[] memory out) {
-        address[] storage list = waiting[reader];
+        uint256 n = waiting[reader].length < PAGE ? waiting[reader].length : PAGE;
+        address[] memory shown = new address[](n);
+        bool candidateShown = false;
+        address next = newest[reader];
+        for (uint256 i = n; i > 0; i--) {
+            shown[i - 1] = next;
+            if (next == candidate) candidateShown = true;
+            next = line[_pair(next, reader)].older;
+        }
         address[] storage approvers = asked[candidate];
-        uint256 n = list.length < PAGE ? list.length : PAGE;
-        uint256 others = 0;
-        for (uint256 i = 0; i < approvers.length; i++) if (waitingIndex[_pair(candidate, approvers[i])] == 0 || approvers[i] != reader) others++;
-        out = new Request[](n + others);
-        for (uint256 i = 0; i < n; i++) out[i] = requests[_pair(list[list.length - n + i], reader)];
+        out = new Request[](n + approvers.length - (candidateShown ? 1 : 0));
+        for (uint256 i = 0; i < n; i++) out[i] = requests[_pair(shown[i], reader)];
         for (uint256 i = 0; i < approvers.length; i++) {
-            if (waitingIndex[_pair(candidate, approvers[i])] == 0 || approvers[i] != reader) out[n++] = requests[_pair(candidate, approvers[i])];
+            if (!candidateShown || approvers[i] != reader) out[n++] = requests[_pair(candidate, approvers[i])];
         }
     }
 

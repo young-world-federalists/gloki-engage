@@ -17,6 +17,7 @@ import {
   personSummary,
   requestVouch as registryRequestVouch,
   vouch,
+  withdrawRequest as registryWithdrawRequest,
   type RegistryIdentity,
 } from './verificationRegistry';
 import { simAvailableNow, simInviteToCall, simJoinAsVerifier, simJoinStream, simLeaveCall, simStartCall, simVerifyInCall } from './demo/verificationSim';
@@ -72,7 +73,7 @@ function identityFor(ctx: VerificationCtx): RegistryIdentity {
   return { publicKey: ctx.publicKey, address: ctx.serverUrl, profile: store.getState().user.digitalAgentContractId ?? '' };
 }
 
-/** Vouches held, requests waiting on the user (verified users only), requests sent. */
+/** Vouches held, requests waiting on the user (verified users only; the newest first), requests sent. */
 export async function getVerificationState(ctx: VerificationCtx): Promise<VerificationState> {
   const [status, demo] = await Promise.all([getRegistryStatus(), demoGetState(ctx)]);
   const me = ctx.publicKey;
@@ -93,7 +94,7 @@ export async function getVerificationState(ctx: VerificationCtx): Promise<Verifi
   return {
     approvals: held.map((v) => ({ id: `ap-${v.voucher}`, approver: v.voucher, method: 'direct', at: toMs(v.at) })),
     pending: isVerified
-      ? status.requests.filter((r) => r.approver === me && r.status === 'pending').map(toRequest)
+      ? status.requests.filter((r) => r.approver === me && r.status === 'pending').map(toRequest).sort((a, b) => b.at - a.at)
       : [],
     sent: status.requests.filter((r) => r.requester === me).map(toRequest),
     invitationRequests: demo.invitationRequests,
@@ -113,6 +114,11 @@ export async function listVerifiedMembers(ctx: VerificationCtx): Promise<MemberS
 export async function requestVouch(ctx: VerificationCtx, approverKey: string): Promise<VouchRequest> {
   await registryRequestVouch(identityFor(ctx), approverKey);
   return { id: requestId(ctx.publicKey, approverKey), requester: ctx.publicKey, approver: approverKey, at: Date.now(), status: 'pending' };
+}
+
+/** Takes back a request that was not answered with a vouch. */
+export function withdrawRequest(_ctx: VerificationCtx, approverKey: string): Promise<void> {
+  return registryWithdrawRequest(approverKey);
 }
 
 export async function respondToRequest(_ctx: VerificationCtx, id: string, approve: boolean): Promise<void> {

@@ -8,9 +8,14 @@ pragma solidity ^0.8.24;
 // publish where it is. And it records the forum, which the application
 // account deploys itself.
 //
-// Anyone may record a host, so what they write is short and the hosts are few:
-// the public read (10 million gas) and the owner's reset must always fit,
-// whoever wrote here.
+// Everyone reads the list from the first host, so who records it first decides
+// where the list is. Only the founder, whom the application account names, may:
+// until one is named nobody can start the list. Naming another founder changes
+// nothing while a list is recorded; it counts at the next start, after a reset.
+//
+// After that anyone may record a host, so what they write is short and the
+// hosts are few: the public read (10 million gas) and the owner's reset must
+// always fit, whoever wrote here.
 contract ApplicationSettings {
     uint256 private constant MAX_NODE = 200; // bytes: a node's address
     uint256 private constant MAX_ID = 100; // bytes: a contract id is 66
@@ -22,6 +27,7 @@ contract ApplicationSettings {
     }
 
     address public owner;
+    address private founder; // may record the list first; zero = nobody yet
     string private verification;
     uint256 private since;
     Host[] private hosts;
@@ -43,12 +49,13 @@ contract ApplicationSettings {
         return false;
     }
 
-    // The first call fixes the contract id; a different id later is refused.
+    // The founder's call fixes the contract id; a different id later is refused.
     // An agent records only its own host entry.
     function register_verification(string memory server, string memory contract_id) external {
         require(bytes(server).length > 0 && bytes(contract_id).length > 0, "server and contract are required");
         require(bytes(server).length <= MAX_NODE && bytes(contract_id).length <= MAX_ID, "Too long");
         if (bytes(verification).length == 0) {
+            require(msg.sender == founder, "Only the named founder can start verification");
             verification = contract_id;
             since = block.timestamp;
         } else {
@@ -64,7 +71,18 @@ contract ApplicationSettings {
         }
     }
 
-    // The operator's way out if someone registered a wrong contract first.
+    // Who may record the list first, now and after every reset.
+    function set_founder(address agent) external {
+        require(msg.sender == owner, "Only the application account can name the founder");
+        founder = agent;
+    }
+
+    function get_founder() external view returns (address) {
+        return founder;
+    }
+
+    // The operator's way out if the recorded contract is wrong or lost. The
+    // founder named above stays named, and starts the next one.
     function reset_verification() external {
         require(msg.sender == owner, "Only the application account can reset verification");
         for (uint256 i = 0; i < hosts.length; i++) delete hostIndex[hosts[i].agent];

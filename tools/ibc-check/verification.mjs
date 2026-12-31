@@ -9,12 +9,25 @@ const verification = await deploy(founder, V, { node: NODE, profile: 'p0' });
 await founder.setPublic(verification, true);
 await ok('founder is verified and steward', async () => { const s = await founder.read(verification, 'get_status'); eq(s.steward, founder.agent); eq(s.verified.length, 1); eq(s.verified[0].method, 'founder'); });
 await ok('founder joins settings as guest', async () => eq((await guestJoin(founder, app, settings, 'ApplicationSettings')).reply, true));
+// Only the person the application account names may start the list.
+const rogue = await agent();
+await guestJoin(rogue, app, settings, 'ApplicationSettings');
+const NOBODY = '0x0000000000000000000000000000000000000000';
+const ONLY_FOUNDER = 'Only the named founder can start verification';
+const named = () => Ibc.publicRead(NODE, app.agent, settings, 'get_founder');
+const register = (who, server = NODE, contract_id = verification) => who.write(settings, 'register_verification', { server, contract_id });
+await ok('nobody is named at first', async () => eq(await named(), NOBODY));
+await refused('then nobody can start the list, the founder neither', ONLY_FOUNDER, () => register(founder));
+await refused('nor the application account', ONLY_FOUNDER, () => register(app));
+await refused('only the application account names the founder', 'Only the application account can name the founder', () => rogue.write(settings, 'set_founder', { agent: rogue.agent }));
+await ok('it names the founder; anyone reads who it is', async () => { await app.write(settings, 'set_founder', { agent: founder.agent }); eq(await named(), founder.agent); });
+await refused('a stranger cannot be first with a list of their own', ONLY_FOUNDER, () => register(rogue, 'http://evil', '0xbad'));
+await refused('nor with the founder\'s list and their own server', ONLY_FOUNDER, () => register(rogue, 'http://evil'));
 await ok('register_verification', () => founder.write(settings, 'register_verification', { server: NODE, contract_id: verification }));
 await ok('public read of settings', async () => { const [c, hosts] = await Ibc.publicRead(NODE, app.agent, settings, 'get_verification'); eq(c, verification); eq(hosts.length, 1); eq(hosts[0].agent, founder.agent); });
-const rogue = await agent();
-await ok('no one joins the settings as a partner', async () => eq((await partnerJoin(rogue, app, settings, 'ApplicationSettings')).reply, false));
-await ok('nor the verification list', async () => eq((await partnerJoin(rogue, founder, verification, V)).reply, false));
-await guestJoin(rogue, app, settings, 'ApplicationSettings');
+const outsider = await agent();
+await ok('no one joins the settings as a partner', async () => eq((await partnerJoin(outsider, app, settings, 'ApplicationSettings')).reply, false));
+await ok('nor the verification list', async () => eq((await partnerJoin(outsider, founder, verification, V)).reply, false));
 await refused('another id is refused', 'Verification has already started', () => rogue.write(settings, 'register_verification', { server: 'http://evil', contract_id: '0xbad' }));
 await ok('a second host adds its own entry, cannot repoint the founder', async () => {
   await rogue.write(settings, 'register_verification', { server: 'http://evil', contract_id: verification });
@@ -41,23 +54,26 @@ await refused('a person who is not verified does not get the list', 'Only verifi
 await ok('they read what concerns them: nothing yet, and no one of the list', async () => { const m = await b.read(verification, 'get_mine'); eq(m.verified, false); eq(m.verifiedCount, '1'); eq(m.candidateTaken, false); eq(m.people, []); eq(m.requests, []); eq(m.vouches, []); });
 await ok('and whether agents they know are verified', async () => eq(await b.read(verification, 'get_trust', { who: [founder.agent, c.agent] }), [true, false]));
 await ok('b requests a vouch', () => b.write(verification, 'request_vouch', { approver: founder.agent, node: NODE, profile: 'pb' }));
-await ok('b, now the candidate, reads their request and the person they asked, without who vouched for whom', async () => { const m = await b.read(verification, 'get_mine'); eq(m.candidate, true); eq(m.candidateTaken, true); eq(m.requests.length, 1); eq(m.people.map((p) => [p.key, p.profile, p.vouchers]), [[founder.agent, 'p0', []]]); });
-await ok('c sees that someone is being verified, not who', async () => { const m = await c.read(verification, 'get_mine'); eq(m.candidateTaken, true); eq(m.candidate, false); eq(m.people, []); eq(m.requests, []); eq((await summary())[2], true); });
-await refused('c is refused while b is the candidate', 'Someone else is being verified', () => c.write(verification, 'request_vouch', { approver: founder.agent, node: NODE, profile: '' }));
+await ok('b reads their request and the person they asked, without who vouched for whom; asking does not take the place', async () => { const m = await b.read(verification, 'get_mine'); eq([m.candidate, m.candidateTaken], [false, false]); eq(m.requests.length, 1); eq(m.people.map((p) => [p.key, p.profile, p.vouchers]), [[founder.agent, 'p0', []]]); eq((await summary())[2], false); });
+await ok('c asks too', () => c.write(verification, 'request_vouch', { approver: founder.agent, node: NODE, profile: 'pc' }));
+await ok('the founder reads both, in the order they asked', async () => eq((await status()).requests.map((r) => r.requester), [b.agent, c.agent]));
 await refused('b cannot vouch for anyone', 'Only verified people can vouch', () => b.write(verification, 'vouch', { requester: c.agent }));
 await refused('b cannot register without the vouch', 'has not vouched for you', () => b.write(verification, 'register', { vouchers: [founder.agent], node: NODE, profile: 'pb' }));
-await ok('founder vouches for b', () => founder.write(verification, 'vouch', { requester: b.agent }));
+await ok('founder vouches for b, which gives b the place', () => founder.write(verification, 'vouch', { requester: b.agent }));
 await ok('b reads the vouch they hold; others learn only that b is not verified', async () => { eq((await b.read(verification, 'get_mine')).vouches.map((v) => v.voucher), [founder.agent]); eq(await c.read(verification, 'get_trust', { who: [b.agent] }), [false]); });
+await ok('c sees that someone is being verified, not who', async () => { const m = await c.read(verification, 'get_mine'); eq([m.candidateTaken, m.candidate], [true, false]); eq(m.people.map((x) => x.key), [founder.agent]); eq(m.requests.map((r) => r.status), ['pending']); eq((await summary())[2], true); eq((await b.read(verification, 'get_mine')).candidate, true); });
+await refused('c cannot be vouched for meanwhile', 'Someone else is being verified', () => founder.write(verification, 'vouch', { requester: c.agent }));
+await ok('d can still ask meanwhile', () => d.write(verification, 'request_vouch', { approver: founder.agent, node: NODE, profile: '' }));
 await refused('c cannot register as someone else', 'Someone else is being verified', () => c.write(verification, 'register', { vouchers: [], node: NODE, profile: '' }));
-await ok('b registers (V=2)', async () => { await b.write(verification, 'register', { vouchers: [founder.agent], node: NODE, profile: 'pb' }); const s = await status(); eq(s.verified.length, 2); eq(s.candidate, '0x0000000000000000000000000000000000000000'); eq(s.requests.length, 0); });
+await ok('b registers (V=2)', async () => { await b.write(verification, 'register', { vouchers: [founder.agent], node: NODE, profile: 'pb' }); const s = await status(); eq(s.verified.length, 2); eq(s.candidate, NOBODY); eq(s.requests.map((r) => r.requester), [c.agent, d.agent], 'the others still wait'); });
 for (const [p, label] of [[c, 'c (V=3)'], [d, 'd (V=4)']]) {
   await ok(`${label}: request, vouches from everyone, register`, async () => {
     const verified = (await status()).verified.map((v) => v.key);
     const voters = [founder, ...people].filter((x) => verified.includes(x.agent));
-    // Asking makes a person the candidate, and anyone can ask: the candidate
-    // sees everyone only once one verified person has vouched for them.
+    // Asking opens nothing, as anyone can ask: a person sees everyone only
+    // once one verified person has vouched for them.
     await p.write(verification, 'request_vouch', { approver: voters[0].agent, node: NODE, profile: '' });
-    eq((await p.read(verification, 'get_mine')).people.map((x) => x.key), [voters[0].agent], 'a candidate nobody vouched for sees only who they asked');
+    eq((await p.read(verification, 'get_mine')).people.map((x) => x.key), [voters[0].agent], 'a person nobody vouched for sees only who they asked');
     await voters[0].write(verification, 'vouch', { requester: p.agent });
     eq((await p.read(verification, 'get_mine')).people.map((x) => x.key), verified, 'a vouched candidate sees everyone to ask');
     for (const v of voters.slice(1)) await p.write(verification, 'request_vouch', { approver: v.agent, node: NODE, profile: '' });
@@ -133,45 +149,78 @@ await ok('a vouch takes it off too, and is listed', async () => {
   eq((await others[1].read(verification, 'get_mine')).vouches.map((v) => v.voucher), [founder.agent]);
 });
 
-// The one place while fewer than four are verified: a refusal frees it.
+// The one place while fewer than four are verified: the first vouch takes it,
+// so no stranger can.
 const small = await deploy(founder, V, { node: NODE, profile: '' });
 await founder.setPublic(small, true);
-const [x, y, z] = [others[2], others[3], others[4]];
-for (const p of [x, y, z]) await guestJoin(p, founder, small, V);
+const [x, y, z, bot] = [others[2], others[3], others[4], others[5]];
+for (const p of [x, y, z, bot]) await guestJoin(p, founder, small, V);
 const taken = async () => (await Ibc.publicRead(NODE, founder.agent, small, 'get_summary'))[2];
-await ok('declining the candidate frees the place, and they read why', async () => {
+const waitsOn = async (who, contract = small) => (await who.read(contract, 'get_status')).requests.map((r) => r.requester);
+const mine = async (who, contract = small) => (await who.read(contract, 'get_mine')).requests.map((r) => [r.approver, r.status]);
+await ok('a stranger who asks, is declined and asks again, over and over, never holds the place', async () => {
+  for (let i = 0; i < 5; i++) {
+    await ask(bot, founder, small);
+    eq(await taken(), false);
+    await founder.write(small, 'decline_vouch', { requester: bot.agent });
+    eq(await mine(bot), [[founder.agent, 'declined']], 'they read that they were declined');
+  }
+  await ask(bot, founder, small);
   await ask(x, founder, small);
-  eq(await taken(), true);
-  await founder.write(small, 'decline_vouch', { requester: x.agent });
-  eq(await taken(), false);
-  eq((await x.read(small, 'get_mine')).requests.map((r) => r.status), ['declined']);
+  eq(await waitsOn(founder), [bot.agent, x.agent]);
 });
-await ok('the next person takes it and gets verified (V=2)', async () => {
+await ok('declined, then vouched for after all: they hold the place and register (V=2)', async () => {
   await ask(y, founder, small);
+  await founder.write(small, 'decline_vouch', { requester: y.agent });
   await founder.write(small, 'vouch', { requester: y.agent });
+  eq((await y.read(small, 'get_mine')).candidate, true);
   await y.write(small, 'register', { vouchers: [founder.agent], node: NODE, profile: '' });
   eq(await taken(), false);
+  eq(await waitsOn(founder), [bot.agent, x.agent], 'the others still wait');
 });
-await ok('a declined candidate\'s other requests go with the place', async () => {
-  await ask(x, founder, small);
-  await ask(x, y, small);
-  eq((await y.read(small, 'get_status')).requests.length, 2, 'y reads all the candidate asked');
-  await y.write(small, 'decline_vouch', { requester: x.agent });
-  eq(await taken(), false);
-  eq((await founder.read(small, 'get_status')).requests, []);
-  eq((await x.read(small, 'get_mine')).requests.map((r) => [r.approver, r.status]), [[y.agent, 'declined']]);
-});
-await ok('a candidate someone has vouched for keeps the place; the steward resets it', async () => {
+await ok('asking again makes a request the newest, and moves nobody else', async () => {
+  await ask(bot, founder, small);
+  eq(await waitsOn(founder), [x.agent, bot.agent]);
   await ask(z, founder, small);
+  await ask(x, founder, small);
+  eq(await waitsOn(founder), [bot.agent, z.agent, x.agent]);
+  eq(await mine(x), [[founder.agent, 'pending']], 'and is still one request');
+});
+await ok('a declined candidate keeps the place on the vouch they have; the steward resets it', async () => {
   await founder.write(small, 'vouch', { requester: z.agent });
   await ask(z, y, small);
+  await ask(x, y, small);
+  eq(await waitsOn(y), [z.agent, x.agent, z.agent], 'y reads who waits on them, and all the candidate asked');
   await y.write(small, 'decline_vouch', { requester: z.agent });
   eq(await taken(), true);
+  await refused('  meanwhile y cannot vouch for x', 'Someone else is being verified', () => y.write(small, 'vouch', { requester: x.agent }));
   await founder.write(small, 'reset_candidate');
   eq(await taken(), false);
-  const s = await founder.read(small, 'get_status');
-  eq([s.requests, s.vouches], [[], []]);
-  eq((await z.read(small, 'get_mine')).requests, []);
+  eq((await founder.read(small, 'get_status')).vouches, []);
+  eq(await mine(z), [], 'the candidate\'s requests are gone');
+  eq(await mine(x), [[founder.agent, 'pending'], [y.agent, 'pending']], 'nobody else\'s are');
+  eq(await waitsOn(founder), [bot.agent, x.agent]);
+});
+await ok('and may ask again; another verified person\'s first vouch gives the place too', async () => {
+  await ask(z, founder, small);
+  await y.write(small, 'vouch', { requester: x.agent });
+  eq((await founder.read(small, 'get_status')).candidate, x.agent);
+  await founder.write(small, 'reset_candidate');
+});
+await refused('a request nobody made cannot be taken back', 'You have not asked this person', () => z.write(small, 'withdraw_request', { approver: y.agent }));
+await ok('a person takes back a request, waiting or declined', async () => {
+  await z.write(small, 'withdraw_request', { approver: founder.agent });
+  eq([await mine(z), await waitsOn(founder)], [[], [bot.agent]]);
+  await ask(z, founder, small);
+  await founder.write(small, 'decline_vouch', { requester: z.agent });
+  await z.write(small, 'withdraw_request', { approver: founder.agent });
+  eq(await mine(z), []);
+});
+await ok('not one that was answered with a vouch', async () => {
+  await ask(z, founder, small);
+  await founder.write(small, 'vouch', { requester: z.agent });
+  await refused('  refused', 'This person has vouched for you', () => z.write(small, 'withdraw_request', { approver: founder.agent }));
+  eq((await z.read(small, 'get_mine')).candidate, true);
 });
 
 // The settings: short entries, few hosts, always readable and resettable.
@@ -185,5 +234,94 @@ await ok('ten hosts at the longest taken: a visitor still reads them', async () 
 });
 await refused('an eleventh is refused', 'Enough hosts', () => others[8].write(settings, 'register_verification', { server: NODE, contract_id: verification }));
 await ok('one of the ten may still change its own', () => founder.write(settings, 'register_verification', { server: NODE, contract_id: verification }));
+await ok('strangers filled the hosts; the founder is still the first, whom the app reads', async () => { const [first] = (await Ibc.publicRead(NODE, app.agent, settings, 'get_verification'))[1]; eq([first.server, first.agent], [NODE, founder.agent]); });
+await ok('naming another founder changes nothing while a list is recorded', async () => {
+  await app.write(settings, 'set_founder', { agent: others[10].agent });
+  const [id, hosts] = await Ibc.publicRead(NODE, app.agent, settings, 'get_verification');
+  eq([id, hosts.length, hosts[0].agent], [verification, 10, founder.agent]);
+  await register(founder);
+  await app.write(settings, 'set_founder', { agent: founder.agent });
+});
 await ok('the owner resets', async () => { await app.write(settings, 'reset_verification'); eq(await Ibc.publicRead(NODE, app.agent, settings, 'get_verification'), ['', []]); });
-finish(app, founder, rogue, ...people, ...others);
+await refused('after a reset a stranger cannot be first, with the known id and their own server', ONLY_FOUNDER, () => register(rogue, 'http://evil'));
+await refused('nor a host from before', ONLY_FOUNDER, () => register(others[0], LONG_NODE));
+await ok('the founder can, and is the first host again', async () => { await register(founder); await register(rogue, 'http://evil'); eq((await Ibc.publicRead(NODE, app.agent, settings, 'get_verification'))[1].map((h) => h.agent), [founder.agent, rogue.agent]); });
+await ok('after a reset the person named last starts it', async () => {
+  await app.write(settings, 'set_founder', { agent: rogue.agent });
+  await app.write(settings, 'reset_verification');
+  await refused('  no longer the one before', ONLY_FOUNDER, () => register(founder));
+  await register(rogue);
+  eq((await Ibc.publicRead(NODE, app.agent, settings, 'get_verification'))[1].map((h) => h.agent), [rogue.agent]);
+});
+
+// The limits themselves: 52 verified people, one person asking 50 of them, and
+// 120 requests waiting on one. Takes some minutes: every write goes to every guest.
+console.log('GlokiVerification at its limits');
+const TEN = 10;
+const together = async (list, fn) => { for (let i = 0; i < list.length; i += TEN) await Promise.all(list.slice(i, i + TEN).map(fn)); };
+const crowd = [];
+const big = await deploy(founder, V, { node: NODE, profile: '' });
+const newcomers = async (n) => { const some = await Promise.all(Array.from({ length: n }, () => agent())); crowd.push(...some); await together(some, (p) => guestJoin(p, founder, big, V)); return some; };
+const on = [founder];
+const admit = async (p, vouchers) => {
+  for (const v of vouchers) { await ask(p, v, big); await v.write(big, 'vouch', { requester: p.agent }); }
+  await p.write(big, 'register', { vouchers: vouchers.map((v) => v.agent), node: NODE, profile: '' });
+};
+for (const p of await newcomers(3)) { await admit(p, [...on]); on.push(p); }
+const four = on.slice(0, 4);
+await together(await newcomers(48), async (p) => { await admit(p, four); on.push(p); });
+await ok('52 are verified', async () => eq((await founder.read(big, 'get_status')).verified.length, 52));
+const [asker, helped, real, tail] = await newcomers(4);
+await ok('one person asks 50', async () => { for (const v of on.slice(0, 50)) await ask(asker, v, big); eq((await mine(asker, big)).length, 50); });
+const FULL = 'You have asked as many people as you can';
+await refused('a 51st is refused', FULL, () => ask(asker, on[50], big));
+await ok('one of the 50 may be asked again', () => ask(asker, on[7], big));
+await ok('a declined request still counts', async () => { await on[7].write(big, 'decline_vouch', { requester: asker.agent }); await refused('  refused', FULL, () => ask(asker, on[50], big)); });
+await ok('taking one back makes room for one', async () => {
+  await asker.write(big, 'withdraw_request', { approver: on[7].agent });
+  await ask(asker, on[50], big);
+  const list = (await mine(asker, big)).map(([who]) => who);
+  eq([list.length, list.includes(on[7].agent), list.includes(on[50].agent)], [50, false, true]);
+  await refused('  and only one', FULL, () => ask(asker, on[7], big));
+});
+await ok('vouches for several people: one who registers takes theirs along, the others\' stay', async () => {
+  for (const v of four) await v.write(big, 'vouch', { requester: asker.agent });
+  for (const v of four) { await ask(helped, v, big); await v.write(big, 'vouch', { requester: helped.agent }); }
+  eq((await founder.read(big, 'get_vouches', { from: 0 })).length, 8);
+  await asker.write(big, 'register', { vouchers: four.map((v) => v.agent), node: NODE, profile: '' });
+  const left = await founder.read(big, 'get_vouches', { from: 0 });
+  eq(left.map((v) => v.requester), four.map(() => helped.agent));
+  eq(left.map((v) => v.voucher).sort(), four.map((v) => v.agent).sort());
+  eq((await helped.read(big, 'get_mine')).vouches.length, 4);
+  await helped.write(big, 'register', { vouchers: four.map((v) => v.agent), node: NODE, profile: '' });
+  eq((await founder.read(big, 'get_vouches', { from: 0 })), []);
+});
+const strangers = await newcomers(118);
+const inOrder = () => waitsOn(founder, big);
+await ok('a real request among 119 others is seen while it is one of the newest 100', async () => {
+  for (const p of strangers.slice(0, 60)) await ask(p, founder, big, LONG_NODE, LONG_ID);
+  await ask(real, founder, big);
+  for (const p of strangers.slice(60)) await ask(p, founder, big, LONG_NODE, LONG_ID);
+  await ask(tail, founder, big);
+  eq(await inOrder(), [...strangers.slice(20, 60), real, ...strangers.slice(60), tail].map((p) => p.agent));
+});
+await ok('the pages give all 120', async () => {
+  const pages = [];
+  for (const from of [0, 100, 200]) pages.push((await on[9].read(big, 'get_requests', { approver: founder.agent, from })).map((r) => r.requester));
+  eq(pages.map((p) => p.length), [100, 20, 0]);
+  eq(new Set(pages.flat()).size, 120);
+});
+await ok('strangers who ask again or take theirs back bury nobody at once', async () => {
+  for (const p of strangers.slice(0, 5)) await ask(p, founder, big, LONG_NODE, LONG_ID);
+  for (const p of strangers.slice(5, 10)) await p.write(big, 'withdraw_request', { approver: founder.agent });
+  const seen = await inOrder();
+  eq([seen.length, seen.includes(real.agent), seen.includes(tail.agent)], [100, true, true]);
+});
+await ok('a request that 100 newer ones hide is seen again once the person asks again', async () => {
+  await together(strangers.slice(10, 60), (p) => ask(p, founder, big, LONG_NODE, LONG_ID));
+  eq((await inOrder()).includes(real.agent), false, 'hidden');
+  await ask(real, founder, big);
+  eq((await inOrder()).at(-1), real.agent);
+});
+await ok('and is vouched for like any other', async () => { await admit(real, four); eq((await real.read(big, 'get_mine')).verified, true); });
+finish(app, founder, rogue, outsider, ...people, ...others, ...crowd);

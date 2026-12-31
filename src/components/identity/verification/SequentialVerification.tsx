@@ -6,6 +6,8 @@ import { useVerificationRegistry } from '../../../hooks/useVerificationRegistry'
 import { requestVouch, type MemberSummary } from '../../../services/verification';
 import { failureText, reportError } from '../../../services/errorText';
 import MemberList from './MemberList';
+import AskedPeople from './AskedPeople';
+import { mayAskAgain } from './askAgain';
 import HowToGetVouched, { VouchingNotes } from './HowToGetVouched';
 import NeedProfileCard from './NeedProfileCard';
 import ProfileFirst from './ProfileFirst';
@@ -15,12 +17,12 @@ import styles from './VerificationHub.module.scss';
 
 /**
  * The sequential phase (fewer than four people verified app-wide): one
- * candidate at a time, vouched by EVERY verified person. A person becomes the
- * candidate by asking one verified person, with the link or code that person
- * gave them (the list is not public); once that person has vouched, the
- * candidate sees all of them and asks each one. Anyone else sees that they
- * must wait. Once
- * every vouch is in, useVerificationRegistry registers the candidate on the
+ * candidate at a time, vouched by EVERY verified person. A person asks one
+ * verified person, with the link or code that person gave them (the list is not
+ * public); that first vouch makes them the candidate, who sees all of them and
+ * asks each one. Anyone else sees that they must wait, and can already ask:
+ * their request waits, and can be answered once the place is free. Once every
+ * vouch is in, useVerificationRegistry registers the candidate on the
  * contract, which re-checks each vouch.
  */
 const SequentialVerification: React.FC = () => {
@@ -39,29 +41,36 @@ const SequentialVerification: React.FC = () => {
   const required = registry.required;
   const received = Math.min(registry.vouchCountOf(me), required);
 
+  const vouchedBy = new Set((state?.approvals ?? []).map((a) => a.approver));
+  const sentTo = new Map((state?.sent ?? []).map((r) => [r.approver, r]));
+
   if (candidate && candidate !== me) {
     return (
-      <Card className={styles.statusCard}>
-        <div className={styles.status}>
-          <VouchFigure received={0} required={required} verified={false} className={`${styles.figure} ${styles[`places${Math.min(required, 4)}`] ?? ''}`} />
-          <div className={styles.statusWords}>
-            <h2 className={styles.statusTitle}>
-              {t('council.b.busy.title', 'Someone else is being verified now')}
-            </h2>
-            <p className={styles.statusBody}>
-              {t(
-                'council.b.busy.body',
-                'While fewer than four people are verified, only one person can be verified at a time. You can do everything else meanwhile. Only votes for verified members wait.',
-              )}
-            </p>
+      <>
+        <Card className={styles.statusCard}>
+          <div className={styles.status}>
+            <VouchFigure received={0} required={required} verified={false} className={`${styles.figure} ${styles[`places${Math.min(required, 4)}`] ?? ''}`} />
+            <div className={styles.statusWords}>
+              <h2 className={styles.statusTitle}>
+                {t('council.b.busy.title', 'Someone else is being verified now')}
+              </h2>
+              <p className={styles.statusBody}>
+                {t(
+                  'council.b.busy.body',
+                  'While fewer than four people are verified, only one person can be verified at a time. You can do everything else meanwhile. Only votes for verified members wait.',
+                )}
+              </p>
+              <p className={styles.statusBody}>
+                {t('verification.sequential.askNow', 'You can already ask someone who knows you to vouch for you. They can say yes once the place is free.')}
+              </p>
+            </div>
           </div>
-        </div>
-      </Card>
+        </Card>
+        <HowToGetVouched ctx={ctx} asked={[...sentTo.keys()]} onAsked={refetch} />
+        <AskedPeople ctx={ctx} state={state} members={members} loading={loading} refetch={refetch} hideWhenEmpty />
+      </>
     );
   }
-
-  const vouchedBy = new Set((state?.approvals ?? []).map((a) => a.approver));
-  const sentTo = new Map((state?.sent ?? []).map((r) => [r.approver, r.status]));
 
   const handleRequest = async (member: MemberSummary) => {
     if (!ctx) return;
@@ -88,11 +97,11 @@ const SequentialVerification: React.FC = () => {
     if (vouchedBy.has(member.publicKey)) {
       return <Badge tone="stage" size="sm">{t('verification.request.vouched', 'Vouched')}</Badge>;
     }
-    const status = sentTo.get(member.publicKey);
-    if (inFlight.has(member.publicKey) || status === 'pending') {
+    const sent = sentTo.get(member.publicKey);
+    if (inFlight.has(member.publicKey) || (sent?.status === 'pending' && !mayAskAgain(sent.at))) {
       return <Button size="sm" variant="secondary" disabled>{t('verification.request.sent', 'Requested ✓')}</Button>;
     }
-    if (status === 'declined') {
+    if (sent) {
       return (
         <Button size="sm" variant="secondary" onClick={() => void handleRequest(member)}>
           {t('verification.request.askAgain', 'Ask again')}

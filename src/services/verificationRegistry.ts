@@ -14,17 +14,20 @@
 // without asking. A visitor, or a person whose node would ask, gets a count.
 //
 // Phases, by how many people are verified (V):
-//   not started  founder     the first person deploys it and becomes steward
-//   V 1..3       sequential  one candidate at a time, vouched by everyone verified
+//   not started  founder     the one person the project team named deploys it and becomes steward
+//   V 1..3       sequential  one candidate at a time, vouched by everyone verified; the first vouch
+//                            makes a person the candidate, asking does not
 //   V >= 4       open        four vouches from verified people
 import { closeToVisitorsQuietly, currentAgent, deploy, holdsOrJoinsQuietly, myContracts, publicRead, read, write, type ApprovalPurpose, type ContractHost } from './ibc';
-import { getVerificationLocation, registerVerificationHost } from './applicationSettings';
+import { getFounder, getVerificationLocation, registerVerificationHost } from './applicationSettings';
 import { VERIFICATION } from './contractSources';
 import { readDigitalAgentProfile } from '../components/identity/agent/digitalAgentContract';
 
 const VERIFICATION_CONTRACT_NAME = 'gloki-verification';
 /** V at which the open phase starts (and the vouches it needs). Mirrors the contract. */
 const OPEN_THRESHOLD = 4;
+/** How many people one person can have asked at a time. Mirrors the contract. */
+export const MAX_ASKS = 50;
 const NOBODY = '0x0000000000000000000000000000000000000000';
 
 export type VerificationPhase = 'founder' | 'sequential' | 'open';
@@ -68,11 +71,11 @@ export interface RegistryStatus {
   verified: VerifiedRecord[];
   /** How many people are verified, whoever reads. */
   verifiedCount: number;
-  /** The reader is verified: `verified` is everyone, `requests` what waits on the reader and the candidate's, `vouches` everyone's (the newest 100 of each). Otherwise they are the reader's own. */
+  /** The reader is verified: `verified` is everyone, `requests` what waits on the reader (the newest 100) and the candidate's, `vouches` everyone's (the newest 100). Otherwise they are the reader's own. */
   whole: boolean;
-  /** The sequential phase's one candidate, '' when the slot is free; SOMEONE_ELSE when it is taken and the reader may not know by whom. */
+  /** The sequential phase's one candidate, the person who holds a first vouch: '' when the slot is free; SOMEONE_ELSE when it is taken and the reader may not know by whom. */
   candidate: string;
-  /** When the candidate took the slot, in ms; 0 when it is free, or when the reader may not know. */
+  /** When the candidate got their first vouch, in ms; 0 when it is free, or when the reader may not know. */
   candidateSince: number;
   requests: RegistryRequest[];
   vouches: RegistryVouch[];
@@ -331,8 +334,10 @@ function needsProfile(me: RegistryIdentity): void {
  * Founder phase: deploys the verification contract on `me`'s own agent and
  * node, which makes `me` its steward and first
  * verified person, then publishes where it lives in the application
- * settings. Throws 'Verification has already started' if someone got there
- * first (their contract wins; ours is left unused).
+ * settings. Only the person the project team named there may: anyone else is
+ * told so before anything is deployed ('No founder is named yet', or the
+ * settings contract's own words). Throws 'Verification has already started' if
+ * a list is recorded meanwhile.
  */
 export async function becomeFounder(me: RegistryIdentity): Promise<void> {
   needsProfile(me);
@@ -343,7 +348,10 @@ export async function becomeFounder(me: RegistryIdentity): Promise<void> {
   // registering, is reused, but only one of today's source: a list this
   // person founded under earlier settings has other reads and rules.
   const file = Object.keys(VERIFICATION.source)[0];
-  const lists = (await myContracts(true)).filter((c) => c.name === VERIFICATION_CONTRACT_NAME && c.role === 'partner');
+  const [founder, held] = await Promise.all([getFounder(), myContracts(true)]);
+  if (!founder) throw new Error('No founder is named yet');
+  if (founder.toLowerCase() !== me.publicKey.toLowerCase()) throw new Error('Only the named founder can start verification');
+  const lists = held.filter((c) => c.name === VERIFICATION_CONTRACT_NAME && c.role === 'partner');
   const deployed = lists.find((c) => c.source?.[file] === VERIFICATION.source[file]);
   // An earlier list answered anyone. It cannot be changed, but this person's
   // node can stop showing it to visitors, where it does that without asking.
@@ -363,7 +371,12 @@ export async function requestVouch(me: RegistryIdentity, approver: string): Prom
   return act('request_vouch', { approver, node: me.address, profile: me.profile });
 }
 
-/** The signed-in person vouches for `requester`. */
+/** Takes back a request that was not answered with a vouch, which makes room for another. */
+export function withdrawRequest(approver: string): Promise<void> {
+  return act('withdraw_request', { approver });
+}
+
+/** The signed-in person vouches for `requester`. While fewer than four are verified, refused if someone else holds the place. */
 export function vouch(requester: string): Promise<void> {
   return act('vouch', { requester });
 }

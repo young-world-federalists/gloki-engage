@@ -219,9 +219,10 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   stage stays `vote` (`set_stage` always asks for a passkey); the issue adapter and the demo layer answer
   `get_stage` with `shownStage` (`services/pathway/plan.ts`). A secret vote shows "counting" until its boxes
   have opened the ballots. Votes without a kept closing time still end by a mover's hand.
-- **Joining never files a vouch request.** While fewer than four people are verified a request takes the
-  network's one place, so only the person asks, on "Get verified". The steward sees a dot when the place has
-  been held for a day (`services/stewardWatch.ts`); there is no automatic reset.
+- **Joining never files a vouch request.** Only the person asks, on "Get verified". While fewer than four people
+  are verified, one person at a time can be: the first vouch takes that one place, asking does not (since 31 Dec
+  2026), and other people's requests wait. Only registering or the steward's reset frees it, never a decline. The
+  steward sees a dot when the place has been held for a day (`services/stewardWatch.ts`); there is no automatic reset.
 - **Letting a group in:** a group link carries the member's door and never a key; at most 20 people per
   approval, each ticked by hand, no "select all" (`components/community/WaitingList.tsx`).
 - **Links and previews** (`vite.config.ts` `PREVIEWS`, `tools/site-pages.mjs`): one general card per site, and
@@ -311,13 +312,18 @@ docs/DEMO_MODE.md).
   > account and prints all three settings, once per network. `.env` leaves the agent and settings
   > contract empty until the live node (ouri.gloki.contact) is set up, the next step now that the
   > migration is merged; use `.env.local` for a local node at `http://localhost:2611`.
-- **Next deploy after 2026-12-31:** `ApplicationSettings.sol` and `GlokiVerification.sol` changed (length
-  limits on what a guest writes, bounded and paged reads; `docs/FOR_OURI_seam.md`, section 2026-12-31). Run
-  `tools/setup-application.mjs` on the live node with the same key file, set the new
-  `VITE_APPLICATION_SETTINGS_CONTRACT` for staging, main and the pilot site, and publish the three in one
-  sitting, never during a vote. The verified list starts again: the founder presses "Get verified" at once.
-  **Rule from now on:** every string a guest can write to a contract has a length limit, and no read or
-  write walks a list that strangers can grow.
+- **Next deploy after 2026-12-31:** `ApplicationSettings.sol` and `GlokiVerification.sol` changed: only the founder
+  the application account names starts the verified list, the first vouch (not asking) takes the one place, and what a
+  guest writes there is limited. The list starts again. The steps, in order, are in `docs/FOR_OURI_seam.md`, section
+  2026-12-31: first end every vote of verified members (`v: 1` or no plan) that a person must end by hand; run
+  `tools/setup-application.mjs <node> <same key file> <founder's agent id>`; publish staging with the new
+  `VITE_APPLICATION_SETTINGS_CONTRACT`; the founder presses "Get verified" there; check that `get_verification` names that
+  list and one host; then publish main and the pilot site. People who used the app before see no badges until their node
+  trusts the new source. Pilot rounds are not affected.
+  **Rule for every new or changed contract source:** every string a guest can write has a length limit, and no read or
+  write walks a list that strangers can grow. True of these two contracts; **not** of `Forum.sol`,
+  `GlokiEngageInitiative.sol` and `GlokiEngageCommunity.sol` as they stand. `get_status` of the list holds for about 1,000
+  verified people: page with `get_verified` before then.
 - **Next deploy after 2026-12-13:** `ApplicationSettings.sol` and `Forum.sol` changed (no partner
   joins). Run `tools/setup-application.mjs` again on the live node with the same key file: it makes
   new contracts from the new source and prints a new `VITE_APPLICATION_SETTINGS_CONTRACT`. The

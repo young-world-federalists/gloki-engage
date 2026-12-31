@@ -29,10 +29,18 @@ export async function getVerificationLocation(): Promise<VerificationLocation | 
   return { contract, hosts: listed };
 }
 
+/** The one agent who may start the list of verified people, or '' while the project team has named nobody. */
+export async function getFounder(): Promise<string> {
+  const agent = String((await publicRead(APPLICATION, APPLICATION_SETTINGS_CONTRACT, 'get_founder')) ?? '');
+  return /^0x0*$/.test(agent) ? '' : agent;
+}
+
 /**
  * Records the signed-in agent, on `server`, as holding the verification
- * contract `contract`. The first registration fixes the contract id; a
- * different id afterwards is refused with 'Verification has already started'.
+ * contract `contract`. The first registration fixes the contract id, and only
+ * the named founder may make it ('Only the named founder can start
+ * verification'); a different id afterwards is refused with 'Verification has
+ * already started'.
  */
 export async function registerVerificationHost(server: string, contract: string): Promise<void> {
   await write(APPLICATION_SETTINGS_CONTRACT, 'register_verification', { server, contract_id: contract }, {

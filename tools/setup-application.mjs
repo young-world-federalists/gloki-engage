@@ -1,8 +1,14 @@
 // Sets up the central application account on an ibc-go node, once per network:
 // the account, its ApplicationSettings and Forum contracts (both public), and the
-// settings pointing at the forum. Prints the two build settings for .env.
+// settings pointing at the forum. Prints the three build settings for .env.
 //
-//   node tools/setup-application.mjs <node url> <key file>
+//   node tools/setup-application.mjs <node url> <key file> [founder's agent id]
+//
+// The founder is the one person who may start the list of verified people, by
+// pressing "Get verified" in the app. Their agent id stands on their profile
+// page in the app. Until one is named nobody can start the list. Naming another
+// person later changes nothing while a list is recorded: it counts at the next
+// start, after `reset_verification`.
 //
 // The key file is the application account: made on the first run (readable only
 // by you), reused afterwards. Keep it out of the repo and back it up. Running
@@ -10,14 +16,32 @@
 // nothing that is already done. After a change to ApplicationSettings.sol or
 // Forum.sol, running again makes new contracts from the new source and prints
 // new settings: the app must then be built with them, and the verification
-// list starts again (its first person presses "Get verified").
+// list starts again. New settings name no founder, so give the id again.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { Ibc, addressOf, p256Signer } from '@ouripoupko/ibc';
+import { Ibc, addressOf, checksum, p256Signer } from '@ouripoupko/ibc';
 
-const [url, keyFile] = process.argv.slice(2);
+const [url, keyFile, founderArg] = process.argv.slice(2);
 if (!url || !keyFile) {
-  console.error('usage: node tools/setup-application.mjs <node url> <key file>');
+  console.error("usage: node tools/setup-application.mjs <node url> <key file> [founder's agent id]");
+  process.exit(2);
+}
+const NOBODY = '0x0000000000000000000000000000000000000000';
+
+/** The id as the node writes it. Stops on one with a slip in it, before anything is written: a wrong founder means that nobody can start the list. */
+function agentId(text) {
+  const id = text.trim();
+  if (!/^0x[0-9a-fA-F]{40}$/.test(id) || id === NOBODY) throw new Error(`not an agent id: ${text}`);
+  const right = checksum(id.toLowerCase());
+  // The capitals of an id are its check. One written in small letters alone has none.
+  if (id !== right && id !== id.toLowerCase()) throw new Error(`this agent id has a mistake in it (its capital letters do not fit): ${text}`);
+  return right;
+}
+let founder = null;
+try {
+  if (founderArg !== undefined) founder = agentId(founderArg);
+} catch (e) {
+  console.error(e.message);
   process.exit(2);
 }
 const NODE = url.replace(/\/$/, '');
@@ -85,6 +109,20 @@ try {
   const seen = await Ibc.publicRead(NODE, ibc.agent, settings, 'get_forum');
   if (seen !== forum) throw new Error(`the settings name the forum ${seen}, not ${forum}`);
   console.log('settings: point at the forum (checked with an unsigned read)');
+
+  // Who may start the list of verified people.
+  const named = async () => checksum(String(await Ibc.publicRead(NODE, ibc.agent, settings, 'get_founder')).toLowerCase());
+  const before = await named();
+  if (founder && before !== founder) await ibc.write(settings, 'set_founder', { agent: founder });
+  const now = await named();
+  if (founder && now !== founder) throw new Error(`the settings name the founder ${now}, not ${founder}`);
+  const [list, hosts] = await Ibc.publicRead(NODE, ibc.agent, settings, 'get_verification');
+  console.log(now === NOBODY
+    ? 'founder: NOBODY is named, so nobody can start the list of verified people. Run this again with the founder\'s agent id as the third argument.'
+    : `founder: ${now}${now === before ? '' : ' (named now)'}. Only this person can start the list of verified people, with "Get verified" in the app (checked with an unsigned read)`);
+  console.log(list
+    ? `verified list: ${list}, read from ${hosts[0].server} (${hosts[0].agent}); ${hosts.length} host(s) recorded. The founder counts again only after a reset.`
+    : 'verified list: not started');
   console.log(`\nFor .env (or .env.local):\n`);
   console.log(`VITE_APPLICATION_SERVER_URL=${NODE}`);
   console.log(`VITE_APPLICATION_AGENT=${ibc.agent}`);
