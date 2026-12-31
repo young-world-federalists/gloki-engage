@@ -61,6 +61,8 @@ const fr: Dictionary = {
 
   // ── App shell — loader, error boundary, 404 ────────────────────────────
   'app.validatingSession': 'Connexion en cours…',
+  'app.slowList.arriving': 'Votre connexion est lente. Chargement en cours…',
+  'app.slowList.waiting': 'Cela prend plus de temps que d’habitude. Nous attendons encore votre nœud…',
   'errorBoundary.message': 'Cette partie de la page ne s’est pas chargée. Ce que vous avez envoyé avant n’est pas touché.',
   'errorBoundary.appMessage': 'Gloki s’est arrêté sur cette page. Rechargez-la pour continuer. Ce que vous avez envoyé avant n’est pas touché.',
   'notFound.title': 'Page introuvable',
@@ -1783,6 +1785,8 @@ const fr: Dictionary = {
   'signin.error.declined.body': 'La connexion n’a pas été faite. Vous pouvez réessayer.',
   'signin.error.clock.title': 'Vérifiez la date et l’heure de cet appareil',
   'signin.error.clock.body': 'Elles semblent fausses, et Gloki n’a donc pas pu charger votre compte. Réglez-les sur automatique dans les paramètres de votre appareil, puis rechargez cette page. Si elles sont justes, écrivez à {email}.',
+  'signin.error.slowLine.title': 'Votre connexion est trop faible pour le moment',
+  'signin.error.slowLine.body': 'Votre compte a commencé à se charger, puis la connexion s’est arrêtée trop longtemps. Cela arrive quand la connexion est faible ou coupée de votre côté. Votre compte n’a aucun problème. Réessayez en Wi-Fi ou là où le signal est meilleur.',
   'signin.error.again.title': 'Veuillez vous reconnecter',
   'signin.error.again.body': 'Votre session sur cet appareil a pris fin.',
   'signin.error.generic.title': 'La connexion n’a pas abouti',

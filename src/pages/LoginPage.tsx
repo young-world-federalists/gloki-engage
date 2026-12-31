@@ -14,7 +14,7 @@ import { accountKindLabel } from '../components/onboarding/accountKinds';
 import ProvenanceLine from '../components/identity/ProvenanceLine';
 import SignedOutTop from '../components/identity/SignedOutTop';
 import { endSession, openNode } from '../services/ibc';
-import { isUnreachable, isWrongTime } from '../services/errorText';
+import { isSlowLine, isUnreachable, isWrongTime } from '../services/errorText';
 import { KEY_FORGOTTEN_KEY, readStoredUser } from '../services/storedUser';
 import { openedRoundInvite, pilotSignIn } from '../components/pilot/join/signIn';
 import InviteOnlyNote from '../components/pilot/join/InviteOnlyNote';
@@ -71,7 +71,7 @@ function isDefaultNode(url: string): boolean {
 }
 
 /** Why a sign-in did not work, in the few kinds the page can explain. */
-type SignInProblemKind = 'closed' | 'blocked' | 'unreachable' | 'refused' | 'declined' | 'clock' | 'again' | 'generic';
+type SignInProblemKind = 'closed' | 'blocked' | 'unreachable' | 'slowLine' | 'refused' | 'declined' | 'clock' | 'again' | 'generic';
 interface SignInProblem {
   kind: SignInProblemKind;
   /** The raw message, shown only under "Technical details". */
@@ -91,6 +91,7 @@ function signInProblem(error: unknown): SignInProblem {
   if (text.includes('did not approve') || text.includes('user denied')) return { kind: 'declined' };
   if (text.includes('did not sign you in')) return { kind: 'refused' };
   if (isWrongTime(error)) return { kind: 'clock', detail };
+  if (isSlowLine(error)) return { kind: 'slowLine', detail };
   if (isUnreachable(error)) {
     return { kind: 'unreachable', detail };
   }
@@ -323,6 +324,10 @@ const LoginPage: React.FC<LoginPageProps> = ({ onBack, focusHeading }) => {
     unreachable: [
       pilot?.unreachableTitle ?? t('signin.error.unreachable.title', 'We cannot reach the node'),
       t('signin.error.unreachable.body', 'This is on our side or your connection, not something you did. Try again in a few minutes. If it goes on, write to {email}.', { email: CONTACT_EMAIL }),
+    ],
+    slowLine: [
+      t('signin.error.slowLine.title', 'Your connection is too weak right now'),
+      t('signin.error.slowLine.body', 'Your account began to load, then the connection stopped for too long. This happens on a weak or broken connection on your side. Your account is fine. Try again on Wi-Fi or where the signal is better.'),
     ],
     refused: [
       pilot?.refusedTitle ?? t('signin.error.refused.title', 'The node did not sign you in'),

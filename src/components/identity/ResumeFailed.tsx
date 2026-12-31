@@ -18,10 +18,12 @@ import styles from './ResumeFailed.module.scss';
  */
 const ResumeFailed: React.FC = () => {
   const t = useT();
-  const { retryResume, leaveResume } = useAuth();
-  const title = isPilot
-    ? pilotSignIn(t).unreachableTitle
-    : t('signin.error.unreachable.title', 'We cannot reach the node');
+  const { retryResume, leaveResume, resumeSlow } = useAuth();
+  const title = resumeSlow
+    ? t('signin.error.slowLine.title', 'Your connection is too weak right now')
+    : isPilot
+      ? pilotSignIn(t).unreachableTitle
+      : t('signin.error.unreachable.title', 'We cannot reach the node');
 
   useEffect(() => {
     document.title = `${title} | Gloki`;
@@ -37,7 +39,9 @@ const ResumeFailed: React.FC = () => {
         <h1 className={styles.heading}>{title}</h1>
         <ErrorState
           title={title}
-          message={t('signin.error.unreachable.body', 'This is on our side or your connection, not something you did. Try again in a few minutes. If it goes on, write to {email}.', { email: CONTACT_EMAIL })}
+          message={resumeSlow
+            ? t('signin.error.slowLine.body', 'Your account began to load, then the connection stopped for too long. This happens on a weak or broken connection on your side. Your account is fine. Try again on Wi-Fi or where the signal is better.')
+            : t('signin.error.unreachable.body', 'This is on our side or your connection, not something you did. Try again in a few minutes. If it goes on, write to {email}.', { email: CONTACT_EMAIL })}
           onRetry={retryResume}
         />
         <Button variant="ghost" size="sm" onClick={leaveResume} className={styles.other}>

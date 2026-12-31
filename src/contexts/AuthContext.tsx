@@ -9,7 +9,7 @@ import { buildNotificationsScope, hydrateNotifications } from '../store/slices/n
 import { hydratePreferences } from '../store/slices/preferencesSlice';
 import { eventStreamService } from '../services/eventStream';
 import { endSession, resume, signIn, signOut } from '../services/ibc';
-import { isUnreachable } from '../services/errorText';
+import { isSlowLine, isUnreachable } from '../services/errorText';
 import { KEY_FORGOTTEN_KEY, parseStoredUser, readStoredUser, type StoredUser } from '../services/storedUser';
 import { forgetInvite } from '../utils/inviteMessage';
 // The one small module, not the pilot's whole facade: this file is in every build's first load.
@@ -88,6 +88,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   // The stored session could not be resumed because the node gave no answer (ResumeFailed.tsx).
   const [resumeFailed, setResumeFailed] = useState(false);
+  const [resumeSlow, setResumeSlow] = useState(false);
 
   // Restores the stored session: silently, if this browser's app still acts for
   // the stored agent on the stored node. If not, falls back to the login page, which
@@ -113,6 +114,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         if (!isUnreachable(err) && !replaced) store('user', null);
         if (isUnreachable(err) && !replaced) {
           console.error('[AuthContext] The stored session was not resumed:', err);
+          setResumeSlow(isSlowLine(err));
           setResumeFailed(true);
         } else if (!replaced) {
           store('loginError', message);
@@ -253,6 +255,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     isLoading,
     isSigningIn,
     resumeFailed,
+    resumeSlow,
     retryResume,
     leaveResume,
     login,

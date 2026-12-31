@@ -10,6 +10,7 @@ import { OfflineBanner } from './components/shared/connectivity';
 import ScrollReset from './components/shared/ScrollReset';
 import NotFound from './pages/NotFound';
 import ResumeFailed from './components/identity/ResumeFailed';
+import SlowListNote from './components/identity/SlowListNote';
 import { TwoStatePage, RealOnlyPage, StageFooter, ToastProvider } from './components/shared';
 import StagingNotice from './components/shared/StagingNotice';
 import { setDemoDataMode } from './services/dataMode';
@@ -126,6 +127,7 @@ function RootRoute() {
       <div className="loading-container">
         <div className="loading-spinner"></div>
         <p>{t('app.validatingSession', 'Signing you in…')}</p>
+        <SlowListNote />
       </div>
     );
   }
@@ -193,6 +195,7 @@ function AppContent() {
       <div className="loading-container">
         <div className="loading-spinner"></div>
         <p>{t('app.validatingSession', 'Signing you in…')}</p>
+        <SlowListNote />
       </div>
     );
   }
