@@ -10,6 +10,8 @@ import { useMemberList, useVoters } from '../../hooks/useVoters';
 import type { PipelineStage } from '../../services/trust';
 import { BOX, VOTERS, msgText } from '../../services/pathway/progressMessages';
 import { isAmong } from '../../services/pathway/voters';
+import { isDemoDataMode } from '../../services/dataMode';
+import { useJoinPath } from '../initiative/nowNext/join';
 
 interface Props {
   communityId: string;
@@ -55,13 +57,18 @@ const StageGate: React.FC<Props> = ({ communityId, stage, issueId, children, vot
   const { members: memberList } = useMemberList(ofVote ? communityId : undefined);
   // Vouches needed now, from the verification contract (fewer than four while the network is small).
   const { required, phase, status: registryStatus, error: registryError } = useVerificationRegistry();
+  // "Join in" goes where every "Join" of the issue page goes (nowNext/join.ts): to the community for a
+  // reader whose node holds it, to joining an open community the reader has not joined, else to an invitation.
+  const holds = useAppSelector((s) => isDemoDataMode()
+    || s.user.contracts.some((c) => c.id.toLowerCase() === communityId.toLowerCase() && c.role !== 'guest'));
+  const joinTo = useJoinPath(communityId, holds);
 
   const join = (
     <Banner
       tone="info"
       title={pathway ? undefined : t('gate.members.title', 'Members only')}
       action={
-        <Button size="sm" variant={pathway ? 'secondary' : 'primary'} onClick={() => navigate('/welcome')}>
+        <Button size="sm" variant={pathway ? 'secondary' : 'primary'} onClick={() => navigate(joinTo)}>
           {t('gate.join', 'Join in')}
         </Button>
       }
