@@ -115,6 +115,7 @@ function forget(): void {
   hostsOf.clear();
   clearTimeout(wake);
   waitsFor.clear();
+  lateKeys.clear();
   clearTimeout(nextLook);
   era++;
   inboxRead = null;
@@ -174,6 +175,7 @@ function catchUp(): void {
   lastTimes.clear();
   failedAt.clear();
   waitsFor.clear();
+  clearTimeout(nextLook);
   askAgain();
   changed();
 }
@@ -1891,6 +1893,8 @@ export async function listBlocked(): Promise<string[]> {
 
 /** For what a screen can do without. */
 const QUICK_MS = 2_000;
+/** The key a person's card had when it was read last for a request that waits here: a slow answer still counts. */
+const lateKeys = new Map<string, string>();
 
 /** `again`: the reader is writing again, so a request old enough does not count. Gives the card it judged by. */
 async function writable(me: string, peer: string, again = false): Promise<{ can: CanWrite; card: PersonCardView | null }> {
@@ -1933,16 +1937,29 @@ async function writable(me: string, peer: string, again = false): Promise<{ can:
   const known = judgeWrite(facts);
   if (known) return { can: known === 'no-shared-community' && unsure ? 'unreachable' : known, card: null };
   let card: PersonCardView | null = null;
+  const pinned = s.pins[low(peer)]?.keyRecord;
   try {
     const asked = cardOf(peer);
+    if (facts.undelivered && !again) void asked.then((late) => {
+      const key = late?.keyRecord ?? '';
+      if (key === (lateKeys.get(low(peer)) ?? '')) return;
+      lateKeys.set(low(peer), key);
+      // Came after the screen had its answer, and the reader must hear of it.
+      if (keyChanged(pinned, key)) changed();
+    }, () => undefined);
     // One that waits here only asks whether their key changed: without a quick answer it still waits.
     card = await (facts.undelivered && !again
       ? Promise.race([asked, new Promise<never>((_, reject) => setTimeout(() => reject(coded('No answer yet', 'unreachable')), QUICK_MS))])
       : asked);
     facts.card = usableKey(card) ? 'on' : 'off';
-    facts.keyChanged = keyChanged(s.pins[low(peer)]?.keyRecord, card?.keyRecord ?? '');
+    facts.keyChanged = keyChanged(pinned, card?.keyRecord ?? '');
   } catch {
     facts.card = 'unreachable';
+    const late = lateKeys.get(low(peer));
+    if (late && facts.undelivered && !again) {
+      facts.card = 'on';
+      facts.keyChanged = keyChanged(pinned, late);
+    }
   }
   return { can: judgeWrite(facts) ?? 'unreachable', card };
 }

@@ -660,6 +660,27 @@ test('a first message to a server that says nothing is kept and shown as waiting
   net.slow = null;
 });
 
+test('a first message that waits, and a key that changed: a slow answer still brings the warning', async () => {
+  const [ada, ben] = pair();
+  const [a, b] = [await browser(ada), await browser(ben)];
+  await turnOn(a); await turnOn(b);
+  net.before = (who: string, m: string) => { if (who === ada && m === 'introduce') throw timedOut(); };
+  await a.m.sendRequest(ben, 'hello');
+  const again = await b.m.startAgain();
+  await again.finish({ copy: false });
+  let told = 0;
+  a.m.onChange(() => { told++; });
+  await wait(500);
+  told = 0;
+  net.slow = async (who: string, owner: string) => { if (who === ada && owner === ben) await wait(2600); };
+  assert.equal(await a.m.canWriteTo(ben), 'waiting');
+  await wait(1500);
+  assert.ok(told > 0);
+  assert.equal(await a.m.canWriteTo(ben), 'key-changed');
+  net.slow = null;
+  net.before = null;
+});
+
 test('a second contract with a lower id does not take the place of the first on a new phone', async () => {
   const [ada, ben] = pair();
   const [a, b] = [await browser(ada), await browser(ben)];
