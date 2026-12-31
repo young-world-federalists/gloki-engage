@@ -1,6 +1,6 @@
 # Publishes a ballot box release when a tag box-v<version> is pushed:
 #
-#   git tag box-v1.0.1 && git push origin box-v1.0.1
+#   git tag box-v1.0.2 && git push origin box-v1.0.2
 #
 # It builds the release from the tag (tools/ballot-box/release/build.mjs) and
 # attaches the tar and its manifest, unsigned. No box installs it until enough

@@ -664,3 +664,45 @@ test('one run at a time: a second finds the lock taken and does nothing, and the
   assert.equal(touch('c'), 0);
   assert.deepEqual((await readdir(dir)).sort(), ['a', 'c', 'state']);
 });
+
+test('two boxes of a pair set the same way install nothing, and say what to change; set opposite ways they go on', async () => {
+  for (const [afterPartner, order, cure] of [[24, 'second', /install\.sh again with --first/], [0, 'first', /install\.sh again with --second/]]) {
+    const w = await world({ partner: 'https://box2.test', afterPartner });
+    w.publish(release('1.0.1'), { alice: w.keys.alice, bob: w.keys.bob });
+    assert.equal((await w.run()).order, order, 'each box says which it is');
+    // The partner is set the same way: without this check both would install in the same hour
+    // (two "first" boxes now, two "second" ones when their week of waiting ends).
+    w.partner = { version: '1.0.0', started_at: T0 - 30 * DAY, update: { status: 'waiting', version: '1.0.0', order } };
+    for (const later of [48 * HOUR, 30 * DAY]) {
+      w.now = T0 + later;
+      const out = await w.run();
+      assert.equal(out.status, 'error');
+      assert.match(out.message, cure);
+      assert.equal(await w.running(), '1.0.0');
+    }
+    assert.equal(w.restarts, 0);
+    // One keeper changes theirs: the pair goes on as usual.
+    w.partner.update.order = order === 'first' ? 'second' : 'first';
+    if (order === 'second') Object.assign(w.partner, { version: '1.0.1', started_at: w.now - 25 * HOUR });
+    assert.equal((await w.run()).status, 'current');
+    assert.equal(await w.running(), '1.0.1');
+  }
+  // A partner from before this check says no order: nothing changes for it.
+  const w = await world({ partner: 'https://box2.test', afterPartner: 0 });
+  w.publish(release('1.0.1'), { alice: w.keys.alice, bob: w.keys.bob });
+  await w.run();
+  w.partner = { version: '1.0.0', started_at: T0, update: { status: 'current', version: '1.0.0' } };
+  w.now = T0 + 48 * HOUR;
+  assert.equal((await w.run()).status, 'current');
+  assert.equal(await w.running(), '1.0.1');
+});
+
+test('a PAUSE made as a folder is a pause too', async () => {
+  const w = await world();
+  w.publish(release('1.0.1'), { alice: w.keys.alice, bob: w.keys.bob });
+  await w.run();
+  await mkdir(w.config.pause_file);
+  w.now = T0 + 48 * HOUR;
+  assert.equal((await w.run()).status, 'paused');
+  assert.equal(await w.running(), '1.0.0');
+});

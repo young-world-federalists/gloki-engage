@@ -14,7 +14,7 @@ On a Debian or Ubuntu server with systemd, an ibc node, Node.js 22.18 or later,
 and (once the stewards have made their joint key) a drand daemon:
 
 ```sh
-V=1.0.1   # the newest release: https://github.com/young-world-federalists/gloki-engage/releases
+V=1.0.2   # the newest release: https://github.com/young-world-federalists/gloki-engage/releases
 curl -LO https://github.com/young-world-federalists/gloki-engage/releases/download/box-v$V/ballot-box-$V.tar
 tar -xf ballot-box-$V.tar
 sudo ballot-box-$V/tools/ballot-box/release/install.sh \
@@ -25,7 +25,15 @@ This needs a release that lists its signers (`allowed_signers`, "Signing"
 below): with fewer than two the installer stops before it changes anything.
 
 Add `--first` on one box of a pair, and only on one, so that the two never
-update on the same day. The installer sets up the box, its updater, restart settings for the box,
+update on the same day. Each box says in its `/health` which it is
+(`update.order`); two boxes set the same way install nothing, and their
+updaters say what to change (`--first` on one, or `--second` to undo it).
+
+Run the installer from the unpacked release, never from a checkout of the
+repository: it stops there, because a checkout would give the box the app's
+packages. If the server's own Node.js is older than 22.18 and a newer one
+stands beside it, name it: `--nodejs /opt/node-v24/bin/node`. The box and its
+updater then run with that one, and a later run keeps it. The installer sets up the box, its updater, restart settings for the box,
 drand, the web front and the node, and says what is left (the drand key
 ceremony and TLS, once; see `../README.md`).
 
@@ -37,7 +45,10 @@ come up well within two minutes, what ran before is put back and the installer
 ends with an error. Look at the old unit first
 (`systemctl cat ballot-box`): the installer stops, and says what to do, if the
 box runs as root, listens on another address than 127.0.0.1, or lies in a home
-folder. A unit without a port is a box on port 2700.
+folder. A unit without a port is a box on port 2700. A box that runs under
+another unit name is not taken over: the installer stops, names the process,
+and says how to move its unit to `ballot-box.service` first, so that two boxes
+never serve one folder. The box keeps its user and that user's own group.
 
 All options:
 
@@ -50,10 +61,13 @@ All options:
 | `--drand <url>` | `http://127.0.0.1:8081` | the drand daemon (a new box only) |
 | `--partner <url>` | the box's own `peer`, if it has one | the other box of the pair: updates go one box at a time |
 | `--first` | off | this box updates first, its partner a day later |
+| `--second` | off | this box follows its partner (undoes an earlier `--first`) |
+| `--nodejs <path>` | the one the box runs with now, else the one on the PATH | the Node.js for the box and its updater |
 | `--user`, `--dir`, `--port` | `ballot-box`, `/var/lib/ballot-box`, 8090 | for a new box; an existing one keeps its own |
 | `--no-updates` | off | no updater: the keeper updates by hand |
 | `--leave-node-service` | off | no restart setting for `ibc.service` |
 | `--even-during-a-vote` | off | restart the box although a vote runs, or nobody can tell |
+| `--beside-another-box` | off | install although another box runs on this server outside `ballot-box.service` |
 
 **Run again** (also to change a setting), the installer keeps
 `/etc/gloki-box/allowed_signers` and `/etc/gloki-box/updates.json` and changes
@@ -81,6 +95,8 @@ one only when **all** of these hold:
    run the release, healthy, for 24 hours (at most a week, in case the first
    is paused; days on which a vote holds either box back do not count). What
    the first refused or rolled back does not go in on the second either.
+   Two boxes that are both set to go first, or both to follow, install nothing
+   until one keeper changes theirs: the watcher tells them after three hours.
 4. **No vote it carries is open or being counted.** If votes hold it back for
    two weeks, `/health` says so and the keeper gets an email. A box whose node
    no longer takes its client cannot tell; then the new release is asked, and
@@ -110,7 +126,8 @@ updater that has not run for a day, a box held back by votes for two weeks, a
 box that cannot start, and a box whose node has moved ahead of its ibc client.
 
 **Pause** all of it: `sudo touch /etc/gloki-box/PAUSE`. **Resume**: delete the
-file. **See what it would do now**:
+file. A keeper who installs an older release by hand pauses too, or the
+updater brings the newer one in again within the hour. **See what it would do now**:
 `sudo node /opt/gloki-ballot-box/current/tools/ballot-box/release/updater.mjs status`.
 
 ## What still needs a person
@@ -125,13 +142,14 @@ the system (`unattended-upgrades`); the box survives the restarts they cause.
 ## For a signer: signing a release
 
 1. Someone raises `tools/ballot-box/VERSION`, merges it, and pushes the tag:
-   `git tag box-v1.0.1 && git push origin box-v1.0.1`. A workflow builds the
+   `git tag box-v1.0.2 && git push origin box-v1.0.2`. A workflow builds the
    release from the tag and publishes it, unsigned.
 2. Each signer, on their own computer, in a checkout of this repository:
-   `tools/ballot-box/release/sign.sh 1.0.1 <your name> <your ssh key>`.
+   `tools/ballot-box/release/sign.sh 1.0.2 <your name> <your ssh key>`.
    It rebuilds the release from the tag, refuses if the published copy differs
-   by one byte, shows what changed since the last release, asks, signs, and
-   attaches the signature.
+   by one byte, shows what changed since the last release, asks, signs,
+   says whether the signature counts under that name with the release's list
+   of signers, and attaches it.
 
 A signature says "this update is exactly the public code of that tag". It does
 not say the code is right: that takes reading it, or an outside review.
