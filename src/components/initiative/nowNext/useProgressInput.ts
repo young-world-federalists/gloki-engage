@@ -550,7 +550,7 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
     };
   }, [
     status, actRule, pageMember, publicKey, members, trust.currentUserTrust, trust.currentUserVouchCount, voteRule, isOrganization, movers,
-    secret, ballotLink, stage, facts.onList, facts.seconded, facts.voted, facts.voters, facts.roll, facts.closesAt, facts.resultsAt, facts.closed,
+    secret, ballotLink, stage, facts.onList, facts.seconded, facts.voted, facts.ballotWaiting, facts.voters, facts.roll, facts.closesAt, facts.resultsAt, facts.closed,
     facts.counted, facts.counting, facts.outcome, facts.agreed, facts.pledged, isStarter, atVote, activeCount, plan, shown, starterFirst, registry.required,
     snapshot.tally, canVoteIds, voters, membersVote, nameOf, properties, communityName, now,
     short, timetable, contractStage, moversOr, starterName, starterId,
