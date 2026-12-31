@@ -34,9 +34,13 @@ const CommunitySettings = lazy(() => import('../components/community/CommunitySe
 const WriteTogetherPage = lazy(() => import('../components/community/writeTogether/WriteTogetherPage'));
 import CommunityHome from '../components/community/CommunityHome';
 import UnfinishedCommunity from '../components/community/UnfinishedCommunity';
+import CommunityNotOpened, { type NotOpenedReason } from '../components/community/CommunityNotOpened';
+import { visitVia } from '../components/community/visit';
+import { fetchContracts } from '../store/slices/userSlice';
 import { inviteMessage } from '../utils/inviteMessage';
 import { INVITATION_DAYS, withdrawInvitation } from '../services/contracts/glokiEngageCommunity';
 import { errorKind, failureText, reportError } from '../services/errorText';
+import PageUnreachable from './PageUnreachable';
 
 // ─── Collab page wrapper ────────────────────
 const CollabPage: React.FC<{ communityId: string }> = ({ communityId }) => {
@@ -125,6 +129,9 @@ function Section({ name, children }: { name: string; children: React.ReactElemen
 // Community sub-pages that exist only on the real network (RealOnlyPage). A demo community's menus leave them out.
 const REAL_ONLY_SUB_PAGES = new Set(['identity']);
 
+// A community's id on an ibc-go node: 32 bytes as hex. Anything else in its place leads to no community.
+const COMMUNITY_ID = /^0x[0-9a-fA-F]{64}$/;
+
 // ─── Main community view ─────────────────────
 const CommunityView: React.FC = () => {
   const { communityId } = useParams<{ communityId: string }>();
@@ -132,7 +139,7 @@ const CommunityView: React.FC = () => {
   const t = useT();
   const { showAlert, showConfirm, alertElement } = useAlert();
   const location = useLocation();
-  const { contracts, publicKey, serverUrl } = useAppSelector((state) => state.user);
+  const { contracts, publicKey, serverUrl, error: listError } = useAppSelector((state) => state.user);
   const inviterName = useAppSelector((state) => state.user.digitalAgentProfile?.displayName?.trim().split(/\s+/)[0] ?? '');
   const { communityProperties = {}, communityMembers = {}, communityCollaborations = {} } = useAppSelector((state) => state.communities);
   const [showMenu, setShowMenu] = useState(false);
@@ -173,6 +180,8 @@ const CommunityView: React.FC = () => {
   // Opened by the join itself: the person's node can take half a minute to catch up.
   const justJoined = !!(location.state as { joined?: boolean } | null)?.joined;
   const fetching = needsProps && propsReadFor !== propsKey;
+  // Why the last read of the community's details failed, for the words of a page that did not open.
+  const [propsError, setPropsError] = useState<{ id: string; error: unknown } | null>(null);
 
   const handleContractWrite = useCallback(
     (event: BlockchainEvent) => {
@@ -209,6 +218,11 @@ const CommunityView: React.FC = () => {
           window.setTimeout(() => setPropsTry((k) => k + 1), Math.min(1000 * (n + 1), 3000));
           return;
         }
+        // The store carries an error as a plain object: an Error again, for errorKind.
+        const failed = 'error' in result && result.error
+          ? Object.assign(new Error(result.error.message ?? ''), { code: result.error.code })
+          : null;
+        setPropsError(failed ? { id: communityId, error: failed } : null);
         setPropsReadFor(propsKey);
       });
     }
@@ -232,21 +246,20 @@ const CommunityView: React.FC = () => {
   }, [serverUrl, publicKey, communityId, dispatch]);
 
   // After every hook, so hook order never depends on the route param.
-  if (!communityId) {
-    return (
-      <div className={styles.page}>
-        <AppHeader title={t('community.invalid.title', 'This link is not complete')} />
-        <main id="main" tabIndex={-1} className={styles.body}>
-          <div className={styles.pageNote}>
-            <p>{t('community.invalid.body', 'It does not name a community. Ask for the link again, or pick a community from your list.')}</p>
-            <Button variant="primary" onClick={() => navigate('/identity/communities')}>
-              {t('community.notFound.back', 'Go to your communities')}
-            </Button>
-          </div>
-        </main>
-      </div>
-    );
-  }
+  const invalidPage = (
+    <div className={styles.page}>
+      <AppHeader title={t('community.invalid.title', 'This link is not complete')} />
+      <main id="main" tabIndex={-1} className={styles.body}>
+        <div className={styles.pageNote}>
+          <p>{t('community.invalid.body', 'It does not name a community. Ask for the link again, or pick a community from your list.')}</p>
+          <Button variant="primary" onClick={() => navigate('/identity/communities')}>
+            {t('community.notFound.back', 'Go to your communities')}
+          </Button>
+        </div>
+      </main>
+    </div>
+  );
+  if (!communityId) return invalidPage;
 
   // Loading / not-found stay inside the page model: the AppHeader banner and
   // the `main#main` skip-link target render on EVERY branch (S16 audit: the
@@ -265,6 +278,30 @@ const CommunityView: React.FC = () => {
   if (fetching) return loadingPage;
 
   if (!contract || !props || !props.name) {
+    // Read again from the start: the tries above count anew.
+    const readAgain = () => {
+      propsTries.current = { id: communityId, n: 0 };
+      setPropsError(null);
+      setPropsTry((n) => n + 1);
+    };
+    // How far the app knows why (CommunityNotOpened): the address alone names no node.
+    const lastError = propsError?.id === communityId ? propsError.error : undefined;
+    const reason: NotOpenedReason = !contract
+      ? { kind: 'notHeld', via: visitVia(location.state) }
+      : contract.role === 'guest'
+        ? { kind: 'guest' }
+        : lastError !== undefined && errorKind(lastError) === 'refused'
+          ? { kind: 'refused' }
+          : { kind: 'unread', error: lastError };
+    const notOpenedPage = (
+      <CommunityNotOpened
+        communityId={communityId}
+        reason={reason}
+        onRetry={readAgain}
+        loading={loadingPage}
+      />
+    );
+    // An id from the demo layer on a real page, or the other way round, is only "not found" (docs/DEMO_MODE.md).
     const notFoundPage = (
       <div className={styles.page}>
         <AppHeader title={t('community.notFound.title', 'We could not open this community')} />
@@ -278,14 +315,21 @@ const CommunityView: React.FC = () => {
         </main>
       </div>
     );
-    if (!contract || isDemo) return notFoundPage;
+    if (isDemo) return notFoundPage;
+    // Not a contract's id at all: the address leads to no community.
+    if (!COMMUNITY_ID.test(communityId)) return invalidPage;
+    // The person's list of communities did not arrive: nobody knows whether they hold it.
+    if (!contract && listError) {
+      return <PageUnreachable error={new Error(listError)} onRetry={() => void dispatch(fetchContracts())} />;
+    }
+    if (!contract || contract.role === 'guest') return notOpenedPage;
     return (
       <UnfinishedCommunity
         key={communityId}
         communityId={communityId}
         onFinished={() => setPropsTry((n) => n + 1)}
         loading={loadingPage}
-        otherwise={notFoundPage}
+        otherwise={notOpenedPage}
       />
     );
   }
