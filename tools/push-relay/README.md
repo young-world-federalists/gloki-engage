@@ -162,10 +162,22 @@ Follow the steps above with these changes:
   denied address, add it to `IPAddressAllow`.
 
 - **In step 5**, do not replace the Caddyfile: it serves the node and the box.
-  Add only the site, and the `log default` lines if the block at the top does not
-  have them. The site's line is
+  Leave the other sites' logs as they are too. With no other `log` line in the
+  file, the site's own log is called `log0`, so this throws away the push site's
+  lines alone (`caddy adapt` shows the names):
 
-      reverse_proxy unix//run/gloki-push-relay/relay.sock
+      {
+          log default {
+              exclude http.log.error.log0
+          }
+      }
+
+      push.example.org {
+          log {
+              output discard
+          }
+          reverse_proxy unix//run/gloki-push-relay/relay.sock
+      }
 
   Run `sudo caddy validate --config /etc/caddy/Caddyfile` before the reload.
   Reload, never restart: a restart drops the node's open connections.
