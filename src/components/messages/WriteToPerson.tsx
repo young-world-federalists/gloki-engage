@@ -71,8 +71,8 @@ const RequestSheet: React.FC<{ peer: string; name: string; onClose: () => void; 
       onSent();
     } catch (err) {
       if ((err as { code?: string }).code === 'bad-key') setBadKey(true);
-      // Only their server was asked: the reader's own connection is not to blame.
-      else if (errorCode(err) === 'unreachable') fail('WriteToPerson', err, 'people.messages.sendAway', 'Your message was not sent, because this person\u2019s server can\u2019t be reached. Your text is still here. Try again later.');
+      // Their server, or that of a community both are in: nothing the reader did.
+      else if (errorCode(err) === 'unreachable') fail('WriteToPerson', err, 'people.messages.sendAway', 'Your message was not sent, because a server it needs can\u2019t be reached. Your text is still here. Try again later.');
       else fail('WriteToPerson', err, 'people.messages.sendFailed', 'Your message was not sent. Your text is still here. {detail}');
       setSending(false);
     }

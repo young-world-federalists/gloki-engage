@@ -113,7 +113,7 @@ const sw: Dictionary = {
   'people.messages.unblockBody': 'Ujumbe aliotuma wakati amezuiwa unabaki umefichwa.',
   'people.messages.unblockFailed': 'Bado amezuiwa. {detail}',
   'people.messages.unblockTitle': 'Umwondolee {name} zuio?',
-  'people.messages.sendAway': 'Ujumbe wako haukutumwa, kwa sababu seva ya mtu huyu haipatikani. Maandishi yako bado yapo hapa. Jaribu tena baadaye.',
+  'people.messages.sendAway': 'Ujumbe wako haukutumwa, kwa sababu seva inayohitajika haipatikani. Maandishi yako bado yapo hapa. Jaribu tena baadaye.',
   'people.messages.unreachable': 'Seva ya {name} haipatikani.',
   'people.messages.waiting': 'Umetumwa. Utaweza kuandika zaidi ikiwa {name} atakubali.',
   'people.messages.wants': '{name} anataka kukuandikia.',

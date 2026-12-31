@@ -323,14 +323,15 @@ async function answered<T>(who: string, work: () => Promise<T>, within = ANSWER_
   const limit = new Promise<never>((_, reject) => {
     late = setTimeout(() => {
       // Much later than set: the phone was asleep, which says nothing about their server.
-      if (Date.now() - since < within + 3_000) noteSilence(key, since);
+      // Nor does a write's time: it may join first, which their server can answer while the write waits.
+      if (within !== WRITE_WITHIN_MS && Date.now() - since < within + 3_000) noteSilence(key, since);
       reject(noAnswer());
     }, within);
   });
   try {
     return await Promise.race([doing, limit]);
   } catch (err) {
-    // Gave up by itself, but only after a wait. A write may join first: its time says nothing about their server.
+    // Gave up by itself, but only after a wait.
     if (within !== WRITE_WITHIN_MS && isAway(err) && Date.now() - since > SLOW_MS && Date.now() - since < within) noteSilence(key, since);
     throw err;
   } finally {

@@ -113,7 +113,7 @@ const fr: Dictionary = {
   'people.messages.unblockBody': 'Les messages envoyés pendant le blocage restent masqués.',
   'people.messages.unblockFailed': 'Cette personne est toujours bloquée. {detail}',
   'people.messages.unblockTitle': 'Débloquer {name} ?',
-  'people.messages.sendAway': 'Votre message n’a pas été envoyé, car le serveur de cette personne est injoignable. Votre texte est toujours là. Réessayez plus tard.',
+  'people.messages.sendAway': 'Votre message n’a pas été envoyé, car un serveur nécessaire est injoignable. Votre texte est toujours là. Réessayez plus tard.',
   'people.messages.unreachable': 'Le serveur de {name} est injoignable.',
   'people.messages.waiting': 'Envoyé. Vous pourrez écrire davantage si {name} accepte.',
   'people.messages.wants': '{name} veut vous écrire.',
