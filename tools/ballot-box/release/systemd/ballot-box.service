@@ -9,7 +9,7 @@ StartLimitIntervalSec=0
 
 [Service]
 User=@USER@
-Group=@USER@
+Group=@GROUP@
 WorkingDirectory=/opt/gloki-ballot-box/current
 ExecStart=@NODE@ /opt/gloki-ballot-box/current/tools/ballot-box/box.mjs serve @DIR@ @PORT@
 Restart=always

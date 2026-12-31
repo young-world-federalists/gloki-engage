@@ -23,7 +23,10 @@
 //      (after_partner_hours 0) does not. After `partner_wait_days` (7) it stops
 //      waiting for a partner that never updates (its keeper may have paused);
 //      days on which a vote holds either box back do not count. What the
-//      partner refused or rolled back is not installed here either.
+//      partner refused or rolled back is not installed here either. Each box
+//      says in its /health whether it goes first or second (`order`); two boxes
+//      of a pair set the same way would update in the same hour, so neither
+//      installs anything until one keeper changes it.
 //   5. No vote the box carries is open or being counted (box.mjs busy). If
 //      that holds it back for `vote_wait_days` (14), /health says so and the
 //      watcher tells the keeper. When the installed version cannot tell (its
@@ -47,7 +50,7 @@
 import { execFile as execFileCb, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, realpathSync } from 'node:fs';
-import { mkdir, open, readFile, readlink, readdir, rename, rm, symlink, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, readlink, readdir, rename, rm, stat, symlink, unlink, writeFile } from 'node:fs/promises';
 import { delimiter, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
@@ -150,7 +153,8 @@ export function machine() {
       }
     },
     sleep: (s) => new Promise((r) => setTimeout(r, s * 1000)),
-    exists: async (path) => readFile(path).then(() => true, () => false),
+    // Whatever stands there: a PAUSE made as a folder is a pause too.
+    exists: async (path) => stat(path).then(() => true, () => false),
     readText: (path) => readFile(path, 'utf8'),
     readlink,
     write: async (path, data, mode) => {
@@ -331,6 +335,9 @@ const healthOf = (config, m) => healthAt(config.health, m);
 /** Whether a box answers for itself: not a web front, not the stand-in of a box that could not start. */
 const isUp = (h) => Boolean(h?.body) && typeof h.body === 'object' && typeof h.body.version === 'string' && h.body.start !== 'failed';
 
+/** Which box of its pair this one is: it goes first, or second (a day after its partner). None without a partner. */
+export const orderOf = (config) => (config.partner ? (config.after_partner_hours > 0 ? 'second' : 'first') : undefined);
+
 const PARTS = ['node', 'client', 'beacon', 'count', 'ledger'];
 /** The parts of a box that are not fine, by its /health ("behind" of the client still works). */
 const troubled = (h) => PARTS.filter((p) => h?.body?.[p] !== undefined && h.body[p] !== 'ok' && !(p === 'client' && !String(h.body[p]).startsWith('refused')));
@@ -381,6 +388,8 @@ export async function runOnce(config, m = machine(), { dryRun = false } = {}) {
     // only every half hour, and its partner must not install it either.
     const heldBack = (state?.bad ?? []).filter((v) => parseVersion(v) && parseVersion(out.version) && compareVersions(v, out.version) > 0);
     if (heldBack.length > 0) out.held_back = heldBack;
+    // Which box of the pair this is, for its partner to read: two set the same way must not both go.
+    if (orderOf(config) && configTrouble(config) === null) out.order = orderOf(config);
     if (dryRun) return { ...out, dry_run: true };
     out.at = m.now();
     if (state) {
@@ -438,6 +447,14 @@ async function lookOnce(config, m, state, installed, report, dryRun) {
   const partner = config.partner ? await healthAt(`${config.partner.replace(/\/+$/, '')}/health`, m) : null;
   const theirUpdate = partner?.body?.update ?? {};
   const partnerRefuses = (v) => theirUpdate.refused === v || (theirUpdate.status === 'refused' && theirUpdate.next === v) || (Array.isArray(theirUpdate.held_back) && theirUpdate.held_back.includes(v));
+  // One box at a time needs one box that goes first and one that follows. Two set the same way (each keeper left
+  // --first out, or each added it) would install in the same hour: neither does, and both say so.
+  if (theirUpdate.order !== undefined && theirUpdate.order === orderOf(config)) {
+    const cure = orderOf(config) === 'first'
+      ? 'both are set to go first. On one of them, and only one: run install.sh again with --second'
+      : 'each waits for the other to go first. On one of them, and only one: run install.sh again with --first';
+    return report({ status: 'error', version: installed, next: ready[0].version, message: `this box and its partner would update in the same hour: ${cure}. Nothing is installed until then` });
+  }
   const pick = ready.find((r) => !partnerRefuses(r.version));
   if (!pick) return report({ status: 'waiting for partner', version: installed, next: ready[0].version, message: `the partner box refused or rolled back ${ready[0].version}` });
   const { version } = pick;
