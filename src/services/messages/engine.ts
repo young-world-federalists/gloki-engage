@@ -330,8 +330,8 @@ async function answered<T>(who: string, work: () => Promise<T>, within = ANSWER_
   try {
     return await Promise.race([doing, limit]);
   } catch (err) {
-    // Gave up by itself, but only after a wait.
-    if (isAway(err) && Date.now() - since > SLOW_MS && Date.now() - since < within) noteSilence(key, since);
+    // Gave up by itself, but only after a wait. A write may join first: its time says nothing about their server.
+    if (within !== WRITE_WITHIN_MS && isAway(err) && Date.now() - since > SLOW_MS && Date.now() - since < within) noteSilence(key, since);
     throw err;
   } finally {
     clearTimeout(late);

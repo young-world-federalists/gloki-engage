@@ -13,6 +13,7 @@ afterEach(() => {
   net.unread.clear();
   net.fail = null;
   net.after = null;
+  net.before = null;
   net.slow = null;
 });
 
@@ -604,6 +605,20 @@ test('a server that answered late once is asked again as soon as it is heard of,
   await a.m.send(ben, 'at once');
   await wait(100);
   assert.equal((await lines(b, ada)).at(-1), 'at once');
+});
+
+test('a request that failed after a slow start does not make their server count as away', async () => {
+  const [ada, ben] = pair();
+  const [a, b] = [await browser(ada), await browser(ben)];
+  await turnOn(a); await turnOn(b);
+  net.before = async (who: string, m: string) => { if (who === ada && m === 'introduce') { await wait(1700); throw timedOut(); } };
+  await a.m.sendRequest(ben, 'from ada');
+  net.before = null;
+  await b.m.sendRequest(ada, 'from ben');
+  await a.m.listConversations();
+  await b.m.listConversations();
+  assert.equal((await b.m.listConversations()).length, 1);
+  assert.equal(await b.m.sentRequest(ada), null);
 });
 
 test('a second contract with a lower id does not take the place of the first on a new phone', async () => {

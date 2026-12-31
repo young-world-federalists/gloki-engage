@@ -82,7 +82,7 @@ const ReportSheet: React.FC<ReportSheetProps> = ({ peer, name, lines, onClose, o
       await navigator.clipboard.writeText(`${CONTACT_EMAIL}\n${subject}\n\n${report}`);
       setCopied(true);
     } catch (err) {
-      fail('ReportSheet', err, 'people.messages.codeNotCopied', 'It was not copied. Select the text and copy it yourself. {detail}');
+      fail('ReportSheet', err, 'people.messages.codeNotCopied', 'It was not copied. Select the text and copy it yourself.');
       return;
     }
     await blockToo();

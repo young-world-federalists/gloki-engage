@@ -7,7 +7,7 @@ import { createServer } from 'vite';
 import { FAKE_STORE } from './store.mjs';
 
 const REPO = fileURLToPath(new URL('../../', import.meta.url)).replace(/\/$/, '');
-export const net = (globalThis.__gm = { contracts: new Map(), down: new Set(), people: new Map(), browsers: {}, unread: new Set(), fail: null, after: null, slow: null, n: 1 });
+export const net = (globalThis.__gm = { contracts: new Map(), down: new Set(), people: new Map(), browsers: {}, unread: new Set(), fail: null, before: null, after: null, slow: null, n: 1 });
 
 const now = () => Math.floor(Date.now() / 1000);
 const refuse = (message = 'Refused') => { throw Object.assign(new Error(message), { code: 'refused' }); };
@@ -122,6 +122,7 @@ export const leave = async (id) => { net.people.get(b().me).held.delete(id); };
 export const write = async (id, method, values = {}, { guest } = {}) => {
   online();
   if (guest && !net.people.get(b().me).held.has(id)) await join(id);
+  await net.before?.(b().me, method);
   const reply = net.call(b().me, id, method, values);
   net.tell(id);
   net.after?.(b().me, method, values);

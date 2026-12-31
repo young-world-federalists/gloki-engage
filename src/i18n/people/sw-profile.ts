@@ -12,7 +12,7 @@ const sw: Dictionary = {
   'people.keeps.got': 'Ujumbe unaotuma humwonyesha mtu mwingine umepokea wake hadi wapi. Hausemi kamwe kama umeusoma.',
   'people.keeps.report': 'Ukiripoti ujumbe, unatuma maneno yake yanayosomeka, kwa barua pepe, kwa wanaojitolea wa Gloki.',
   'people.keeps.profileReaders': 'Yeyote mwenye anwani ya wasifu wako anaweza kusoma jina, picha, nchi na lugha yako, bila kuingia.',
-  'people.keeps.pageReaders': 'Yeyote anayepata anwani ya ukurasa wako wa umma anaweza kuusoma, bila kuingia.',
+  'people.keeps.pageReaders': 'Ukurasa wako wa umma si wa faragha: seva yako inauonyesha kwa yeyote anayeuomba, bila kuingia.',
   'people.keeps.pageHidden': 'Unaweza kuficha ukurasa wako wa umma. Seva yako hubaki na maandishi ya zamani kwenye kumbukumbu zake, na nakala ambazo watu wamehifadhi zinabaki.',
   'people.keeps.code': 'Kwenye simu au kivinjari kipya, ujumbe wako wa zamani unarudi tu kutoka kwenye nakala uliyochagua kuweka, na kwa msimbo wako wa ujumbe tu.',
   'people.keeps.block': 'Kuzuia kunamficha mtu kwako. Hakukufichi kwake wala hakuondoi alichotuma.',

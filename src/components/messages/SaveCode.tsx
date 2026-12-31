@@ -23,7 +23,7 @@ export const CodeBlock: React.FC<{ code: string }> = ({ code }) => {
       await navigator.clipboard.writeText(code);
       setCopied(true);
     } catch (err) {
-      fail('CodeBlock', err, 'people.messages.codeNotCopied', 'It was not copied. Select the text and copy it yourself. {detail}');
+      fail('CodeBlock', err, 'people.messages.codeNotCopied', 'It was not copied. Select the text and copy it yourself.');
     }
   };
   return (

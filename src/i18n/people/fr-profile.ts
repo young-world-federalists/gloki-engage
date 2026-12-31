@@ -12,7 +12,7 @@ const fr: Dictionary = {
   'people.keeps.got': 'Un message que vous envoyez indique à l’autre personne jusqu’où vous avez reçu les siens. Il ne dit jamais si vous les avez lus.',
   'people.keeps.report': 'Si vous signalez des messages, vous envoyez leur texte en clair, par e-mail, aux bénévoles de Gloki.',
   'people.keeps.profileReaders': 'Toute personne qui a l’adresse de votre profil peut lire votre nom, votre photo, votre pays et votre langue, sans se connecter.',
-  'people.keeps.pageReaders': 'Toute personne qui obtient l’adresse de votre page publique peut la lire, sans se connecter.',
+  'people.keeps.pageReaders': 'Votre page publique n’est pas privée : votre serveur la montre à toute personne qui la demande, sans connexion.',
   'people.keeps.pageHidden': 'Vous pouvez masquer votre page publique. Votre serveur garde l’ancien texte dans ses registres, et les copies que des personnes ont enregistrées restent.',
   'people.keeps.code': 'Sur un nouveau téléphone ou navigateur, vos anciens messages ne reviennent qu’à partir d’une copie que vous avez choisi de garder, et seulement avec votre code de messages.',
   'people.keeps.block': 'Un blocage vous cache une personne. Il ne vous cache pas à elle et n’enlève pas ce qu’elle a envoyé.',

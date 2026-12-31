@@ -10,7 +10,7 @@ import { canWriteTo, keepWriting, listRequests, onChange, retry, sendRequest, se
 import { MAX_REQUEST_CHARS, type CanWrite, type MessagesStatus } from '../../services/messages/types';
 import { formatDateTime } from '../../utils/formatDateTime';
 import { focusMain, focusMainOnLeave } from '../../utils/focusMain';
-import { coded, errorText } from '../../services/errorText';
+import { coded, errorCode, errorText } from '../../services/errorText';
 import { findPointer } from '../../services/people/card';
 import CharCount from './CharCount';
 import { afterSent, keepUnsent } from './unsentText';
@@ -71,6 +71,8 @@ const RequestSheet: React.FC<{ peer: string; name: string; onClose: () => void; 
       onSent();
     } catch (err) {
       if ((err as { code?: string }).code === 'bad-key') setBadKey(true);
+      // Only their server was asked: the reader's own connection is not to blame.
+      else if (errorCode(err) === 'unreachable') fail('WriteToPerson', err, 'people.messages.sendAway', 'Your message was not sent, because this person\u2019s server can\u2019t be reached. Your text is still here. Try again later.');
       else fail('WriteToPerson', err, 'people.messages.sendFailed', 'Your message was not sent. Your text is still here. {detail}');
       setSending(false);
     }
