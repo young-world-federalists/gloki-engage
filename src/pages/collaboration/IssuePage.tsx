@@ -64,6 +64,8 @@ import { pathStage, shortStepNumber, timetableOf } from '../../services/pathway/
 import { formatTimeAgo } from '../../utils/formatTimeAgo';
 import { shareOrCopy } from '../../utils/shareText';
 import PageUnreachable from '../PageUnreachable';
+import type { OpenCommunity } from '../../services/contracts/glokiEngageCommunity';
+import type { CommunityVisit } from '../../components/community/visit';
 import { useIssueSlots } from './IssuePage.slots';
 import cs from '../Container.module.scss';
 import styles from './IssuePage.module.scss';
@@ -88,13 +90,13 @@ const TimeAgo: React.FC<{ at: number; children: (time: string) => React.ReactNod
 };
 
 /** "{community} · Issue", the name a link to the community; "Issue" alone while the name is not known. */
-const IssueCaption: React.FC<{ name?: string; to?: string }> = ({ name, to }) => {
+const IssueCaption: React.FC<{ name?: string; to?: string; state?: CommunityVisit }> = ({ name, to, state }) => {
   const t = useT();
   const word = t('pathway.issue.word', 'Issue');
   if (!name) return <>{word}</>;
   return (
     <>
-      {to ? <Link to={to}>{name}</Link> : name}
+      {to ? <Link to={to} state={state}>{name}</Link> : name}
       <span aria-hidden="true"> · </span>
       {word}
     </>
@@ -253,6 +255,8 @@ interface IssuePageProps {
   focus?: 'causes';
   /** The title the link that led here carried (router state), shown while the issue is read. */
   titleHint?: string;
+  /** An open community the reader has not joined, as its public copy showed it (IssuePage.access.ts). */
+  visitor?: OpenCommunity;
 }
 
 const IssuePage: React.FC<IssuePageProps> = ({
@@ -265,6 +269,7 @@ const IssuePage: React.FC<IssuePageProps> = ({
   communityName: givenName,
   focus,
   titleHint,
+  visitor,
 }) => {
   const { t, tn, locale } = useI18n();
   const dispatch = useAppDispatch();
@@ -319,7 +324,10 @@ const IssuePage: React.FC<IssuePageProps> = ({
   }, [holdsCommunity, serverUrl, publicKey, communityId, members, membersLoading, communityProps, demo, dispatch]);
 
   const communityName = String(givenName || communityProps?.name || listedName || '');
-  const communityLink = holdsCommunity ? `/community/${communityId}` : undefined;
+  // A reader who has not joined an open community reaches its page through the node that showed it
+  // (CommunityView's visitor page, with a way to join); a members-only community's name is no link.
+  const communityLink = holdsCommunity || visitor ? `/community/${communityId}` : undefined;
+  const communityVisit: CommunityVisit | undefined = !holdsCommunity && visitor ? { via: { server: host, agent } } : undefined;
   const isMember = !holdsCommunity
     ? false
     : Array.isArray(members) && publicKey
@@ -469,7 +477,7 @@ const IssuePage: React.FC<IssuePageProps> = ({
         title={title}
         titleSize="item"
         titleMark="h1"
-        caption={<IssueCaption name={communityName} to={communityLink} />}
+        caption={<IssueCaption name={communityName} to={communityLink} state={communityVisit} />}
       />
       <main id="main" tabIndex={-1} className={styles.main}>
         <LiveStatusRegion />
@@ -519,7 +527,7 @@ const IssuePage: React.FC<IssuePageProps> = ({
                   {communityName && (
                     <div>
                       <dt>{t('pathway.issue.aboutCommunity', 'Community')}</dt>
-                      <dd>{communityLink ? <Link to={communityLink}>{communityName}</Link> : communityName}</dd>
+                      <dd>{communityLink ? <Link to={communityLink} state={communityVisit}>{communityName}</Link> : communityName}</dd>
                     </div>
                   )}
                   <div>
