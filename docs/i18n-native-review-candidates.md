@@ -3271,3 +3271,9 @@ New strings, French and Swahili:
 | `council.v.heartsUnsent` | Voting closed before you sent your hearts, so they are not in this result. | Le vote s'est terminé avant que vous n'envoyiez vos cœurs : ils ne sont pas dans ce résultat. | Upigaji kura ulifungwa kabla hujatuma mioyo yako, kwa hivyo haimo kwenye matokeo haya. |
 | `council.v.listClosed` | Voting has closed. Open it to see if the result is out. | Le vote est terminé. Ouvrez ce sujet pour voir si le résultat est disponible. | Upigaji kura umefungwa. Fungua suala hili uone kama matokeo yametoka. |
 | `council.v.listClosedLine` | Open it to see if the result is out. | Ouvrez ce sujet pour voir si le résultat est disponible. | Fungua suala hili uone kama matokeo yametoka. |
+
+## "What Gloki keeps": the invitation's link in the browser's history (2026-12-31)
+
+| Key | English | French | Swahili |
+|---|---|---|---|
+| `council.c.keeps.browserMore` (last sentence added) | The invitation’s link can stay in your browser’s own history, which Gloki cannot clear. | Le lien de l’invitation peut rester dans l’historique de votre navigateur, que Gloki ne peut pas effacer. | Kiungo cha mwaliko kinaweza kubaki kwenye historia ya kivinjari chako, ambayo Gloki haiwezi kuifuta. |

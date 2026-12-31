@@ -1,0 +1,154 @@
+// After a sign-out, Back finds no invitation opened before it (npm run test:council).
+import { beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { checkInviteEntry, isInviteAddress, noteSignOut, watchInviteEntries } from './inviteHistory.ts';
+
+const KEY = 'ab'.repeat(32);
+const JOIN = `/base/identity/join?invite=abc#k=${KEY}`;
+const ROUND = `/base/invite?i=abc#k=${KEY}`;
+
+type State = Record<string, unknown> | null;
+type Heard = { key?: string; persisted?: boolean };
+let kept: Map<string, string>;
+/** The browser's history: what stands behind and ahead of the page is only reached by `go`. */
+let entries: { url: URL; state: State }[];
+let at: number;
+let reloads: number;
+let hears: Record<string, ((e: Heard) => void)[]>;
+
+const here = () => `${entries[at].url.pathname}${entries[at].url.search}${entries[at].url.hash}`;
+function push(path: string, state: State = null): void {
+  entries = [...entries.slice(0, at + 1), { url: new URL(path, 'https://site.test'), state }];
+  at = entries.length - 1;
+}
+function tell(what: string, e: Heard = {}): void {
+  for (const hear of hears[what] ?? []) hear(e);
+}
+/** Back or Forward inside one page load. */
+function go(by: number): void {
+  at += by;
+  tell('popstate');
+}
+/** The page loads: only the entry on screen is read. */
+function load(): void {
+  hears = {};
+  watchInviteEntries('/base/');
+}
+
+beforeEach(() => {
+  kept = new Map();
+  entries = [];
+  at = -1;
+  reloads = 0;
+  hears = {};
+  Object.assign(globalThis, {
+    localStorage: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v), removeItem: (k: string) => kept.delete(k) },
+    window: {
+      location: {
+        get pathname() { return entries[at].url.pathname; },
+        get search() { return entries[at].url.search; },
+        reload: () => { reloads += 1; },
+      },
+      history: {
+        get state() { return entries[at].state; },
+        replaceState: (state: State, _t: string, path?: string) => { entries[at] = { url: path === undefined ? entries[at].url : new URL(path, 'https://site.test'), state }; },
+      },
+      addEventListener: (what: string, hear: (e: Heard) => void) => { (hears[what] ??= []).push(hear); },
+    },
+  });
+});
+
+test('Back after a sign-out finds no invitation and no key, whether the page is loaded again or not', () => {
+  for (const [link, loadedAgain] of [[JOIN, false], [JOIN, true], [ROUND, false], [ROUND, true]] as const) {
+    entries = [];
+    at = -1;
+    push(link);
+    load();
+    assert.equal(here(), link);
+    push('/base/', { idx: 1 });
+    noteSignOut();
+    load();
+    if (loadedAgain) { at -= 1; load(); } else go(-1);
+    assert.equal(here(), '/base/');
+    assert.equal(entries.some((e) => e.url.href.includes(KEY) || JSON.stringify(e.state ?? '').includes(KEY)), false);
+  }
+});
+
+test('until someone signs out the invitation stays: after a reload, signing in, and Back', () => {
+  push(JOIN);
+  load();
+  load();
+  assert.equal(here(), JOIN);
+  push('/base/identity/keeps', { idx: 1 });
+  go(-1);
+  assert.equal(here(), JOIN);
+});
+
+test('the same link opened again after the sign-out works, and is put away by the next one', () => {
+  push(JOIN);
+  load();
+  noteSignOut();
+  load();
+  assert.equal(here(), '/base/');
+  push(JOIN);
+  load();
+  assert.equal(here(), JOIN);
+  noteSignOut();
+  load();
+  assert.equal(here(), '/base/');
+});
+
+test('an invitation the app opened itself is put away too, and the router keeps its place', () => {
+  push('/base/welcome', { idx: 0 });
+  load();
+  push(JOIN, { idx: 1, key: 'k', usr: null });
+  assert.equal(checkInviteEntry('/base/'), false); // App.tsx, InviteEntryMark
+  assert.deepEqual({ ...entries[at].state, signOut: undefined }, { idx: 1, key: 'k', usr: null, signOut: undefined });
+  push('/base/', { idx: 2 });
+  noteSignOut();
+  load();
+  go(-1);
+  assert.equal(here(), '/base/');
+  assert.deepEqual(entries[at].state, { idx: 1 });
+});
+
+test('another tab signed out: a sign-in page open on an invitation starts afresh, other pages are left alone', () => {
+  push(JOIN);
+  load();
+  tell('storage', { key: 'something' });
+  assert.equal(reloads, 0);
+  noteSignOut();
+  tell('storage', { key: 'gloki.lastSignOut' });
+  assert.equal(here(), '/base/');
+  assert.equal(reloads, 1);
+  push('/base/identity/keeps');
+  load();
+  noteSignOut();
+  tell('storage', { key: 'gloki.lastSignOut' });
+  assert.equal(reloads, 1);
+});
+
+test('a page the browser kept whole is loaded again after a sign-out, and only then', () => {
+  push(JOIN);
+  load();
+  tell('pageshow', { persisted: true });
+  assert.equal(reloads, 0);
+  noteSignOut();
+  tell('pageshow', { persisted: true });
+  assert.equal(here(), '/base/');
+  assert.equal(reloads, 1);
+});
+
+test('only the two invitation pages count', () => {
+  for (const [path, search] of [['/identity/join', '?invite=x'], ['/base/identity/join/', '?demo=false&invite='], ['/invite', '?i=x']]) assert.equal(isInviteAddress(path, search), true, path + search);
+  for (const [path, search] of [['/identity/join', ''], ['/invite', ''], ['/community/0x1', '?invite=x'], ['/', '?i=x']]) assert.equal(isInviteAddress(path, search), false, path + search);
+});
+
+test('with storage blocked nothing is thrown and the invitation still opens', () => {
+  Object.assign(globalThis, { localStorage: { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } } });
+  push(JOIN);
+  load();
+  noteSignOut();
+  load();
+  assert.equal(here(), JOIN);
+});

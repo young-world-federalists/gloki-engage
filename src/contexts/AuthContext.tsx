@@ -12,8 +12,10 @@ import { endSession, resume, signIn, signOut } from '../services/ibc';
 import { isUnreachable, resumeFailure, type ResumeFailure } from '../services/errorText';
 import { KEY_FORGOTTEN_KEY, parseStoredUser, readStoredUser, type StoredUser } from '../services/storedUser';
 import { forgetInvite } from '../utils/inviteMessage';
+import { noteSignOut } from '../utils/inviteHistory';
 // The one small module, not the pilot's whole facade: this file is in every build's first load.
 import { forgetInvite as forgetRoundInvite } from '../services/pilot/invite';
+import { forgetTapped } from '../components/pilot/join/tapped';
 import { clearOrganization } from '../services/organizationActor';
 import { notifyOrganizationChanged } from '../hooks/useOrganization';
 import { clearAllDrafts } from '../services/drafts';
@@ -162,6 +164,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       if (!signedOut && (!now || now.publicKey.toLowerCase() === me)) return;
       endSession();
       clearPendingAsk();
+      forgetTapped();
       clearAllDrafts();
       window.location.reload();
     };
@@ -209,11 +212,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const logout = () => {
     store('user', null);
+    // Before the other tabs hear of it. Back then finds no invitation opened until now, its key included.
+    noteSignOut();
     store(SIGNED_OUT_KEY, String(Date.now()));
     store(SIGNED_OUT_KEY, null);
     // An invitation not finished yet can hold a key that lets one person in: not for the next person.
     forgetInvite();
     forgetRoundInvite();
+    forgetTapped();
     // The person a newcomer came to ask is kept for the tab: not for the next person.
     clearPendingAsk();
     // The door they joined through is spent. Left behind, it would open "Create
