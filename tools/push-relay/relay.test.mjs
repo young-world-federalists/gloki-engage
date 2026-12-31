@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collapseFor, deriveKeys, newMessage, seal, slotFor, unseal } from '../../src/services/push/seal.ts';
-import { init, serve } from './relay.mjs';
+import { init, networkOf, serve } from './relay.mjs';
 
 const APP = 'https://app.example.org';
 const DAY = 24 * 60 * 60;
@@ -506,6 +506,16 @@ test('on a socket file: any program here may connect, and the address is what th
     }).on('error', reject).end();
   });
   assert.deepEqual([await from('192.0.2.1'), await from('192.0.2.1'), await from('192.0.2.1'), await from('192.0.2.2')], [200, 200, 429, 200]);
+});
+
+test('one IPv6 network counts as one sender', () => {
+  const same = ['2001:db8:1:2::1', '2001:0DB8:0001:0002:ffff:1:2:3', '2001:db8:1:2:0:0:0:9'];
+  assert.deepEqual(same.map(networkOf), Array(3).fill('2001:db8:1:2'));
+  assert.equal(networkOf('2001:db8:1:3::1'), '2001:db8:1:3');
+  assert.equal(networkOf('2001:db8::1'), '2001:db8:0:0');
+  assert.equal(networkOf('::1'), '0:0:0:0');
+  assert.equal(networkOf('::ffff:192.0.2.7'), '192.0.2.7');
+  assert.equal(networkOf('192.0.2.7'), '192.0.2.7');
 });
 
 test('will not start without its settings', async (t) => {

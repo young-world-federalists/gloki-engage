@@ -65,7 +65,8 @@ sends 12 messages a day, and 12 scheduled ones. One device gets 8 notices a day 
 2 of them kept for scheduled ones. A mailbox holds 40 scheduled messages, at most
 35 days ahead; one for later is not kept, and removes the one it was to replace. One network address may make 60 requests a minute,
 and add 200 registrations and 100 scheduled messages a day. Over all
-mailboxes there is room for 50000 registrations and 20000 scheduled messages.
+mailboxes there is room for 10000 registrations and 5000 scheduled messages. An IPv6
+network (its first 64 bits) counts as one address.
 The daily counts (of addresses, only a scrambled form) are kept in memory and start again when the relay restarts.
 
 ## Install on a small Ubuntu server
@@ -77,8 +78,8 @@ You need a server, a DNS name that points at it (here
 
        sudo useradd --system --home-dir /var/lib/push-relay --shell /usr/sbin/nologin push-relay
        sudo install -d -o push-relay -g push-relay -m 700 /var/lib/push-relay
-       sudo install -d /opt/push-relay
-       sudo cp *.mjs /opt/push-relay/
+       sudo install -d -m 755 /opt/push-relay
+       sudo install -m 644 relay.mjs delivery.mjs store.mjs webpush.mjs /opt/push-relay/
 
 2. Make the key and the settings. This prints the public key; note it down.
 
@@ -131,7 +132,9 @@ You need a server, a DNS name that points at it (here
 ## Next to a node or a ballot box
 
 Do this only when no secret vote is open on that machine, and keep a copy of the
-Caddyfile first. Follow the steps above with these changes:
+Caddyfile first. Bring the files in a folder of their own: never pull or change the
+checkout the ballot box runs from, or it starts other code at its next restart.
+Follow the steps above with these changes:
 
 - **In step 3**, leave `port` out and add a socket file:
 

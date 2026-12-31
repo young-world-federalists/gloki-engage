@@ -50,8 +50,10 @@ export const LIMITS = {
   horizonDays: 35,
   slotsPerMailbox: 40,
   lateMax: 2 * 60 * 60, // a scheduled message later than this is dropped
-  maxRegs: 50_000, // over all mailboxes: anyone can make up a mailbox
-  maxSlots: 20_000,
+  // Over all mailboxes: anyone can make up a mailbox and fill it. Full, both have to fit in the
+  // memory shared-machine.conf allows, or the relay is killed at every start.
+  maxRegs: 10_000,
+  maxSlots: 5_000,
   maxQueue: 20_000,
   bodyBytes: 4096,
   perIpPerMinute: 60,
@@ -151,6 +153,22 @@ async function body(req, most) {
 }
 
 const isLoopback = (address) => address === '::1' || /^(::ffff:)?127\./.test(address ?? '');
+
+/**
+ * What one sender is counted by. A home or a server is handed a whole IPv6 network, so its first
+ * four groups count as one; an IPv4 address counts by itself.
+ */
+export function networkOf(address) {
+  const plain = address.toLowerCase().replace(/^::ffff:(?=\d+\.)/, '').replace(/%.*$/, '');
+  if (!plain.includes(':')) return plain;
+  const [head, tail] = plain.split('::');
+  const groups = head ? head.split(':') : [];
+  if (tail !== undefined) {
+    const rest = tail ? tail.split(':').length + (tail.includes('.') ? 1 : 0) : 0;
+    while (groups.length + rest < 8) groups.push('0');
+  }
+  return groups.slice(0, 4).map((group) => group.replace(/^0+(?=.)/, '')).join(':');
+}
 
 /**
  * Who a request comes from. Behind the proxy on this machine, the last address the proxy added.
@@ -336,7 +354,7 @@ export async function serve(dir, { port, limits: lowered = {}, clock = Date.now 
         const ok = store.writable() && !delivery.keyRefused();
         return answer(ok ? 200 : 503, { ok, version: VERSION, started });
       }
-      const from = keyedHash(addressKey, addressOf(req));
+      const from = keyedHash(addressKey, networkOf(addressOf(req)));
       if (tooMany(from)) return answer(429, { ok: false, message: 'too many requests; try again in a minute' });
       if (route === 'GET /v1/info') return answer(200, { v: 1, vapid });
       const read = () => body(req, limits.bodyBytes);
