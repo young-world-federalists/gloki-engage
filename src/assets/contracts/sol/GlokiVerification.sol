@@ -27,8 +27,19 @@ pragma solidity ^0.8.24;
 //   V == 1..3  sequential  one candidate at a time; every verified person
 //                          must vouch before register() accepts them.
 //   V >= 4     open        any requester; four vouches from verified people.
+//
+// Anyone may ask for a vouch, so no one's asking may stop another person's
+// read or write: what a person writes is short (MAX_NODE, MAX_ID), one person
+// asks at most MAX_ASKS people, a read answers at most PAGE requests and PAGE
+// vouches (the newest, near enough: an entry that goes is replaced by the last
+// one; the paged reads give the rest), no write walks other people's entries,
+// and what is dropped leaves the storage.
 contract GlokiVerification {
     uint256 private constant OPEN_THRESHOLD = 4;
+    uint256 private constant MAX_NODE = 200; // bytes: a node's address
+    uint256 private constant MAX_ID = 100; // bytes: a contract id is 66
+    uint256 private constant MAX_ASKS = 50;
+    uint256 private constant PAGE = 100;
 
     struct Verified {
         address key;
@@ -59,8 +70,8 @@ contract GlokiVerification {
         Verified[] verified;
         address candidate;
         uint256 candidateSince;
-        Request[] requests;
-        Vouch[] vouches;
+        Request[] requests; // waiting on the reader (the newest PAGE), and the candidate's
+        Vouch[] vouches; // the newest PAGE, for people not verified yet
     }
 
     // What a person who is not verified reads about themselves.
@@ -83,8 +94,10 @@ contract GlokiVerification {
     mapping(address => Verified) private verified;
     mapping(address => bool) private isVerified;
 
-    Request[] private requests;
-    mapping(bytes32 => uint256) private requestIndex; // 1-based; 0 = none or dropped
+    mapping(bytes32 => Request) private requests; // by _pair(requester, approver)
+    mapping(address => address[]) private asked; // requester => the people they asked
+    mapping(address => address[]) private waiting; // approver => who waits for their answer
+    mapping(bytes32 => uint256) private waitingIndex; // 1-based into waiting[approver]; 0 = not waiting
     Vouch[] private vouches;
     mapping(bytes32 => uint256) private vouchIndex; // 1-based; 0 = none or dropped
 
@@ -121,8 +134,35 @@ contract GlokiVerification {
         status.candidateSince = candidateSince;
         status.verified = new Verified[](verifiedKeys.length);
         for (uint256 i = 0; i < verifiedKeys.length; i++) status.verified[i] = verified[verifiedKeys[i]];
-        status.requests = _liveRequests();
-        status.vouches = _liveVouches();
+        status.requests = _concerning(msg.sender);
+        uint256 n = vouches.length < PAGE ? vouches.length : PAGE;
+        status.vouches = _vouchPage(vouches.length - n, n);
+    }
+
+    // The rest of the list, for verified people, page by page from `from`:
+    // everyone verified, every vouch for people not verified yet, who waits
+    // for `approver`'s answer, and everything `requester` asked.
+    modifier verifiedReader() {
+        require(isVerified[msg.sender], "Only verified people can read the list");
+        _;
+    }
+
+    function get_verified(uint256 from) external view verifiedReader returns (Verified[] memory page) {
+        page = new Verified[](_pageSize(from, verifiedKeys.length));
+        for (uint256 i = 0; i < page.length; i++) page[i] = verified[verifiedKeys[from + i]];
+    }
+
+    function get_vouches(uint256 from) external view verifiedReader returns (Vouch[] memory) {
+        return _vouchPage(from, _pageSize(from, vouches.length));
+    }
+
+    function get_requests(address approver, uint256 from) external view verifiedReader returns (Request[] memory page) {
+        page = new Request[](_pageSize(from, waiting[approver].length));
+        for (uint256 i = 0; i < page.length; i++) page[i] = requests[_pair(waiting[approver][from + i], approver)];
+    }
+
+    function get_asked(address requester) external view verifiedReader returns (Request[] memory) {
+        return _askedBy(requester);
     }
 
     function get_mine() external view signed returns (Mine memory mine) {
@@ -133,20 +173,14 @@ contract GlokiVerification {
         mine.candidateTaken = candidate != address(0);
         mine.candidate = candidate == me;
 
+        mine.requests = _askedBy(me);
         uint256 n = 0;
-        for (uint256 i = 0; i < requests.length; i++) if (_isLiveRequest(i) && requests[i].requester == me) n++;
-        mine.requests = new Request[](n);
-        n = 0;
-        for (uint256 i = 0; i < requests.length; i++) {
-            if (_isLiveRequest(i) && requests[i].requester == me) mine.requests[n++] = requests[i];
-        }
-
-        n = 0;
-        for (uint256 i = 0; i < vouches.length; i++) if (_isLiveVouch(i) && vouches[i].requester == me) n++;
+        for (uint256 i = 0; i < mine.requests.length; i++) if (vouchIndex[_pair(mine.requests[i].approver, me)] != 0) n++;
         mine.vouches = new Vouch[](n);
         n = 0;
-        for (uint256 i = 0; i < vouches.length; i++) {
-            if (_isLiveVouch(i) && vouches[i].requester == me) mine.vouches[n++] = vouches[i];
+        for (uint256 i = 0; i < mine.requests.length; i++) {
+            uint256 v = vouchIndex[_pair(mine.requests[i].approver, me)];
+            if (v != 0) mine.vouches[n++] = vouches[v - 1];
         }
 
         // The people the reader may see, each without who vouched for them.
@@ -176,6 +210,7 @@ contract GlokiVerification {
 
     function request_vouch(address approver, string memory node, string memory profile) external {
         address requester = msg.sender;
+        _checkLengths(node, profile);
         require(requester != approver, "Invalid request");
         require(!isVerified[requester], "You are already verified");
         require(isVerified[approver], "Only verified people can vouch");
@@ -187,17 +222,15 @@ contract GlokiVerification {
             }
         }
         bytes32 key = _pair(requester, approver);
-        uint256 i = requestIndex[key];
-        if (i != 0) {
-            Request storage r = requests[i - 1];
-            if (_eq(r.status, "approved")) return;
-            r.node = node;
-            r.profile = profile;
-            r.at = block.timestamp;
-            r.status = "pending";
-        } else {
-            requests.push(Request(requester, approver, node, profile, block.timestamp, "pending"));
-            requestIndex[key] = requests.length;
+        if (vouchIndex[_pair(approver, requester)] != 0) return;
+        if (requests[key].requester == address(0)) {
+            require(asked[requester].length < MAX_ASKS, "You have asked as many people as you can");
+            asked[requester].push(approver);
+        }
+        requests[key] = Request(requester, approver, node, profile, block.timestamp, "pending");
+        if (waitingIndex[key] == 0) {
+            waiting[approver].push(requester);
+            waitingIndex[key] = waiting[approver].length;
         }
     }
 
@@ -205,9 +238,10 @@ contract GlokiVerification {
         address voucher = msg.sender;
         require(isVerified[voucher], "Only verified people can vouch");
         require(!isVerified[requester], "Already verified");
-        uint256 i = requestIndex[_pair(requester, voucher)];
-        require(i != 0, "No request from this person");
-        requests[i - 1].status = "approved";
+        bytes32 asking = _pair(requester, voucher);
+        require(requests[asking].requester != address(0), "No request from this person");
+        requests[asking].status = "approved";
+        _stopWaiting(requester, voucher);
         bytes32 key = _pair(voucher, requester);
         if (vouchIndex[key] == 0) {
             vouches.push(Vouch(voucher, requester, block.timestamp));
@@ -217,11 +251,26 @@ contract GlokiVerification {
         }
     }
 
+    // The requester still reads that they were declined. In the sequential
+    // phase everyone must vouch, so one refusal also frees the place, unless
+    // someone has vouched for the candidate: then the steward decides.
     function decline_vouch(address requester) external {
-        uint256 i = requestIndex[_pair(requester, msg.sender)];
-        require(i != 0, "No request from this person");
-        require(_eq(requests[i - 1].status, "pending"), "This request is already settled");
-        requests[i - 1].status = "declined";
+        Request storage r = requests[_pair(requester, msg.sender)];
+        require(r.requester != address(0), "No request from this person");
+        require(_eq(r.status, "pending"), "This request is already settled");
+        r.status = "declined";
+        delete r.node;
+        delete r.profile;
+        _stopWaiting(requester, msg.sender);
+
+        if (candidate != requester) return;
+        address[] storage approvers = asked[requester];
+        for (uint256 i = 0; i < approvers.length; i++) if (vouchIndex[_pair(approvers[i], requester)] != 0) return;
+        candidate = address(0);
+        candidateSince = 0;
+        for (uint256 i = 0; i < approvers.length; i++) if (approvers[i] != msg.sender) _dropRequest(requester, approvers[i]);
+        delete asked[requester];
+        asked[requester].push(msg.sender);
     }
 
     // ─── Registration: the only way onto the verified list after the founder ─
@@ -272,43 +321,79 @@ contract GlokiVerification {
         string memory node,
         string memory profile
     ) private {
+        _checkLengths(node, profile);
         verified[key] = Verified(key, block.timestamp, method, vouchers, node, profile);
         isVerified[key] = true;
         verifiedKeys.push(key);
     }
 
+    function _checkLengths(string memory node, string memory profile) private pure {
+        require(bytes(node).length <= MAX_NODE && bytes(profile).length <= MAX_ID, "Too long");
+    }
+
     // Drops every request from, and every vouch for, `requester`.
     function _dropRequester(address requester) private {
-        for (uint256 i = 0; i < requests.length; i++) {
-            if (requests[i].requester == requester) delete requestIndex[_pair(requester, requests[i].approver)];
+        address[] storage approvers = asked[requester];
+        for (uint256 i = 0; i < approvers.length; i++) _dropRequest(requester, approvers[i]);
+        delete asked[requester];
+    }
+
+    // One request with its vouch. The caller takes it off asked[requester].
+    function _dropRequest(address requester, address approver) private {
+        _stopWaiting(requester, approver);
+        delete requests[_pair(requester, approver)];
+        bytes32 key = _pair(approver, requester);
+        uint256 i = vouchIndex[key];
+        if (i == 0) return;
+        // The last one takes the place of the one that goes.
+        Vouch memory last = vouches[vouches.length - 1];
+        vouches[i - 1] = last;
+        vouchIndex[_pair(last.voucher, last.requester)] = i;
+        delete vouchIndex[key];
+        vouches.pop();
+    }
+
+    function _stopWaiting(address requester, address approver) private {
+        bytes32 key = _pair(requester, approver);
+        uint256 i = waitingIndex[key];
+        if (i == 0) return;
+        address[] storage list = waiting[approver];
+        address last = list[list.length - 1];
+        list[i - 1] = last;
+        waitingIndex[_pair(last, approver)] = i;
+        delete waitingIndex[key];
+        list.pop();
+    }
+
+    // At most MAX_ASKS.
+    function _askedBy(address requester) private view returns (Request[] memory out) {
+        address[] storage approvers = asked[requester];
+        out = new Request[](approvers.length);
+        for (uint256 i = 0; i < out.length; i++) out[i] = requests[_pair(requester, approvers[i])];
+    }
+
+    // The newest PAGE requests waiting on `reader`, then the candidate's others.
+    function _concerning(address reader) private view returns (Request[] memory out) {
+        address[] storage list = waiting[reader];
+        address[] storage approvers = asked[candidate];
+        uint256 n = list.length < PAGE ? list.length : PAGE;
+        uint256 others = 0;
+        for (uint256 i = 0; i < approvers.length; i++) if (waitingIndex[_pair(candidate, approvers[i])] == 0 || approvers[i] != reader) others++;
+        out = new Request[](n + others);
+        for (uint256 i = 0; i < n; i++) out[i] = requests[_pair(list[list.length - n + i], reader)];
+        for (uint256 i = 0; i < approvers.length; i++) {
+            if (waitingIndex[_pair(candidate, approvers[i])] == 0 || approvers[i] != reader) out[n++] = requests[_pair(candidate, approvers[i])];
         }
-        for (uint256 i = 0; i < vouches.length; i++) {
-            if (vouches[i].requester == requester) delete vouchIndex[_pair(vouches[i].voucher, requester)];
-        }
     }
 
-    function _liveRequests() private view returns (Request[] memory out) {
-        uint256 n = 0;
-        for (uint256 i = 0; i < requests.length; i++) if (_isLiveRequest(i)) n++;
-        out = new Request[](n);
-        n = 0;
-        for (uint256 i = 0; i < requests.length; i++) if (_isLiveRequest(i)) out[n++] = requests[i];
+    function _vouchPage(uint256 from, uint256 n) private view returns (Vouch[] memory page) {
+        page = new Vouch[](n);
+        for (uint256 i = 0; i < n; i++) page[i] = vouches[from + i];
     }
 
-    function _liveVouches() private view returns (Vouch[] memory out) {
-        uint256 n = 0;
-        for (uint256 i = 0; i < vouches.length; i++) if (_isLiveVouch(i)) n++;
-        out = new Vouch[](n);
-        n = 0;
-        for (uint256 i = 0; i < vouches.length; i++) if (_isLiveVouch(i)) out[n++] = vouches[i];
-    }
-
-    function _isLiveRequest(uint256 i) private view returns (bool) {
-        return requestIndex[_pair(requests[i].requester, requests[i].approver)] == i + 1;
-    }
-
-    function _isLiveVouch(uint256 i) private view returns (bool) {
-        return vouchIndex[_pair(vouches[i].voucher, vouches[i].requester)] == i + 1;
+    function _pageSize(uint256 from, uint256 length) private pure returns (uint256) {
+        if (from >= length) return 0;
+        return length - from < PAGE ? length - from : PAGE;
     }
 
     function _pair(address a, address b) private pure returns (bytes32) {

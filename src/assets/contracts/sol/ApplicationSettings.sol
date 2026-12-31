@@ -7,7 +7,15 @@ pragma solidity ^0.8.24;
 // get verified, on their own agent, who joins this contract as a guest to
 // publish where it is. And it records the forum, which the application
 // account deploys itself.
+//
+// Anyone may record a host, so what they write is short and the hosts are few:
+// the public read (10 million gas) and the owner's reset must always fit,
+// whoever wrote here.
 contract ApplicationSettings {
+    uint256 private constant MAX_NODE = 200; // bytes: a node's address
+    uint256 private constant MAX_ID = 100; // bytes: a contract id is 66
+    uint256 private constant MAX_HOSTS = 10;
+
     struct Host {
         string server;
         address agent;
@@ -39,6 +47,7 @@ contract ApplicationSettings {
     // An agent records only its own host entry.
     function register_verification(string memory server, string memory contract_id) external {
         require(bytes(server).length > 0 && bytes(contract_id).length > 0, "server and contract are required");
+        require(bytes(server).length <= MAX_NODE && bytes(contract_id).length <= MAX_ID, "Too long");
         if (bytes(verification).length == 0) {
             verification = contract_id;
             since = block.timestamp;
@@ -47,6 +56,7 @@ contract ApplicationSettings {
         }
         uint256 i = hostIndex[msg.sender];
         if (i == 0) {
+            require(hosts.length < MAX_HOSTS, "Enough hosts are recorded");
             hosts.push(Host(server, msg.sender));
             hostIndex[msg.sender] = hosts.length;
         } else {
@@ -65,6 +75,7 @@ contract ApplicationSettings {
 
     function set_forum(string memory contract_id) external {
         require(msg.sender == owner, "Only the application account can set the forum");
+        require(bytes(contract_id).length <= MAX_ID, "Too long");
         forum = contract_id;
     }
 

@@ -17,6 +17,53 @@ words "solution" and "mandate" are **presentation vocabulary only**; the wire
 names stay `proposal`. (e.g. the add-solution popup calls `add_proposal`.)
 
 
+## 2026-12-31: limits on what a guest may write (`ApplicationSettings.sol`, `GlokiVerification.sol`, source changed)
+
+Both contracts took text of any length from any guest. Enough long entries made the public read of
+the settings, and from four verified people on the read of the list, run out of gas, and past a
+few entries the owner's reset ran out too. Found on a local node on 29 Dec 2026; nothing of the kind
+was seen on the live network. No names and no votes were readable this way: verification would
+have stopped.
+
+What changed, with every existing signature and every rule about who reads what kept:
+
+- `ApplicationSettings.register_verification`: `server` at most 200 bytes, `contract_id` at most
+  100 ("Too long"); at most 10 hosts ("Enough hosts are recorded"), and a recorded host may still
+  change its own entry. `set_forum`: id at most 100.
+- `GlokiVerification` constructor, `request_vouch`, `register`: a node's address at most 200 bytes,
+  a profile id at most 100. One person asks at most 50 people.
+- Requests are stored by pair, with one short list per requester and one waiting list per approver.
+  `vouch`, `decline_vouch`, `register` and `reset_candidate` take entries out of storage, so no
+  write and no `get_mine` walks other people's entries.
+- `decline_vouch`: when the declined person is the candidate and nobody has vouched for them, the
+  place is free again. When someone has vouched, the place stays and the steward decides, as before.
+- `get_status`: same shape, bounded as the table in the 2026-12-13 section now says.
+- New reads for verified people only, 100 a page: `get_verified(from)`, `get_vouches(from)`,
+  `get_requests(approver, from)`, `get_asked(requester)`. The app does not call them yet; by
+  estimate `get_status` holds for two to three thousand verified people.
+
+There is no cap on how many requests wait on one approver, on purpose: strangers could use it to
+keep a real person out. The view is bounded instead.
+
+**Deploying it.** Never while a vote is open. On the node, `tools/setup-application.mjs` with the
+same key file: same account, the same forum (its posts stay), a new `ApplicationSettings` and so a
+new `VITE_APPLICATION_SETTINGS_CONTRACT`. Set it for staging, main and the pilot site and publish
+the three in one sitting. The list of verified people starts again: its first person presses "Get
+verified" straight away, because whoever registers first in new settings decides where the list
+is (the owner's reset repairs it if a stranger was first). Communities, issues, the forum and
+ballots are not touched. Until people are verified again the app shows no badges, counts no one as
+verified on a result, and open communities, pilot rounds and older votes (`v: 1` or no plan) have
+no voters.
+
+Two things a person can notice. A member letting in someone who asked a different verified
+person to vouch no longer learns that person's name from the list: the page uses the name in the
+link, or says "Let them in". And when a candidate nobody has vouched for is declined, their other
+open requests go with the place; they can ask again.
+
+Still open: `Forum.sol` takes text of any length from guests too and was not tested. Free accounts
+can still take the one place again after a decline and fill the ten hosts (the app reads the first
+only). Check: `tools/ibc-check/verification.mjs` (65).
+
 ## 2026-12-29: after the voting bug hunt, no contract or node change
 
 `get_config` of an issue with a secret vote (app adapter) also returns `count` (`'unread'` when the ballot
@@ -513,7 +560,7 @@ best for the GDI values"); nothing here needs a node change. Not audited.
 | Function | Who | Answers |
 |---|---|---|
 | `get_summary()` | anyone, unsigned too | `(steward, verified_count, candidate_taken)` |
-| `get_status()` | a verified sender only ("Only verified people can read the list") | the whole list, as before |
+| `get_status()` | a verified sender only ("Only verified people can read the list") | the whole list, as before. Since 2026-12-31: every verified person, the requests that wait on the reader (newest 100) plus the candidate's, and the newest 100 vouches; the paged reads give the rest |
 | `get_mine()` | any signed sender ("Sign in to read this") | `{steward, verifiedCount, verified, candidateTaken, candidate, people, requests, vouches}`: the reader's own requests and vouches, and `people` = the verified people they asked, each with `vouchers` emptied |
 | `get_trust(address[] who)` | any signed sender | `bool[]`: whether each id is verified. Nothing about people on their way |
 

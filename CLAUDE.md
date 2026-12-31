@@ -311,6 +311,13 @@ docs/DEMO_MODE.md).
   > account and prints all three settings, once per network. `.env` leaves the agent and settings
   > contract empty until the live node (ouri.gloki.contact) is set up, the next step now that the
   > migration is merged; use `.env.local` for a local node at `http://localhost:2611`.
+- **Next deploy after 2026-12-31:** `ApplicationSettings.sol` and `GlokiVerification.sol` changed (length
+  limits on what a guest writes, bounded and paged reads; `docs/FOR_OURI_seam.md`, section 2026-12-31). Run
+  `tools/setup-application.mjs` on the live node with the same key file, set the new
+  `VITE_APPLICATION_SETTINGS_CONTRACT` for staging, main and the pilot site, and publish the three in one
+  sitting, never during a vote. The verified list starts again: the founder presses "Get verified" at once.
+  **Rule from now on:** every string a guest can write to a contract has a length limit, and no read or
+  write walks a list that strangers can grow.
 - **Next deploy after 2026-12-13:** `ApplicationSettings.sol` and `Forum.sol` changed (no partner
   joins). Run `tools/setup-application.mjs` again on the live node with the same key file: it makes
   new contracts from the new source and prints a new `VITE_APPLICATION_SETTINGS_CONTRACT`. The

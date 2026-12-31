@@ -68,7 +68,7 @@ export interface RegistryStatus {
   verified: VerifiedRecord[];
   /** How many people are verified, whoever reads. */
   verifiedCount: number;
-  /** The reader is verified: `verified`, `requests` and `vouches` are everyone's. Otherwise they are the reader's own. */
+  /** The reader is verified: `verified` is everyone, `requests` what waits on the reader and the candidate's, `vouches` everyone's (the newest 100 of each). Otherwise they are the reader's own. */
   whole: boolean;
   /** The sequential phase's one candidate, '' when the slot is free; SOMEONE_ELSE when it is taken and the reader may not know by whom. */
   candidate: string;

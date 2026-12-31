@@ -88,4 +88,102 @@ await ok('founder declines f', () => founder.write(verification, 'decline_vouch'
 await refused('declining twice', 'already settled', () => founder.write(verification, 'decline_vouch', { requester: f.agent }));
 await refused('only the steward resets', 'Only the steward', () => g.write(verification, 'reset_candidate'));
 await ok('steward resets', () => founder.write(verification, 'reset_candidate'));
-finish(app, founder, rogue, ...people);
+
+// What one person writes stays short, and never stops another person's read.
+const LONG_NODE = 'https://' + 'n'.repeat(192); // 200 bytes, the longest taken
+const LONG_ID = '0x' + 'a'.repeat(98); // 100 bytes
+const others = [];
+const stranger = async () => { const p = await agent(); others.push(p); await guestJoin(p, founder, verification, V); return p; };
+const ask = (p, approver, contract = verification, node = NODE, profile = '') => p.write(contract, 'request_vouch', { approver: approver.agent, node, profile });
+await refused('a node address over 200 bytes is refused', 'Too long', () => ask(g, founder, verification, LONG_NODE + 'n'));
+await refused('a profile id over 100 bytes is refused', 'Too long', () => ask(g, founder, verification, NODE, LONG_ID + 'a'));
+for (const v of [founder, b, c, d]) { await ask(h, v); await v.write(verification, 'vouch', { requester: h.agent }); }
+await refused('nor does the list take one at the end', 'Too long', () => h.write(verification, 'register', { vouchers: [founder.agent, b.agent, c.agent, d.agent], node: NODE, profile: 'z'.repeat(120000) }));
+await ok('h registers (V=6); their requests and vouches leave the list', async () => {
+  await h.write(verification, 'register', { vouchers: [founder.agent, b.agent, c.agent, d.agent], node: NODE, profile: '' });
+  eq(await founder.read(verification, 'get_asked', { requester: h.agent }), []);
+  eq((await status()).vouches, []);
+});
+await ok('twelve strangers ask at the longest taken: everyone still reads', async () => {
+  for (let i = 0; i < 12; i++) await ask(await stranger(), founder, verification, LONG_NODE, LONG_ID);
+  eq((await status()).requests.map((r) => r.requester), others.map((p) => p.agent), 'the founder reads who waits on them');
+  eq((await b.read(verification, 'get_status')).requests, [], 'b has none waiting');
+  eq((await b.read(verification, 'get_requests', { approver: founder.agent, from: 0 })).length, 12, 'and can read the founder\'s');
+  eq((await b.read(verification, 'get_requests', { approver: founder.agent, from: 10 })).length, 2);
+  eq((await others[0].read(verification, 'get_mine')).requests.length, 1);
+});
+await refused('a stranger cannot page the list', 'Only verified people', () => others[0].read(verification, 'get_verified', { from: 0 }));
+await refused('nor read who waits on someone', 'Only verified people', () => others[0].read(verification, 'get_requests', { approver: founder.agent, from: 0 }));
+await refused('nor what someone asked', 'Only verified people', () => others[0].read(verification, 'get_asked', { requester: f.agent }));
+await refused('nor the vouches', 'Only verified people', () => others[0].read(verification, 'get_vouches', { from: 0 }));
+await ok('a verified person pages it', async () => { eq((await b.read(verification, 'get_verified', { from: 0 })).length, 6); eq((await b.read(verification, 'get_verified', { from: 5 })).map((v) => v.key), [h.agent]); eq(await b.read(verification, 'get_verified', { from: 6 }), []); });
+await ok('declining takes a request off the founder\'s list, whichever it is', async () => {
+  await founder.write(verification, 'decline_vouch', { requester: others[0].agent });
+  await founder.write(verification, 'decline_vouch', { requester: others[11].agent });
+  eq((await status()).requests.map((r) => r.requester).sort(), others.slice(1, 11).map((p) => p.agent).sort());
+  eq((await others[0].read(verification, 'get_mine')).requests.map((r) => [r.status, r.node, r.profile]), [['declined', '', '']], 'they read that they were declined');
+});
+await ok('they may ask again', async () => { await ask(others[0], founder); eq((await status()).requests.length, 11); });
+await ok('a vouch takes it off too, and is listed', async () => {
+  await founder.write(verification, 'vouch', { requester: others[1].agent });
+  const s = await status();
+  eq(s.requests.length, 10);
+  eq(s.vouches.map((v) => v.requester), [others[1].agent]);
+  eq((await b.read(verification, 'get_vouches', { from: 0 })).length, 1);
+  eq((await others[1].read(verification, 'get_mine')).vouches.map((v) => v.voucher), [founder.agent]);
+});
+
+// The one place while fewer than four are verified: a refusal frees it.
+const small = await deploy(founder, V, { node: NODE, profile: '' });
+await founder.setPublic(small, true);
+const [x, y, z] = [others[2], others[3], others[4]];
+for (const p of [x, y, z]) await guestJoin(p, founder, small, V);
+const taken = async () => (await Ibc.publicRead(NODE, founder.agent, small, 'get_summary'))[2];
+await ok('declining the candidate frees the place, and they read why', async () => {
+  await ask(x, founder, small);
+  eq(await taken(), true);
+  await founder.write(small, 'decline_vouch', { requester: x.agent });
+  eq(await taken(), false);
+  eq((await x.read(small, 'get_mine')).requests.map((r) => r.status), ['declined']);
+});
+await ok('the next person takes it and gets verified (V=2)', async () => {
+  await ask(y, founder, small);
+  await founder.write(small, 'vouch', { requester: y.agent });
+  await y.write(small, 'register', { vouchers: [founder.agent], node: NODE, profile: '' });
+  eq(await taken(), false);
+});
+await ok('a declined candidate\'s other requests go with the place', async () => {
+  await ask(x, founder, small);
+  await ask(x, y, small);
+  eq((await y.read(small, 'get_status')).requests.length, 2, 'y reads all the candidate asked');
+  await y.write(small, 'decline_vouch', { requester: x.agent });
+  eq(await taken(), false);
+  eq((await founder.read(small, 'get_status')).requests, []);
+  eq((await x.read(small, 'get_mine')).requests.map((r) => [r.approver, r.status]), [[y.agent, 'declined']]);
+});
+await ok('a candidate someone has vouched for keeps the place; the steward resets it', async () => {
+  await ask(z, founder, small);
+  await founder.write(small, 'vouch', { requester: z.agent });
+  await ask(z, y, small);
+  await y.write(small, 'decline_vouch', { requester: z.agent });
+  eq(await taken(), true);
+  await founder.write(small, 'reset_candidate');
+  eq(await taken(), false);
+  const s = await founder.read(small, 'get_status');
+  eq([s.requests, s.vouches], [[], []]);
+  eq((await z.read(small, 'get_mine')).requests, []);
+});
+
+// The settings: short entries, few hosts, always readable and resettable.
+await refused('a host address over 200 bytes is refused', 'Too long', () => rogue.write(settings, 'register_verification', { server: LONG_NODE + 'n', contract_id: verification }));
+await refused('so is a contract id over 100', 'Too long', () => rogue.write(settings, 'register_verification', { server: NODE, contract_id: LONG_ID + 'a' }));
+await ok('ten hosts at the longest taken: a visitor still reads them', async () => {
+  for (const p of others.slice(0, 9)) await guestJoin(p, app, settings, 'ApplicationSettings');
+  for (const p of others.slice(0, 8)) await p.write(settings, 'register_verification', { server: LONG_NODE, contract_id: verification });
+  const [id, hosts] = await Ibc.publicRead(NODE, app.agent, settings, 'get_verification');
+  eq([id, hosts.length, hosts[0].agent], [verification, 10, founder.agent]);
+});
+await refused('an eleventh is refused', 'Enough hosts', () => others[8].write(settings, 'register_verification', { server: NODE, contract_id: verification }));
+await ok('one of the ten may still change its own', () => founder.write(settings, 'register_verification', { server: NODE, contract_id: verification }));
+await ok('the owner resets', async () => { await app.write(settings, 'reset_verification'); eq(await Ibc.publicRead(NODE, app.agent, settings, 'get_verification'), ['', []]); });
+finish(app, founder, rogue, ...people, ...others);
