@@ -12,7 +12,7 @@ import { endSession, resume, signIn, signOut } from '../services/ibc';
 import { isUnreachable, resumeFailure, type ResumeFailure } from '../services/errorText';
 import { KEY_FORGOTTEN_KEY, parseStoredUser, readStoredUser, type StoredUser } from '../services/storedUser';
 import { forgetInvite } from '../utils/inviteMessage';
-import { noteSignOut } from '../utils/inviteHistory';
+import { keepInvitePage, noteSignOut } from '../utils/inviteHistory';
 // The one small module, not the pilot's whole facade: this file is in every build's first load.
 import { forgetInvite as forgetRoundInvite } from '../services/pilot/invite';
 import { forgetTapped } from '../components/pilot/join/tapped';
@@ -157,6 +157,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const here = user.publicKey ?? (isLoading || resumeFailed ? storedUser?.publicKey : null);
   useEffect(() => {
     if (!here) return undefined;
+    // This reload is the one that counts: it drops the drafts first (utils/inviteHistory.ts has one for signed-out pages).
+    const letGo = keepInvitePage();
     const me = here.toLowerCase();
     const onStorage = (e: StorageEvent) => {
       const now = e.key === 'user' ? parseStoredUser(e.newValue) : null;
@@ -169,7 +171,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       window.location.reload();
     };
     window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      letGo();
+    };
   }, [here]);
 
   // From a click: the user signs in on their node's page (a popup), which
@@ -178,6 +183,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     // Until the node's window has answered, the signed-out page stays on screen
     // and shows its own waiting and error states.
     let signedIn: string | null = null;
+    // A sign-out in another tab does not reload this page under the node's window.
+    const letGo = keepInvitePage();
     try {
       setIsSigningIn(true);
       const publicKey = await signIn(serverUrl);
@@ -205,6 +212,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       dispatch(setCurrentUser(null));
       throw error;
     } finally {
+      letGo();
       setIsSigningIn(false);
       setIsLoading(false);
     }

@@ -1,19 +1,22 @@
 // After a sign-out, Back finds no invitation opened before it (npm run test:council).
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkInviteEntry, isInviteAddress, noteSignOut, watchInviteEntries } from './inviteHistory.ts';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import { checkInviteEntry, isInviteAddress, keepInvitePage, noteSignOut, watchInviteEntries } from './inviteHistory.ts';
 
 const KEY = 'ab'.repeat(32);
 const JOIN = `/base/identity/join?invite=abc#k=${KEY}`;
 const ROUND = `/base/invite?i=abc#k=${KEY}`;
 
 type State = Record<string, unknown> | null;
-type Heard = { key?: string; persisted?: boolean };
+type Heard = { key?: string; oldValue?: string | null; newValue?: string | null; persisted?: boolean };
 let kept: Map<string, string>;
 /** The browser's history: what stands behind and ahead of the page is only reached by `go`. */
 let entries: { url: URL; state: State }[];
 let at: number;
 let reloads: number;
+let typed: boolean;
 let hears: Record<string, ((e: Heard) => void)[]>;
 
 const here = () => `${entries[at].url.pathname}${entries[at].url.search}${entries[at].url.hash}`;
@@ -29,10 +32,16 @@ function go(by: number): void {
   at += by;
   tell('popstate');
 }
+/** Another tab signs out, and this one hears of it. */
+function signOutElsewhere(): void {
+  const oldValue = kept.get('gloki.lastSignOut') ?? null;
+  noteSignOut();
+  tell('storage', { key: 'gloki.lastSignOut', oldValue, newValue: kept.get('gloki.lastSignOut') ?? null });
+}
 /** The page loads: only the entry on screen is read. */
 function load(): void {
   hears = {};
-  watchInviteEntries('/base/');
+  watchInviteEntries('/base/', () => typed);
 }
 
 beforeEach(() => {
@@ -40,6 +49,7 @@ beforeEach(() => {
   entries = [];
   at = -1;
   reloads = 0;
+  typed = false;
   hears = {};
   Object.assign(globalThis, {
     localStorage: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v), removeItem: (k: string) => kept.delete(k) },
@@ -117,14 +127,12 @@ test('another tab signed out: a sign-in page open on an invitation starts afresh
   load();
   tell('storage', { key: 'something' });
   assert.equal(reloads, 0);
-  noteSignOut();
-  tell('storage', { key: 'gloki.lastSignOut' });
+  signOutElsewhere();
   assert.equal(here(), '/base/');
   assert.equal(reloads, 1);
   push('/base/identity/keeps');
   load();
-  noteSignOut();
-  tell('storage', { key: 'gloki.lastSignOut' });
+  signOutElsewhere();
   assert.equal(reloads, 1);
 });
 
@@ -142,6 +150,111 @@ test('a page the browser kept whole is loaded again after a sign-out, and only t
 test('only the two invitation pages count', () => {
   for (const [path, search] of [['/identity/join', '?invite=x'], ['/base/identity/join/', '?demo=false&invite='], ['/invite', '?i=x']]) assert.equal(isInviteAddress(path, search), true, path + search);
   for (const [path, search] of [['/identity/join', ''], ['/invite', ''], ['/community/0x1', '?invite=x'], ['/', '?i=x']]) assert.equal(isInviteAddress(path, search), false, path + search);
+});
+
+test('a sign-out in another tab does not reload the page under a running sign-in or over typed text', () => {
+  const letGo = keepInvitePage();
+  push(JOIN);
+  load();
+  signOutElsewhere();
+  assert.deepEqual([here(), reloads], ['/base/', 0]);
+  letGo();
+  typed = true;
+  push(JOIN);
+  load();
+  signOutElsewhere();
+  assert.deepEqual([here(), reloads], ['/base/', 0]);
+  typed = false;
+  push(JOIN);
+  load();
+  signOutElsewhere();
+  assert.deepEqual([here(), reloads], ['/base/', 1]);
+});
+
+test('with the browser\'s data cleared an invitation from before is put away, whether someone signed out or not', () => {
+  for (const signedOutBefore of [false, true]) for (const signedOutAfter of [false, true]) {
+    kept.clear();
+    if (signedOutBefore) noteSignOut();
+    push(JOIN);
+    load();
+    if (signedOutAfter) noteSignOut();
+    kept.clear();
+    load();
+    assert.equal(here(), '/base/');
+    // The link opened again works, and stays.
+    push(JOIN);
+    load();
+    load();
+    assert.equal(here(), JOIN);
+  }
+});
+
+test('the first page another tab opens after the data was cleared is no sign-out', () => {
+  push(JOIN);
+  load();
+  tell('storage', { key: 'gloki.lastSignOut', oldValue: null, newValue: '1' });
+  assert.deepEqual([here(), reloads], [JOIN, 0]);
+});
+
+test('with the storage full a sign-out still puts the invitation away', () => {
+  push(JOIN);
+  load();
+  Object.assign(localStorage, { setItem: () => { throw new Error('full'); } });
+  noteSignOut();
+  load();
+  assert.equal(here(), '/base/');
+});
+
+test('what is kept is a random number: no time, no address, no key', () => {
+  push(JOIN);
+  load();
+  const first = kept.get('gloki.lastSignOut') ?? '';
+  noteSignOut();
+  assert.match(first, /^\d+$/);
+  assert.notEqual(kept.get('gloki.lastSignOut'), first);
+  assert.equal([...kept.keys()].join(), 'gloki.lastSignOut');
+});
+
+/** The one inline script of a page that holds `words`. */
+function scriptOf(file: string, words: string): string {
+  const html = readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8');
+  const found = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).filter((code) => code.includes(words));
+  assert.equal(found.length, 1);
+  return found[0];
+}
+
+test('an address with no file of its own goes through 404.html and keeps its mark', () => {
+  const redirect = scriptOf('public/404.html', 'l.replace(');
+  const restore = scriptOf('index.html', 'replaceState');
+  const tab = new Map<string, string>();
+  const sessionStorage = { getItem: (k: string) => tab.get(k) ?? null, setItem: (k: string, v: string) => tab.set(k, v), removeItem: (k: string) => tab.delete(k) };
+  const served = (): void => {
+    const { url } = entries[at];
+    const location = {
+      protocol: url.protocol, hostname: url.hostname, port: url.port, pathname: url.pathname, search: url.search, hash: url.hash,
+      replace: (to: string) => { entries[at] = { url: new URL(to), state: null }; },
+    };
+    runInNewContext(redirect, { window: { location }, history: { state: entries[at].state }, sessionStorage });
+    assert.equal([...tab.values()].some((v) => v.includes(KEY) || v.includes('abc')), false);
+    const to = entries[at].url;
+    const history = { replaceState: (state: State, _t: null, path: string) => { entries[at] = { url: new URL(path, to), state: state && { ...state } }; } };
+    runInNewContext(restore, { window: { location: { pathname: to.pathname, search: to.search, hash: to.hash }, history }, sessionStorage });
+    assert.equal(tab.size, 0);
+    load();
+  };
+  for (const link of [`/invite?i=abc#k=${KEY}`, `/identity/join?invite=abc#k=${KEY}`, `/identity/join/?invite=abc&x=1#k=${KEY}`]) {
+    push(link);
+    served();
+    assert.equal(here(), link);
+    served();
+    assert.equal(here(), link);
+    noteSignOut();
+    served();
+    assert.equal(here(), '/base/');
+    push(link);
+    served();
+    assert.equal(here(), link);
+  }
 });
 
 test('with storage blocked nothing is thrown and the invitation still opens', () => {
