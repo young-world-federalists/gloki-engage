@@ -38,7 +38,7 @@ function server({ signers = line('alice') + line('bob') } = {}) {
   cpSync(join(HERE, 'systemd'), join(release, 'systemd'), { recursive: true });
   cpSync(join(HERE, 'install.sh'), join(release, 'install.sh'));
   writeFileSync(join(release, 'allowed_signers'), `# who may sign\n${signers}`);
-  writeFileSync(join(rel, 'package.json'), '{}\n');
+  writeFileSync(join(rel, 'package.json'), '{ "name": "gloki-ballot-box" }\n');
   writeFileSync(join(rel, 'tools/ballot-box/VERSION'), '1.0.1\n');
   // The release's box program: it answers busy and check as the test says.
   writeFileSync(join(rel, 'tools/ballot-box/box.mjs'), `import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -50,7 +50,7 @@ const f = root + '/' + command;
 process.exit(existsSync(f) ? Number(readFileSync(f, 'utf8')) : 0);
 `);
   for (const f of [join(release, 'install.sh'), ...readdirSync(join(release, 'systemd')).map((n) => join(release, 'systemd', n))]) {
-    const text = readFileSync(f, 'utf8').replace(/\/etc\/systemd\/system|\/etc\/gloki-box|\/opt\/gloki-ballot-box|\/var\/lib\//g, (p) => root + p);
+    const text = readFileSync(f, 'utf8').replace(/\/etc\/systemd\/system|\/etc\/gloki-box|\/opt\/gloki-ballot-box|\/var\/lib\/|\/proc\//g, (p) => root + p);
     writeFileSync(f, text);
   }
   const stub = (name, body) => { writeFileSync(at('stub', name), `#!/bin/bash\nR=${root}\n${body}\n`); chmodSync(at('stub', name), 0o755); };
@@ -80,7 +80,7 @@ case "$how" in
 esac`);
   stub('runuser', 'shift 3; exec "$@"');
   stub('npm', 'echo "npm $*" >> $R/log; [ ! -f $R/npm-fails ] || exit 1; mkdir -p node_modules');
-  stub('id', '[ "$1" = -u ] && [ $# = 1 ] && echo 0; exit 0');
+  stub('id', '[ "$1" = -u ] && [ $# = 1 ] && echo 0; [ "$1" = -gn ] && cat $R/group 2>/dev/null; exit 0');
   stub('useradd', 'exit 0');
   stub('sleep', '[ ! -f $R/cut ] || kill -HUP $PPID; exit 0');
   stub('dpkg', 'exit 0');
@@ -333,4 +333,97 @@ test('a box of the same version that something else keeps on the port is not tak
   assert.equal(out.code, 1);
   assert.match(out.text, /the new box does not come up/);
   assert.equal(readFileSync(s.unit, 'utf8'), README_UNIT(s.dir));
+});
+
+test('a server whose own Node.js is too old: the installer says how to name another, and takes the one named', () => {
+  const s = server().oldBox();
+  // What `command -v node` finds first: an old one.
+  writeFileSync(s.at('stub/node'), '#!/bin/bash\nif [ "$1" = --version ]; then echo v22.1.0; exit 0; fi\nexit 1\n');
+  chmodSync(s.at('stub/node'), 0o755);
+  const out = s.install();
+  assert.notEqual(out.code, 0);
+  assert.match(out.text, /v22\.1\.0 .* is too old.*--nodejs \/path\/to\/bin\/node/);
+  assert.deepEqual(s.touched(), []);
+  assert.match(s.install('--nodejs', s.at('stub/node')).text, /--nodejs .* is v22\.1\.0: the box needs 22\.18 or later/);
+  assert.match(s.install('--nodejs', 'node').text, /full path of a node program/);
+  const named = s.install('--nodejs', process.execPath);
+  assert.equal(named.code, 0, named.text);
+  assert.ok(readFileSync(s.unit, 'utf8').includes(`ExecStart=${process.execPath} `));
+  assert.ok(readFileSync(s.at('etc/systemd/system/gloki-box-update.service'), 'utf8').includes(`ExecStart=${process.execPath} `));
+  // Run again without the option: the Node.js the box runs with now is kept.
+  const again = s.install();
+  assert.equal(again.code, 0, again.text);
+  assert.ok(readFileSync(s.unit, 'utf8').includes(`ExecStart=${process.execPath} `));
+});
+
+test('run from a checkout of the repository it stops: a box never gets the app\'s packages', () => {
+  const s = server().oldBox();
+  writeFileSync(join(s.rel, 'package.json'), '{ "name": "communities2", "dependencies": { "react": "19" } }\n');
+  const out = s.install();
+  assert.notEqual(out.code, 0);
+  assert.match(out.text, /from an unpacked release .* not from a checkout/);
+  assert.deepEqual(s.log(), []);
+  assert.ok(!existsSync(s.at('opt/gloki-ballot-box')));
+});
+
+test('a box that runs under another unit name is not doubled: the installer stops and says what to do', () => {
+  const proc = (s, pid, cmd, cgroup = '0::/system.slice/my-box.service') => {
+    mkdirSync(s.at('proc', pid), { recursive: true });
+    writeFileSync(s.at('proc', pid, 'cmdline'), cmd.split(' ').join('\0') + '\0');
+    writeFileSync(s.at('proc', pid, 'cgroup'), `${cgroup}\n`);
+  };
+  const s = server();
+  mkdirSync(s.dir, { recursive: true });
+  writeFileSync(join(s.dir, 'box.json'), '{ "organizers": ["a"], "peers": [] }');
+  proc(s, '4242', `/opt/node-v24/bin/node /srv/gloki-engage/tools/ballot-box/box.mjs serve ${s.dir} 2700`);
+  proc(s, '77', '/usr/bin/node /srv/other/server.mjs serve');
+  const out = s.install('--port', '8090');
+  assert.notEqual(out.code, 0);
+  assert.match(out.text, /already runs on this server, outside ballot-box\.service:\n\s+4242: .*box\.mjs serve/);
+  assert.doesNotMatch(out.text, /77:/);
+  assert.match(out.text, /move its unit file to .*ballot-box\.service/);
+  assert.deepEqual(s.log(), []);
+  assert.ok(!existsSync(s.unit) && !existsSync(s.at('opt/gloki-ballot-box')));
+  // Said in so many words, a second box goes in beside it.
+  assert.equal(s.install('--beside-another-box').code, 0);
+  // The box of ballot-box.service itself is the one taken over, whatever starts it.
+  const own = server().oldBox();
+  proc(own, '9', `/usr/bin/node tools/ballot-box/box.mjs serve ${own.dir} 8090`, '0::/system.slice/ballot-box.service');
+  const taken = own.install();
+  assert.equal(taken.code, 0, taken.text);
+});
+
+test('a box whose user has a group of another name keeps it', () => {
+  const s = server().oldBox(README_UNIT(join(server().root, 'var/lib/ballot-box'), { user: 'ouri' }).replace(/serve \S+/, 'serve @'));
+  writeFileSync(s.unit, readFileSync(s.unit, 'utf8').replace('serve @', `serve ${s.dir}`));
+  s.set('group', 'staff\n');
+  const out = s.install();
+  assert.equal(out.code, 0, out.text);
+  assert.match(readFileSync(s.unit, 'utf8'), /^User=ouri\nGroup=staff$/m);
+});
+
+test('--second undoes --first, both together are refused, and what else is left is said', () => {
+  const s = server().oldBox(undefined, { organizers: ['a'], peers: ['https://box.example.net'] });
+  assert.equal(s.install('--first').code, 0);
+  assert.equal(s.settings().after_partner_hours, 0);
+  mkdirSync(`${s.unit}.d`);
+  writeFileSync(`${s.unit}.d/override.conf`, '[Service]\nEnvironment=X=1\n');
+  const out = s.install('--second');
+  assert.equal(out.code, 0, out.text);
+  assert.equal(s.settings().after_partner_hours, 24);
+  assert.match(out.text, /drop-ins of its own/);
+  assert.match(out.text, /no drand\.service on this server/);
+  const both = s.install('--first', '--second');
+  assert.notEqual(both.code, 0);
+  assert.match(both.text, /cannot both be given/);
+});
+
+test('going back to an older release by hand: the installer says that the updater would undo it', () => {
+  const s = server().oldBox();
+  assert.equal(s.install().code, 0);
+  writeFileSync(join(s.rel, 'tools/ballot-box/VERSION'), '1.0.0\n');
+  writeFileSync(s.at('stub/curl'), readFileSync(s.at('stub/curl'), 'utf8').replace(/1\.0\.1/g, '1.0.0'));
+  const out = s.install();
+  assert.equal(out.code, 0, out.text);
+  assert.match(out.text, /ran release 1\.0\.1 before, which is newer than 1\.0\.0.*touch .*PAUSE/);
 });
