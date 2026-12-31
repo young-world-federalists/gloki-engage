@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useDemoMode, withDemo } from '../../../hooks/useDemoMode';
 import { useI18n } from '../../../i18n';
 import { useAppSelector } from '../../../store/hooks';
-import { PERSONAL_INVITE_DAYS, invite, makePersonalInvite, paths, rules, type Member } from '../../../services/pilot';
+import { PERSONAL_INVITE_HOURS, invite, makePersonalInvite, paths, rules, type Member } from '../../../services/pilot';
 import { voteNow } from '../../../services/pathway/voteClock';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { Banner, Button } from '../../shared';
@@ -90,8 +90,8 @@ const OnePerson: React.FC<{ link: string; by: string }> = ({ link, by }) => {
     setMaking({ state: 'busy' });
     try {
       const key = await makePersonalInvite(ref);
-      // It works for some days, and nobody joins after the round's own end of joining.
-      const until = Math.min(voteNow() + PERSONAL_INVITE_DAYS * 86_400_000, Date.parse(round.settings.joinBy));
+      // It works for some hours, and nobody joins after the round's own end of joining.
+      const until = Math.min(voteNow() + PERSONAL_INVITE_HOURS * 3_600_000, Date.parse(round.settings.joinBy));
       setLinks((before) => [{ key, until }, ...before]);
       setMaking({ state: 'made' });
     } catch (error) {
@@ -107,7 +107,7 @@ const OnePerson: React.FC<{ link: string; by: string }> = ({ link, by }) => {
   return (
     <Section level={3} title={t('council.f.invite.oneTitle', 'A link for one person')}>
       <p className={styles.text}>
-        {t('council.f.invite.oneWhat', 'For one person. It works once, for {days} days. Make a new one for each person. Send it privately: it lets in whoever opens it, once.', { days: PERSONAL_INVITE_DAYS })}
+        {t('council.f.invite.oneWhat', 'For one person. It works once, for {hours} hours. Make a new one for each person. Send it privately: it lets in whoever opens it, once.', { hours: PERSONAL_INVITE_HOURS })}
       </p>
       {links.map(({ key, until }) => (
         <CopyBox

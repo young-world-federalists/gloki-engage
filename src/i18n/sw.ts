@@ -708,7 +708,7 @@ const sw: Dictionary = {
   'community.inviteReadyBody': 'Mwaliko wako uko tayari. Watu wanaoufungua na kubonyeza Jiunge wataonekana kwenye menyu yako ili uwaruhusu kuingia.',
   'community.inviteNoDoorBody': 'Mwaliko wako uko tayari. Watu unaowaalika watakutumia kiungo ili uwaruhusu kuingia.',
   'community.inviteFailed': "Mwaliko haukutengenezwa. {error}",
-  'community.inviteKeyBody': "Mwaliko huu unamruhusu mtu mmoja kuingia, naye anajiunga bila kukusubiri. Mtumie yeye tu. Unafanya kazi kwa siku {n}. Tengeneza mpya kwa kila mtu.",
+  'community.inviteKeyBody': "Mwaliko huu unamruhusu mtu mmoja kuingia, naye anajiunga bila kukusubiri. Mtumie yeye tu. Unafanya kazi kwa saa {n}. Tengeneza mpya kwa kila mtu. Ukiwa bado wazi, yeyote anayepata kiungo anaweza kuona akaunti zipi ni wanachama hapa na seva wanazotumia, lakini si majina yao, machapisho yao wala kura zao.",
   'join.link.leadKey': "Bonyeza Jiunge na utakuwa ndani. Mwaliko huu ni wako: unamruhusu mtu mmoja kuingia.",
   'join.spent': "Mwaliko huu haumruhusu tena mtu yeyote kuingia wenyewe: umeshatumika, umeghairiwa, au ni wa zamani mno.",
   'members.invites.title': "Mialiko yako iliyo wazi",
@@ -1156,6 +1156,16 @@ const sw: Dictionary = {
   // Secret vote (the Vote stage of an issue that votes by secret ballot)
   'mechanisms.secret.boxN': 'Sanduku la kura {n}',
   'mechanisms.secret.byHandBody': 'Nakili msimbo huu wa kura na uubandike kwenye ukurasa wa sanduku lolote la kura. Fungua ukurasa huo kwa Tor Browser ikiwa hutaki sanduku lione unakounganishia.',
+  'mechanisms.secret.byHandAlone': '{box} linaweza kufungua msimbo huu na kuuhesabu bila sanduku lingine. Ubandike kwenye ukurasa wa sanduku hilo. Sanduku litaona unakounganishia, isipokuwa ukifungua ukurasa wake kwa Tor Browser.',
+  'mechanisms.secret.boxAwayTitle': 'Kura yako inasubiri sanduku la kura',
+  'mechanisms.secret.boxAwayBody': '{boxes} halijibu. Kura yako inahitaji masanduku yote mawili ili ihesabiwe. Sanduku hilo lisiporudi kabla ya {date}, kura yako haitahesabiwa.',
+  'mechanisms.secret.boxAwayByHand': 'Ili uwe na uhakika, iwasilishe mwenyewe kwenye sanduku linalojibu.',
+  'mechanisms.secret.boxAwayNow': '{boxes} halijibu kwa sasa.',
+  'mechanisms.secret.lostBallotsTitle.one': 'Kura {n} haikuhesabiwa',
+  'mechanisms.secret.lostBallotsTitle.other': 'Angalau kura {n} hazikuhesabiwa',
+  'mechanisms.secret.lostBallotsBody': 'Masanduku ya kura yalizipokea, lakini sanduku moja halikuwepo upigaji kura ulipofungwa, kwa hivyo hazikuweza kufunguliwa na kuhesabiwa. Jumla haizijumuishi.',
+  'mechanisms.secret.mineMissingTitle': 'Kura yako haimo miongoni mwa zilizohesabiwa',
+  'mechanisms.secret.mineMissingBody': 'Haikufika kwenye masanduku ya kura, au sanduku moja halikuwepo upigaji kura ulipofungwa. Haiwezi kuhesabiwa tena.',
   'mechanisms.secret.byHandToggle': 'Iwasilishe mwenyewe',
   'mechanisms.secret.castFailed': 'Kura yako haikuweza kuandaliwa. Angalia muunganisho wako kisha ujaribu tena.',
   'mechanisms.secret.closedBody': 'Kura zitaweza kufunguliwa kuanzia {date}. Kisha masanduku ya kura yatazihesabu.',
@@ -1323,6 +1333,7 @@ const sw: Dictionary = {
   'update.offlineTitle': 'Hakuna mtandao',
   'update.offline': 'Sehemu hii ya Gloki haikupakia. Angalia mtandao wako, kisha pakia ukurasa upya. Ulichotuma awali hakijaathirika.',
   'update.stillOffline': 'Bado hakuna mtandao. Jaribu tena baada ya muda mfupi.',
+  'update.ballotOnItsWay': 'Kura yako ya siri bado inatumwa. Subiri hadi ukurasa huu useme masanduku ya kura yameipokea, kisha pakia upya.',
 
   // ── Transnational presence motifs ──────────────────────────────────────
   'presence.participantsFrom': 'washiriki {people} kutoka nchi {countries}',

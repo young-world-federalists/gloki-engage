@@ -709,7 +709,7 @@ const fr: Dictionary = {
   'community.inviteReadyBody': 'Votre invitation est prête. Les personnes qui l’ouvrent et appuient sur Rejoindre apparaîtront dans votre menu, et vous pourrez les laisser entrer.',
   'community.inviteNoDoorBody': 'Votre invitation est prête. Les personnes que vous invitez vous enverront un lien pour que vous les laissiez entrer.',
   'community.inviteFailed': "L’invitation n’a pas été créée. {error}",
-  'community.inviteKeyBody': "Cette invitation fait entrer une seule personne, qui rejoint sans vous attendre. Envoyez-la uniquement à cette personne. Elle est valable {n} jours. Créez-en une nouvelle pour chaque personne.",
+  'community.inviteKeyBody': "Cette invitation fait entrer une seule personne, qui rejoint sans vous attendre. Envoyez-la uniquement à cette personne. Elle est valable {n} heures. Créez-en une nouvelle pour chaque personne. Tant qu’elle est ouverte, quiconque obtient le lien peut voir quels comptes sont membres ici et quels serveurs ils utilisent, mais pas leurs noms, leurs messages ni leurs votes.",
   'join.link.leadKey': "Appuyez sur Rejoindre et vous y êtes. Cette invitation est pour vous : elle fait entrer une seule personne.",
   'join.spent': "Cette invitation ne fait plus entrer personne d’elle-même : elle a déjà été utilisée, a été annulée ou est trop ancienne.",
   'members.invites.title': "Vos invitations ouvertes",
@@ -1157,6 +1157,16 @@ const fr: Dictionary = {
   // Secret vote (the Vote stage of an issue that votes by secret ballot)
   'mechanisms.secret.boxN': 'Urne {n}',
   'mechanisms.secret.byHandBody': 'Copiez ce code de bulletin et collez-le dans la page de n’importe quelle urne. Ouvrez cette page dans Tor Browser si vous ne voulez pas que l’urne voie d’où vous vous connectez.',
+  'mechanisms.secret.byHandAlone': '{box} peut ouvrir ce code et le compter sans l’autre urne. Collez-le dans la page de cette urne. L’urne verra d’où vous vous connectez, sauf si vous ouvrez sa page dans Tor Browser.',
+  'mechanisms.secret.boxAwayTitle': 'Votre bulletin attend une urne',
+  'mechanisms.secret.boxAwayBody': '{boxes} ne répond pas. Votre bulletin a besoin des deux urnes pour être compté. Si cette urne ne revient pas avant le {date}, votre bulletin ne comptera pas.',
+  'mechanisms.secret.boxAwayByHand': 'Pour en être sûr, déposez-le vous-même dans l’urne qui répond.',
+  'mechanisms.secret.boxAwayNow': '{boxes} ne répond pas en ce moment.',
+  'mechanisms.secret.lostBallotsTitle.one': '{n} bulletin n’a pas été compté',
+  'mechanisms.secret.lostBallotsTitle.other': 'Au moins {n} bulletins n’ont pas été comptés',
+  'mechanisms.secret.lostBallotsBody': 'Les urnes les ont reçus, mais une urne était absente à la clôture du vote, donc ils n’ont pas pu être ouverts et comptés. Les totaux ne les incluent pas.',
+  'mechanisms.secret.mineMissingTitle': 'Votre bulletin ne fait pas partie de ceux qui ont été comptés',
+  'mechanisms.secret.mineMissingBody': 'Il n’a pas atteint les urnes, ou une urne était absente à la clôture du vote. Il ne peut plus être compté.',
   'mechanisms.secret.byHandToggle': 'Le déposer vous-même',
   'mechanisms.secret.castFailed': 'Votre bulletin n’a pas pu être préparé. Vérifiez votre connexion et réessayez.',
   'mechanisms.secret.closedBody': 'Les bulletins pourront être ouverts à partir du {date}. Les urnes les compteront alors.',
@@ -1324,6 +1334,7 @@ const fr: Dictionary = {
   'update.offlineTitle': 'Pas de connexion',
   'update.offline': 'Cette partie de Gloki ne s’est pas chargée. Vérifiez votre connexion, puis rechargez la page. Ce que vous avez envoyé avant n’est pas touché.',
   'update.stillOffline': 'Il n’y a toujours pas de connexion. Réessayez dans un instant.',
+  'update.ballotOnItsWay': 'Votre bulletin secret est encore en cours d’envoi. Attendez que cette page dise que les urnes l’ont reçu, puis rechargez.',
 
   // ── Transnational presence motifs ──────────────────────────────────────
   'presence.participantsFrom': '{people} participants de {countries} pays',

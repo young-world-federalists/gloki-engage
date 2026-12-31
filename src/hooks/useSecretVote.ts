@@ -15,6 +15,7 @@ import {
   myBallot,
   ownReading,
   readPapers,
+  boxesAway as askBoxesAway,
   boxesGettingReady,
   boxesNotReady,
   checkWithBoxes,
@@ -143,6 +144,12 @@ export interface SecretVote {
   gettingReady: boolean;
   /** Whether the people who may vote are known (`view.crowd` is counted against them), and how to read them again. */
   voters: Pick<Voters, 'status' | 'retry'>;
+  /**
+   * The ballot boxes that did not answer when the page last looked, while the vote is open (boxesAway):
+   * a ballot one of them has to pass on or open waits until it is back, and is lost if it is not back
+   * before the close. Looked at on a timer, the same for every member. Empty when all answered.
+   */
+  boxesAway: string[];
 }
 
 /** What the page knows of a vote that is, or is about to be, secret, from its own reading of the issue. */
@@ -347,6 +354,29 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
   const waitingFor = answer?.boxes ?? NONE;
   const gettingReady = answer?.soon ?? false;
 
+  // While the vote is open, every page that shows it looks at the boxes once a minute, voter or not:
+  // a member whose ballot waits for a box that is away is told at once, not minutes before the close.
+  const watchBoxes = offered && reading?.phase === 'open' ? `${reading.link.contract} ${reading.link.poll}` : '';
+  const [away, setAway] = useState<{ vote: string; boxes: string[] } | null>(null);
+  useEffect(() => {
+    if (!watchBoxes) return undefined;
+    let stopped = false;
+    const look = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      askBoxesAway().then(
+        (boxes) => { if (!stopped) setAway((was) => (was && was.vote === watchBoxes && was.boxes.join() === boxes.join() ? was : { vote: watchBoxes, boxes })); },
+        () => undefined,
+      );
+    };
+    look();
+    const timer = window.setInterval(look, BOXES_AGAIN_MS);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+  }, [watchBoxes]);
+  const boxesAwayNow = away && away.vote === watchBoxes ? away.boxes : NONE;
+
   // The crowd is counted against the community's own member list.
   const voting = active && status === 'on';
   // Asked again while the list is missing: without it the page cannot count
@@ -369,7 +399,7 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
     return { ...reading, crowd, peersNeeded: Math.max(reading.poll.minRoll, MIN_VOTERS) };
   }, [active, reading, voters]);
 
-  return { status: active ? status : 'off', offered, view, noLinkAt: (status === 'off' && current?.noLinkAt) || null, refresh, reread, rereadPapers, boxesReady, waitingFor, gettingReady, voters: { status: votersStatus, retry: retryVoters } };
+  return { status: active ? status : 'off', offered, view, noLinkAt: (status === 'off' && current?.noLinkAt) || null, refresh, reread, rereadPapers, boxesReady, waitingFor, gettingReady, voters: { status: votersStatus, retry: retryVoters }, boxesAway: boxesAwayNow };
 }
 
 /**

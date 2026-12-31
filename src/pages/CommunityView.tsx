@@ -35,7 +35,7 @@ const WriteTogetherPage = lazy(() => import('../components/community/writeTogeth
 import CommunityHome from '../components/community/CommunityHome';
 import UnfinishedCommunity from '../components/community/UnfinishedCommunity';
 import { inviteMessage } from '../utils/inviteMessage';
-import { INVITATION_DAYS, withdrawInvitation } from '../services/contracts/glokiEngageCommunity';
+import { INVITATION_HOURS, withdrawInvitation } from '../services/contracts/glokiEngageCommunity';
 import { errorKind, failureText, reportError } from '../services/errorText';
 
 // ─── Collab page wrapper ────────────────────
@@ -333,7 +333,7 @@ const CommunityView: React.FC = () => {
       if (extras.key || extras.edition === 1) {
         const copy = await showConfirm(
           extras.key
-            ? t('community.inviteKeyBody', 'This invitation lets in one person, who joins without waiting for you. Send it only to them. It works for {n} days. Make a new one for each person.', { n: INVITATION_DAYS })
+            ? t('community.inviteKeyBody', 'This invitation lets in one person, who joins without waiting for you. Send it only to them. It works for {n} hours. Make a new one for each person. While it is open, anyone who gets hold of the link can see which accounts are members here and which servers they use, but not their names, posts or votes.', { n: INVITATION_HOURS })
             : extras.door
               ? t('community.inviteReadyBody', 'Your invitation is ready. People who open it and press Join will show up in your menu for you to let in.')
               : t('community.inviteNoDoorBody', 'Your invitation is ready. The people you invite will send you a link to be let in.'),
@@ -346,7 +346,7 @@ const CommunityView: React.FC = () => {
         }
       }
     }
-    const message = inviteMessage(t, { ...credentials, name: props?.name ?? '', by: inviterName, ...extras }, INVITATION_DAYS);
+    const message = inviteMessage(t, { ...credentials, name: props?.name ?? '', by: inviterName, ...extras }, INVITATION_HOURS);
     // Not copied: this same invitation is shown to copy by hand, and tried again from there. It is
     // kept nowhere but in this dialog, and pressing "Share" afterwards makes a new one.
     for (;;) {

@@ -417,6 +417,10 @@ test('Vote, secret: the voter list, the closing time, and a result that shows by
   // "Results after" names when the ballots can be opened (the poll's time), never the close.
   assert.equal(you(box(secretVote({ me: { voted: true }, vote: { resultsAt: LATER } }))), 'You voted. Results after Mon 11 Jan, 18:00 EAT.');
   assert.equal(you(box(secretVote({ me: { voted: true } }))), 'You voted.');
+  // A ballot made on this device that is not in yet (not handed in, or waiting for a box that is away): never "You voted".
+  const waiting = box(secretVote({ me: { voted: false, ballotWaiting: true } }));
+  assert.equal(you(waiting), 'Your ballot is not in yet. See why on the ballot.');
+  assert.equal(waiting.action, 'toBallot');
   assert.equal(v.remind, false);
 
   const closed = box(secretVote({ vote: { closesAt: GONE } }));
@@ -578,6 +582,7 @@ function scenarios(person: Person, isMover: boolean): ProgressInput[] {
             add({ stage: 'vote', rules, me: { voted }, counts: { voters }, vote: { mode: 'secret', close: 'none', closesAt, counted } });
           }
           add({ stage: 'vote', rules, vote: { mode: 'secret', listMade: false, close: 'fixed', closesAt } });
+          if (!voted) add({ stage: 'vote', rules, me: { voted, ballotWaiting: true }, counts: { voters }, vote: { mode: 'secret', close: 'fixed', closesAt, resultsAt: closesAt ? LATER : null } });
         }
       }
     }

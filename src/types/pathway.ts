@@ -54,6 +54,8 @@ export interface ProgressInput {
   me: {
     seconded: 'up' | 'down' | null;
     voted: boolean;
+    /** Secret vote: this device made a ballot that is not in yet. */
+    ballotWaiting?: boolean;
     vouches: number;
     vouchesNeeded: number;
     /** At the Mandate, as the page's own section has read it: they agree with the result. Absent: not known. */

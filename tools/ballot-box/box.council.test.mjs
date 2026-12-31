@@ -448,3 +448,27 @@ test('writes that all fail: /health goes on saying so once this minute\'s writes
     await box.stop();
   }
 });
+
+test('after the close a box says how many voters it carried a sealed ballot for, once each, and keeps it over a restart (release test R2-T2-1)', async () => {
+  const ids = [1, 2, 3].map(() => B.voterIdentityFromKey(B.newVoterSecret()));
+  const roll = B.rollOf(ids.map((i) => B.commitmentOf(i)));
+  const closes = now() + 20;
+  const v = vote(27, { closes, root: roll.root });
+  // The partner is away until after the close: what this box carries for it never goes in.
+  const to = 'http://partner.test';
+  const box = await start([v], { peers: [to], handin: AFTER_LAST });
+  await box.tick();
+  const passed = await sealedFrom(v, ids, roll, to);
+  assert.equal((await post(`${box.url}/pass`, passed)).message, 'held');
+  assert.equal((await post(`${box.url}/pass`, passed)).message, 'held', 'the same text again');
+  const before = await fetch(`${box.url}/carried/${v.id}/1`);
+  assert.equal(before.status, 425, 'nothing is said before the close');
+  await sleep(Math.max(0, (closes - now() + 1) * 1000));
+  await box.tick();
+  assert.deepEqual(await (await fetch(`${box.url}/carried/${v.id}/1`)).json(), { voters: 1 });
+  assert.equal((await fetch(`${box.url}/carried/${cid(999)}/1`)).status, 404);
+  await box.stop();
+  const again = await serve(box.dir, 0, '127.0.0.1', { tickMs: 0, handin: AFTER_LAST, fetcher: async () => new Response(JSON.stringify({ apiVersion: API_VERSION, minApiVersion: API_VERSION })) });
+  assert.deepEqual(await (await fetch(`http://127.0.0.1:${again.port}/carried/${v.id}/1`)).json(), { voters: 1 });
+  await again.stop();
+});

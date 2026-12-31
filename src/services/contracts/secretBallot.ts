@@ -23,6 +23,7 @@
 import { currentAgent, deploy, publicRead, write, type ContractHost } from '../ibc';
 import { SECRET_BALLOT } from '../contractSources';
 import { voteNow } from '../pathway/voteClock.ts';
+import { ballotEnded, ballotStarted } from '../appUpdate';
 import { getBallotPapers, registerBallotPaper, type BallotPaper } from './glokiEngageCommunity';
 import type { BallotReceipt, BoxAnswer, PassedBallot, Poll, PollRecord, Recount, SealRules } from '../ballot/index.ts';
 import { crowd, repeats, rollFrom, type Crowd } from '../ballot/crowd.ts';
@@ -623,6 +624,115 @@ export function myBallot(state: SecretBallotState, agent: string): MyBallot | nu
   return { choices: r.choices.map(Number), code: r.pass ?? r.code, page: (r.pass && r.passAt) || null, sentAt: r.sentAt ?? 0, by: r.by ?? 0, recorded: state.ballots.includes(r.commitment), used: r.used === true };
 }
 
+/** How long a ballot a box took may stay off the ledger past the time the boxes named before the member is told it has not arrived. */
+export const LEDGER_GRACE_SECONDS = 90;
+
+/**
+ * Where this device's ballot stands, from its own receipt and the ballots the page last read:
+ * `recorded` (on the ledger), `used` (refused: a ballot from another device stands), `unsent`
+ * (made, and no box took it, or only one of two that seal for each other), `held` (the boxes
+ * took it and it is not due yet), `late` (the boxes took it and it is not on the ledger in time).
+ */
+export type BallotStanding = 'recorded' | 'used' | 'unsent' | 'held' | 'late';
+export function ballotStanding(mine: MyBallot, readAt: number): BallotStanding {
+  if (mine.recorded) return 'recorded';
+  if (mine.used) return 'used';
+  if (mine.sentAt <= 0) return 'unsent';
+  return readAt - Math.max(mine.sentAt, mine.by) < LEDGER_GRACE_SECONDS ? 'held' : 'late';
+}
+
+/**
+ * Whether a page may tell the member "You voted": their ballot is on the ledger, or a ballot from
+ * another device is, or every box took it and none of them is away now. A ballot one box holds
+ * for a box that is away reaches the count only if that box comes back in time (release test,
+ * 31 December 2026: three people voted and the result read "Nobody voted").
+ */
+export function ballotIsIn(mine: MyBallot | null, readAt: number, away: readonly string[] = []): boolean {
+  if (!mine) return false;
+  const standing = ballotStanding(mine, readAt);
+  return standing === 'recorded' || standing === 'used' || (standing === 'held' && away.length === 0);
+}
+
+/** A ballot code for one box's own page: `opens` when that box can open it and hand it in alone, otherwise it only carries it to the other box. */
+export interface HandInCode {
+  box: string;
+  code: string;
+  opens: boolean;
+}
+
+/**
+ * Every code this device can paste into a box's page for its ballot in the link's poll. With two
+ * boxes that seal for each other, each sealed text is listed twice: at the box that carries it
+ * (which cannot read it), and at the box it is sealed to (which opens it and hands it in without
+ * the other box, and sees the address it came from). Without sealed texts, the plain ballot code
+ * at every box. Empty when this device made no ballot there.
+ */
+export async function handInCodes(link: BallotLink, agent: string): Promise<HandInCode[]> {
+  const r = receipts(agent)[receiptKey(link)];
+  if (!r) return [];
+  const { boxes } = await ballotNetwork();
+  if (!r.sealed) return boxes.map((box) => ({ box, code: r.code, opens: true }));
+  const { encodePassCode } = await lib();
+  const out: HandInCode[] = [];
+  for (const [carrier, passed] of Object.entries(r.sealed)) {
+    const code = encodePassCode(passed);
+    out.push({ box: carrier, code, opens: false }, { box: passed.to, code, opens: true });
+  }
+  return out;
+}
+
+/** How long a box's health page may take to answer before the box counts as away. */
+const HEALTH_TIMEOUT_MS = 10_000;
+
+/**
+ * The ballot boxes of the build that do not answer now: no answer at all, an answer that is not
+ * a box's (the web front's error page), or a box that says it could not start. A box that answers
+ * and reports a fault of its own (a beacon behind, say) still takes ballots and is not counted.
+ * Asked by a page that shows an open vote, on a timer, the same for every member: it says nothing
+ * about who voted.
+ */
+export async function boxesAway(): Promise<string[]> {
+  const { boxes } = await ballotNetwork();
+  const answers = await Promise.all(boxes.map(async (url) => {
+    try {
+      const res = await fetch(new URL('health', url.endsWith('/') ? url : `${url}/`), {
+        cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
+      });
+      const body = (await res.json()) as unknown;
+      return !body || typeof body !== 'object' || !('ok' in body) || (body as { start?: unknown }).start === 'failed';
+    } catch {
+      return true;
+    }
+  }));
+  return boxes.filter((_, i) => answers[i]);
+}
+
+/**
+ * At least how many ballots the boxes took for a closed poll and did not hand in: the most voters
+ * any box carried a sealed ballot for (`GET /carried/<contract>/<poll>`, box 1.0.3 on, answered
+ * only after the close) less the ballots on the ledger (`cast`). Every voter who gave a box a
+ * sealed ballot is one of those on the ledger or one whose ballot was lost, so this never counts
+ * too many; ballots handed in by hand without a box carrying them can make it count too few.
+ * Null when no box says (an older box, or none answers): then nothing can be said either way.
+ */
+export async function ballotsLost(link: BallotLink, cast: number): Promise<number | null> {
+  const { boxes } = await ballotNetwork();
+  const said = await Promise.all(boxes.map(async (url) => {
+    try {
+      const res = await fetch(new URL(`carried/${link.contract.toLowerCase()}/${link.poll}`, url.endsWith('/') ? url : `${url}/`), {
+        cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS),
+      });
+      if (!res.ok) return null;
+      const { voters } = (await res.json()) as { voters?: unknown };
+      return typeof voters === 'number' && Number.isInteger(voters) && voters >= 0 ? voters : null;
+    } catch {
+      return null;
+    }
+  }));
+  const known = said.filter((n): n is number => n !== null);
+  return known.length > 0 ? Math.max(0, Math.max(...known) - cast) : null;
+}
+
 /** What this device chose in the link's poll, if it made a ballot there (one number of votes per label). */
 export function myChoices(link: BallotLink, agent: string): number[] | null {
   return receipts(agent)[receiptKey(link)]?.choices.map(Number) ?? null;
@@ -892,7 +1002,12 @@ export async function castSecretVote(
     if (now) now.step = step;
     watchers.forEach((watch) => watch(step));
   };
-  const outcome = oneTabAtATime(name, () => castNow(agent, state, communityId, choices, tell, send, options)).finally(() => casting.delete(name));
+  // Until it ends, the page is not reloaded under it, and the browser asks before it is closed (appUpdate.ts).
+  ballotStarted();
+  const outcome = oneTabAtATime(name, () => castNow(agent, state, communityId, choices, tell, send, options)).finally(() => {
+    casting.delete(name);
+    ballotEnded();
+  });
   casting.set(name, { outcome, watchers });
   return outcome;
 }

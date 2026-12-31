@@ -704,7 +704,7 @@ export interface RoundApi {
   /** Member: lets a person in. */
   letIn(ref: RoundRef, agent: string): Promise<void>;
   /**
-   * Member: makes an invitation for one person, good for 7 days, and answers its
+   * Member: makes an invitation for one person, good for a few hours (INVITATION_HOURS), and answers its
    * key. The member's node asks for their passkey in a window of its own, so call
    * it straight from a click. The key belongs after the `#` of the invite link
    * (`invite.withInviteKey`) and nowhere else.

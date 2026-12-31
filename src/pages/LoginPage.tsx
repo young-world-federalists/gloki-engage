@@ -20,7 +20,7 @@ import { openedRoundInvite, pilotSignIn } from '../components/pilot/join/signIn'
 import InviteOnlyNote from '../components/pilot/join/InviteOnlyNote';
 import { APPLICATION_SERVER_URL } from '../services/applicationServer';
 import { CONTACT_EMAIL } from '../components/identity/projectLinks';
-import { INVITE_PARAM, inviteLink, parseInvite } from '../utils/inviteMessage';
+import { inviteCodeIn, inviteLink, parseInvite } from '../utils/inviteMessage';
 import { currentPlace, onPhone, passkeyKeeper, signedInHereBefore, staysInBrowser } from '../utils/homeScreen';
 import { openedLinkKind } from '../utils/openedLink';
 import { orNothing } from '../services/appUpdate';
@@ -39,7 +39,7 @@ const PasskeyCheck = lazy(() => import('../components/identity/PasskeyCheck').ca
 /** The invitation in the address as a link to send on, its key included; null when there is none. */
 function invitationToCopy(): string | null {
   try {
-    const invite = parseInvite(new URLSearchParams(window.location.search).get(INVITE_PARAM), window.location.hash);
+    const invite = parseInvite(inviteCodeIn(window.location.search, window.location.hash), window.location.hash);
     return invite ? inviteLink(invite) : null;
   } catch {
     return null;
@@ -50,7 +50,7 @@ function invitationToCopy(): string | null {
 // In the beta the sign-in page renders outside the router, so the address is read directly.
 function openedInvite() {
   try {
-    return parseInvite(new URLSearchParams(window.location.search).get(INVITE_PARAM));
+    return parseInvite(inviteCodeIn(window.location.search, window.location.hash));
   } catch {
     return null;
   }

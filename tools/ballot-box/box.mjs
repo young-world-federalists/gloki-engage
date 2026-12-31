@@ -348,6 +348,11 @@ const isPool = (v) => isRecord(v) && Array.isArray(v.ballots) && isRecord(v.cons
   && v.ballots.every((b) => typeof b?.key === 'string' && typeof b.nullifier === 'string' && typeof b.code === 'string');
 const isHeld = (v) => Array.isArray(v) && v.every((h) => typeof h?.to === 'string' && typeof h.contract === 'string' && typeof h.sealed === 'string' && Number.isFinite(h.closes_at));
 const isTickets = (v) => isRecord(v) && Object.values(v).every((t) => Array.isArray(t) && Number.isFinite(t[1]));
+// carried.json: how many voters gave this box a sealed ballot to carry, per poll ("contract/poll" -> [voters, closes_at]),
+// kept for CARRIED_KEPT_S after the close. After the close anyone may ask it (/carried): with the ballots on the ledger it
+// shows a result that misses ballots the boxes took (release test, 31 December 2026). It names nobody and no time.
+const isCarried = (v) => isRecord(v) && Object.values(v).every((c) => Array.isArray(c) && Number.isInteger(c[0]) && Number.isFinite(c[1]));
+const CARRIED_KEPT_S = 30 * 24 * 3600;
 
 // ends.json: when each vote the box carries is over (the last opening_ends_at of its polls, and how many
 // polls it had), as the running box read it: { [contract]: { until, polls } }. A vote that is over needs
@@ -573,6 +578,7 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
   let held; // sealed ballots on their way to another box
   let tickets; // the tickets those came with
   let ends; // when each vote is over
+  let carried; // how many voters gave this box a sealed ballot to carry, per poll
   try {
     handinKey = await loadHandinKey(dir).catch(atStage('settings'));
     chain = await drandChain(settings.drand.url, settings.drand.hash).catch(atStage('drand'));
@@ -580,6 +586,7 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     held = await loadState(dir, 'held.json', [], isHeld).catch(atStage('settings'));
     tickets = new Map(Object.entries(await loadState(dir, 'tickets.json', {}, isTickets).catch(atStage('settings'))));
     ends = await loadState(dir, 'ends.json', {}, isEnds).catch(atStage('settings'));
+    carried = new Map(Object.entries(await loadState(dir, 'carried.json', {}, isCarried).catch(atStage('settings'))));
   } catch (err) {
     ibc.close();
     throw err;
@@ -984,15 +991,18 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
   // to be carried again in a later group. Written with sorted keys: the file says nothing of arrival order.
   const writeHeld = saver(join(dir, 'held.json'), () => held);
   const writeTickets = saver(join(dir, 'tickets.json'), () => Object.fromEntries([...tickets].sort(([a], [b]) => (a < b ? -1 : 1))));
+  const writeCarried = saver(join(dir, 'carried.json'), () => Object.fromEntries([...carried].sort(([a], [b]) => (a < b ? -1 : 1))));
   // Many ballots at once share one write of the files: a sender is answered once its ballot is on disk.
   let saving = null;
   const saveHeld = () => (saving ??= new Promise((resolve) => setTimeout(resolve, 200)).then(async () => {
     saving = null;
     const t = now();
     for (const [k, [, closes]] of tickets) if (t >= closes) tickets.delete(k);
+    for (const [k, [, closes]] of carried) if (t >= closes + CARRIED_KEPT_S) carried.delete(k);
     // The ballots first: a box stopped between the two must not remember a ticket whose ballot it does not hold.
     await writeHeld();
-    return writeTickets();
+    await writeTickets();
+    return writeCarried();
   }));
 
   /**
@@ -1039,6 +1049,8 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
     const last = B.lastCollection(poll.closes_at, rules);
     if (!taken) {
       tickets.set(ticketKey, [envelope, poll.closes_at]);
+      const pollKey = `${passed.contract}/${passed.poll_id}`.toLowerCase();
+      carried.set(pollKey, [(carried.get(pollKey)?.[0] ?? 0) + 1, poll.closes_at]);
       // What is kept says which collection, never when it came: after the last collection that is the last
       // collection's time. And it goes to a place picked by chance, so the file's order is not the order of arrival.
       const entry = { contract: passed.contract, poll_id: passed.poll_id, to, sealed: passed.sealed, due: Math.floor(t >= last ? last : B.collectionFor(poll.closes_at, t, rules)), closes_at: poll.closes_at };
@@ -1528,6 +1540,17 @@ export async function serve(dir, port = 2700, host = '127.0.0.1', { tickMs = TIC
           // Due, and the daemons have not made it: a moment behind, or one of them is down.
           return json(503, { message: 'this round is not out yet' });
         }
+      }
+      // How many voters gave this box a sealed ballot to carry for a poll: only once the poll has closed.
+      const carriedFor = path.match(/^\/carried\/(0x[0-9a-f]{64})\/([1-9][0-9]{0,8})$/);
+      if (req.method === 'GET' && carriedFor) {
+        const key = `${carriedFor[1]}/${Number(carriedFor[2])}`;
+        const entry = carried.get(key);
+        const poll = polls.get(key);
+        const closes = entry?.[1] ?? poll?.closes_at;
+        if (closes === undefined) return json(404, { message: 'this box has carried nothing for that poll' });
+        if (now() < closes) return json(425, { message: 'the poll has not closed yet' });
+        return json(200, { voters: entry?.[0] ?? 0 });
       }
       const closing = path.match(/^\/closings\/(0x[0-9a-f]{64})\/([1-9][0-9]{0,8})$/);
       if (req.method === 'GET' && closing) {

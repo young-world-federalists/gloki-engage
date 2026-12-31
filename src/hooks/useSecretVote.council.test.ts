@@ -52,7 +52,17 @@ const record = {
   poll: { question: '', cast: '0', counted: '0', spoiled: '0', totals: [] },
 };
 const user = { user: { serverUrl: 'https://mine.test', publicKey: ME }, communities: { communityMembers: { [COMMUNITY]: members } } };
-globalThis.fetch = (async (u: URL) => { note('box', `serve ${new URL(u).host}`); return new Response('{}', { status: world.twoCarries || new URL(u).host !== 'two.test' ? 200 : 403 }); }) as unknown as typeof fetch;
+globalThis.fetch = (async (u: URL) => {
+  const url = new URL(u);
+  // The look at each box's health that every page showing an open vote makes once a minute (boxesAway).
+  if (url.pathname.endsWith('/health')) {
+    note('box', `health ${url.host}`);
+    if (url.host === 'two.test' && !world.twoIsUp) throw new TypeError('fetch failed');
+    return new Response('{"ok":true,"version":"1.0.3"}', { status: 200 });
+  }
+  note('box', `serve ${url.host}`);
+  return new Response('{}', { status: world.twoCarries || url.host !== 'two.test' ? 200 : 403 });
+}) as unknown as typeof fetch;
 const no = async () => { throw new Error('not part of this test'); };
 
 const stubs = {
@@ -73,7 +83,7 @@ const stubs = {
     rollOf: (roll: bigint[]) => { if (new Set(roll).size !== roll.length) throw new Error('a voter is on the roll more than once'); return { root: 1n }; }, voterIdentityFromKey: () => ({}), beaconChainOf: () => ({ hash: 'chain' }), isHandinKey: () => true, trimBoxUrl: (u: string) => u,
     pollOf: (id: number) => ({ id, kind: 'quadratic', labels: ['1', '2'], credits: 100, min_roll: 3, closes_at: T0 + 86_400, opening_ends_at: T0 + 180_000, scope: 7n, timelock: {} }),
     opensAt: () => T0 + 90_000, assertSafeToSeal: () => {}, pollScope: () => 7n, ticketScope: () => 8n, voteDigest: () => world.digest, agreement,
-    sealForBox: (_c: string, _p: number, to: string, _k: string, sealed: string) => ({ to, sealed }), ticketsFor: async (texts: unknown) => texts, proveMembership: no,
+    sealForBox: (_c: string, _p: number, to: string, _k: string, sealed: string) => ({ to, sealed: `${sealed} for ${to}` }), ticketsFor: async (texts: unknown) => texts, proveMembership: no,
     boxDigests: async (boxes: string[], _c: string, _p: number, _f: unknown, onNotReady?: (u: string) => void) => { boxes.forEach((u) => note('box', `digest ${new URL(u).host}`)); await wait(world.boxTakes); return boxes.map((u) => {
       if (u === TWO && !world.twoIsUp) return null;
       if (at() >= world.readsAt && (u !== TWO || world.twoCarries)) return world.digest;
@@ -116,14 +126,21 @@ test('a member who votes asks the nodes exactly what one who does not vote asks 
     await pass(40);
     if (votes) assert.deepEqual(page.value.view?.mine?.choices, [3, 1]);
     page.unmount();
-    return { nodes: log.filter((l) => l.to === 'node').map((l) => `${l.s - from} ${l.what}`), boxes: log.filter((l) => l.to === 'box').map((l) => l.what) };
+    const health = (l: { what: string }) => l.what.startsWith('health ');
+    return {
+      nodes: log.filter((l) => l.to === 'node').map((l) => `${l.s - from} ${l.what}`),
+      boxes: log.filter((l) => l.to === 'box' && !health(l)).map((l) => l.what),
+      health: log.filter(health).map((l) => `${l.s - from} ${l.what}`),
+    };
   };
   const [quiet, voter] = [await asked(false), await asked(true)];
   assert.ok(quiet.nodes.length >= 4);
   assert.deepEqual(voter.nodes, quiet.nodes);
-  // And the boxes get the ballot and nothing else (H9-4).
+  // And the boxes get the ballot and nothing else (H9-4); the look at their health is on a timer, the same for both.
   assert.deepEqual(quiet.boxes, []);
   assert.deepEqual(voter.boxes, ['ballot one.test', 'ballot two.test']);
+  assert.ok(quiet.health.length > 0);
+  assert.deepEqual(voter.health, quiet.health);
 });
 
 test('while a box is away Send stays off, the note stays up, and the boxes are asked once a minute (H4-2, H9-2)', async () => {
@@ -201,6 +218,46 @@ test('a press asks the boxes nothing, whatever they said; once both have answere
   log = [];
   assert.equal(await press(page.value), 'sent');
   assert.deepEqual(log.map((l) => l.what), ['made', 'ballot one.test', 'ballot two.test']);
+  page.unmount();
+});
+
+test('a box that is away is named within a minute, the same for a voter and for anyone else (release test R2-T2-1)', async () => {
+  const page = await open({});
+  await pass(5);
+  assert.deepEqual(page.value.boxesAway, []);
+  world.twoIsUp = false;
+  await pass(61);
+  assert.deepEqual(page.value.boxesAway, [TWO]);
+  world.twoIsUp = true;
+  await pass(61);
+  assert.deepEqual(page.value.boxesAway, []);
+  page.unmount();
+});
+
+test('"You voted" only for a ballot that is in, or that every box took while none is away (release test S3-T4-1, R2-T2-1)', () => {
+  const mine = { choices: [1], code: 'c', page: null, sentAt: 100, by: 200, recorded: false, used: false };
+  assert.equal(B.ballotIsIn(null, 150), false);
+  assert.equal(B.ballotIsIn(mine, 250), true);
+  assert.equal(B.ballotIsIn(mine, 250, [TWO]), false);
+  assert.equal(B.ballotStanding(mine, 250 + B.LEDGER_GRACE_SECONDS), 'late');
+  assert.equal(B.ballotIsIn(mine, 250 + B.LEDGER_GRACE_SECONDS), false);
+  assert.equal(B.ballotIsIn({ ...mine, sentAt: 0, by: 0 }, 150), false);
+  assert.equal(B.ballotIsIn({ ...mine, recorded: true }, 9999, [TWO]), true);
+  assert.equal(B.ballotIsIn({ ...mine, used: true }, 9999), true);
+});
+
+test('by hand, each box gets the text sealed to it, which it opens alone, and the text it only carries (release test R2-T2-2)', async () => {
+  const page = await open({});
+  await pass(5);
+  assert.equal(await press(page.value), 'sent');
+  const codes = await B.handInCodes(LINK, ME);
+  // The text box one carries is sealed to box two, and the other way round.
+  const carried = codes.filter((c) => !c.opens);
+  assert.deepEqual(carried.map((c) => c.box).sort(), [ONE, TWO]);
+  for (const c of carried) {
+    const opener = codes.find((o) => o.opens && o.code === c.code);
+    assert.ok(opener && opener.box !== c.box, `the text ${c.box} carries opens at the other box`);
+  }
   page.unmount();
 });
 

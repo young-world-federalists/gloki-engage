@@ -34,7 +34,7 @@ const sw: Dictionary = {
   'council.f.invite.personal': "{by} anakualika kwenye “{title}”, raundi kwenye Gloki. Fungua kiungo kwenye simu utakayotumia kupiga kura. Ni chako peke yako. Jiunge kabla ya {until}.",
   'council.f.invite.personalUnnamed': "Umealikwa kwenye “{title}”, raundi kwenye Gloki. Fungua kiungo kwenye simu utakayotumia kupiga kura. Ni chako peke yako. Jiunge kabla ya {until}.",
   'council.f.invite.oneTitle': "Kiungo cha mtu mmoja",
-  'council.f.invite.oneWhat': "Ni cha mtu mmoja. Kinafanya kazi mara moja, kwa siku {days}. Tengeneza kipya kwa kila mtu. Kitume kwa faragha: kinamruhusu anayekifungua kuingia, mara moja tu.",
+  'council.f.invite.oneWhat': "Ni cha mtu mmoja. Kinafanya kazi mara moja, kwa saa {hours}. Tengeneza kipya kwa kila mtu. Kitume kwa faragha: kinamruhusu anayekifungua kuingia, mara moja tu.",
   'council.f.invite.oneLabel': "Ujumbe wenye kiungo cha mtu mmoja",
   'council.f.invite.oneMake': "Tengeneza kiungo cha mtu mmoja",
   'council.f.invite.oneMore': "Tengeneza kiungo cha mtu mwingine",

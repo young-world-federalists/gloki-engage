@@ -192,6 +192,7 @@ export const BOX = {
   voteYouVoted: () => msg('pathway.box.voteYouVoted', 'You voted.'),
   voteYouVotedResults: () => msg('pathway.box.voteYouVotedResults', 'You voted. See the results so far.'),
   voteYouVotedSecret: (date: string) => msg('pathway.box.voteYouVotedSecret', 'You voted. Results after {date}.', { date }),
+  voteBallotWaiting: () => msg('pathway.box.voteBallotWaiting', 'Your ballot is not in yet. See why on the ballot.'),
   /** At the Mandate, for someone who agreed already. */
   mandateAgreed: () => msg('council.r.box.agreed', 'You agree with the result.'),
   mandateYou: () => msg('pathway.box.mandateYou', 'You can say you agree with the result. It does not use your points.'),

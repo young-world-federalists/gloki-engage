@@ -185,6 +185,10 @@ function stepContent(input: ProgressInput, format: PathwayFormat): StepContent {
         else you = rules.resultsAfterVoting ? BOX.voteYouVotedResults() : BOX.voteYouVoted();
       } else if (closed) {
         you = null;
+      } else if (me.ballotWaiting) {
+        // A secret ballot made on this device that is not in yet: never "You voted" (release test, 31 December 2026).
+        you = BOX.voteBallotWaiting();
+        action = 'toBallot';
       } else {
         you = BOX.voteYou();
         action = 'toBallot';

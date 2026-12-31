@@ -6,7 +6,7 @@ import { decodeCommunityInvitation } from '../../services/encodeDecode';
 
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import { fetchContracts } from '../../store/slices/userSlice';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { answersVisitors, isMember, joinCommunity } from '../../services/contracts/glokiEngageCommunity';
 import { needsTrust } from '../../services/ibc';
 import { useT } from '../../i18n';
@@ -22,7 +22,9 @@ import {
   forgetInviteTo,
   hasAskedToJoin,
   hasKnocked,
+  inviteCodeIn,
   inviteFromText,
+  invitePath,
   inviteToShow,
   noteAskedToJoin,
   noteKnocked,
@@ -61,8 +63,9 @@ const JoinCommunity: React.FC = () => {
     useAppSelector((state) => state.user);
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const linkCode = params.get(INVITE_PARAM);
+  const location = useLocation();
+  // After the `#` in a link made since 31 December 2026; as `?invite=` in one from before (inviteCodeIn).
+  const linkCode = inviteCodeIn(location.search, location.hash);
   // The invitation the page was opened with; only when the address names none, the one the person
   // opened before they had a profile.
   const [linked, setLinked] = useState<Invite | null>(() => inviteToShow(linkCode, window.location.hash, pendingInvite));
@@ -93,6 +96,13 @@ const JoinCommunity: React.FC = () => {
       mounted.current = false;
     };
   }, []);
+
+  // An address from before carries the invitation where a reload sends it to the site's host: put it
+  // after the `#`, where the browser keeps it to itself (release test, 31 December 2026, S5-T3-1).
+  const inQuery = new URLSearchParams(location.search).has(INVITE_PARAM);
+  useEffect(() => {
+    if (inQuery && linked) navigate(invitePath(linked), { replace: true });
+  }, [inQuery, linked, navigate]);
 
   // A link opened now takes the place of an invitation kept from before.
   useEffect(() => {

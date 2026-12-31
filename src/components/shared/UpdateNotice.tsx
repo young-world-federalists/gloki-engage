@@ -2,7 +2,7 @@ import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import Banner from './Banner';
 import Button from './Button';
 import { useT } from '../../i18n';
-import { hasUnsentText, isOutOfDate, onUpdateState, reloadNow } from '../../services/appUpdate';
+import { hasUnsentText, isOutOfDate, onUpdateState, reloadNow, sendingBallot } from '../../services/appUpdate';
 import styles from './UpdateNotice.module.scss';
 
 /**
@@ -15,6 +15,8 @@ import styles from './UpdateNotice.module.scss';
 const UpdateNotice: React.FC = () => {
   const t = useT();
   const outOfDate = useSyncExternalStore(onUpdateState, isOutOfDate);
+  // A secret ballot on its way: reloading now would cut it off, so the button waits for it.
+  const ballot = useSyncExternalStore(onUpdateState, sendingBallot);
   const [unsent, setUnsent] = useState(hasUnsentText);
   const [reload, setReload] = useState<'asking' | 'failed' | null>(null);
   // Text can be typed, sent, or gone with its page while the notice stands.
@@ -26,7 +28,7 @@ const UpdateNotice: React.FC = () => {
   if (!outOfDate) return null;
   const press = async () => {
     setReload('asking');
-    if (!(await reloadNow())) setReload('failed');
+    if (!(await reloadNow())) setReload(sendingBallot() ? null : 'failed');
   };
   return (
     <div className={styles.notice}>
@@ -34,12 +36,14 @@ const UpdateNotice: React.FC = () => {
         tone="warning"
         title={t('update.title', 'Gloki was updated while this page was open')}
         action={
-          <Button onClick={press} loading={reload === 'asking'}>
+          <Button onClick={press} loading={reload === 'asking'} disabled={ballot}>
             {t('update.reload', 'Reload the page')}
           </Button>
         }
       >
-        {reload === 'failed'
+        {ballot
+          ? t('update.ballotOnItsWay', 'Your secret ballot is still being sent. Wait until this page says the ballot boxes have it, then reload.')
+          : reload === 'failed'
           ? t('update.stillOffline', 'There is still no connection. Try again in a moment.')
           : unsent
             ? t(

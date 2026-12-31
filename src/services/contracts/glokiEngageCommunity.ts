@@ -295,9 +295,13 @@ function editionOf(it: Awaited<ReturnType<typeof myContracts>>[number]): Communi
   return abi.some((f) => f.name === 'accept_invitation') ? 2 : 1;
 }
 
-const DAY = 86_400;
-/** How long an invitation lets its person in. */
-export const INVITATION_DAYS = 7;
+const HOUR = 3_600;
+/**
+ * How long an invitation lets its person in. While one is open, whoever holds a link of the community can
+ * see which accounts are its members (never names, text or votes): so hours, not days (release test,
+ * 31 December 2026; Eston chose "open for hours" the same evening). Only the node can close that fully.
+ */
+export const INVITATION_HOURS = 6;
 
 /**
  * Makes an invitation for one person: the member's node asks them about it,
@@ -306,7 +310,7 @@ export const INVITATION_DAYS = 7;
  */
 export async function makeInvitation(communityId: string): Promise<string> {
   const key = newInvitationKey();
-  await write(communityId, 'invite', { ticket: ticketOf(key), valid_for: INVITATION_DAYS * DAY }, { ask: true });
+  await write(communityId, 'invite', { ticket: ticketOf(key), valid_for: INVITATION_HOURS * HOUR }, { ask: true });
   return key;
 }
 
