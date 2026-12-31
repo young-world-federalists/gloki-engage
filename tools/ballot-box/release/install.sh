@@ -25,7 +25,8 @@
 #   --no-updates          install without the updater (a keeper who wants to update by hand)
 #   --leave-node-service  do not add the restart drop-in to ibc.service
 #   --even-during-a-vote  restart a box although a vote it carries is running, or it cannot tell
-#   --beside-another-box  install although another box runs on this server outside ballot-box.service
+#   --beside-another-box  install although another box runs, or has a unit, on this server outside
+#                         ballot-box.service; name this box's own --dir and --port with it
 #
 # An existing box (systemd unit ballot-box.service) is taken over: its user,
 # folder and port are read from that unit, which is kept as a backup. Its
@@ -51,7 +52,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 VERSION="$(tr -d '[:space:]' < "$HERE/tools/ballot-box/VERSION")"
 NODE_URL="" DRAND="http://127.0.0.1:8081" PARTNER="" FIRST=0 SIGNERS="$HERE/tools/ballot-box/release/allowed_signers"
 NEEDED="" ONE_IS_ENOUGH=0 EVEN_DURING_A_VOTE=0 SIGNERS_GIVEN=0 BOX_USER="ballot-box" DIR="/var/lib/ballot-box" PORT=8090 UPDATES=1 NODE_SERVICE=1
-SECOND=0 NODEJS="" BESIDE=0
+SECOND=0 NODEJS="" BESIDE=0 DIR_GIVEN=0 PORT_GIVEN=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --node|--drand|--partner|--signers|--needed|--user|--dir|--port|--nodejs) [ -n "${2:-}" ] || die "$1 needs a value" ;;
@@ -69,8 +70,8 @@ while [ $# -gt 0 ]; do
     --one-signature-is-enough) ONE_IS_ENOUGH=1; shift ;;
     --even-during-a-vote) EVEN_DURING_A_VOTE=1; shift ;;
     --user) BOX_USER="$2"; shift 2 ;;
-    --dir) DIR="$2"; shift 2 ;;
-    --port) PORT="$2"; shift 2 ;;
+    --dir) DIR="$2"; DIR_GIVEN=1; shift 2 ;;
+    --port) PORT="$2"; PORT_GIVEN=1; shift 2 ;;
     --no-updates) UPDATES=0; shift ;;
     --leave-node-service) NODE_SERVICE=0; shift ;;
     *) die "unknown option $1 (see the top of this file)" ;;
@@ -86,6 +87,8 @@ command -v curl >/dev/null || die "curl is needed (apt install curl)"
 [ -z "$PARTNER" ] || [[ "$PARTNER" =~ ^https?://[^[:space:]/]+ ]] || die "--partner must be the other box's address (https://…)"
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "no release version in $HERE/tools/ballot-box/VERSION"
 [ "$FIRST" -eq 0 ] || [ "$SECOND" -eq 0 ] || die "--first and --second cannot both be given"
+[ "$BESIDE" -eq 0 ] || { [ "$DIR_GIVEN" -eq 1 ] && [ "$PORT_GIVEN" -eq 1 ]; } \
+  || die "--beside-another-box needs a folder and a port of the second box's own: name both (--dir <path> --port <n>), not those of the box that runs now. Nothing was changed"
 # A checkout of the repository has the app's packages at its top, and a box must never run with those.
 grep -q '"name":[[:space:]]*"gloki-ballot-box"' "$HERE/package.json" 2>/dev/null \
   || die "run this from an unpacked release (ballot-box-<version>/, from the releases page), not from a checkout of the repository: $HERE is not a release. Nothing was changed"
@@ -104,10 +107,18 @@ flock -n 9 || die "the updater, or another install, is at work on this box right
 # ── An existing box: keep its user, folder and port ──
 UNIT=/etc/systemd/system/ballot-box.service
 HAD_UNIT=0
-if [ -f "$UNIT" ]; then
+# The unit may also stand where packages put theirs (/lib or /usr/lib/systemd/system): read it there, and the
+# installer's own unit in /etc then takes its place with the same user, folder and port.
+FOUND_UNIT="$UNIT"
+if [ ! -f "$UNIT" ]; then
+  for f in /usr/local/lib/systemd/system/ballot-box.service /usr/lib/systemd/system/ballot-box.service /lib/systemd/system/ballot-box.service; do
+    [ -f "$f" ] && { FOUND_UNIT="$f"; break; }
+  done
+fi
+if [ -f "$FOUND_UNIT" ]; then
   HAD_UNIT=1
-  OLD_USER="$(sed -n 's/^User=//p' "$UNIT" | head -1)"
-  OLD_EXEC="$(sed -n 's/^ExecStart=//p' "$UNIT" | head -1)"
+  OLD_USER="$(sed -n 's/^User=//p' "$FOUND_UNIT" | head -1)"
+  OLD_EXEC="$(sed -n 's/^ExecStart=//p' "$FOUND_UNIT" | head -1)"
   [[ "$OLD_EXEC" =~ box\.mjs[[:space:]]+serve[[:space:]]+([^[:space:]]+)([[:space:]]+([0-9]+))? ]] \
     || die "cannot read the box's folder and port from $UNIT (ExecStart: $OLD_EXEC). Make that line \"… box.mjs serve <folder> <port>\", then run this again. Nothing was changed"
   DIR="${BASH_REMATCH[1]}"
@@ -115,7 +126,7 @@ if [ -f "$UNIT" ]; then
   [[ "$DIR" = /* ]] || die "the unit names the box's folder as \"$DIR\": write its full path in $UNIT, then run this again. Nothing was changed"
   [ -n "$OLD_USER" ] || die "the box has run as root so far ($UNIT has no User= line), and its keys belong to root. When no vote is running: stop it, make a user (useradd --system --home-dir $DIR --shell /usr/sbin/nologin ballot-box), give it the folder (chown -R ballot-box: $DIR), add \"User=ballot-box\" to the unit, start it (systemctl daemon-reload && systemctl start ballot-box), then run this again. Nothing was changed"
   BOX_USER="$OLD_USER"
-  OLD_HOST="$(sed -n 's/^Environment=.*BOX_HOST=\([^" ]*\).*/\1/p' "$UNIT" | head -1)"
+  OLD_HOST="$(sed -n 's/^Environment=.*BOX_HOST=\([^" ]*\).*/\1/p' "$FOUND_UNIT" | head -1)"
   case "$OLD_HOST" in ''|127.0.0.1|localhost) ;; *) die "the box listens on $OLD_HOST (BOX_HOST in $UNIT); this installer's box listens on 127.0.0.1. Point your web front there first and take the line out. Nothing was changed" ;; esac
   say "taking over the existing box: user $BOX_USER, folder $DIR, port $PORT"
 fi
@@ -127,9 +138,16 @@ if [ "$BESIDE" -eq 0 ]; then
   for p in /proc/[0-9]*; do
     [ -r "$p/cmdline" ] || continue
     CMD="$({ tr '\0' ' ' < "$p/cmdline"; } 2>/dev/null || true)" # a process may end while this looks
-    [[ "$CMD" =~ box\.mjs[[:space:]]+serve([[:space:]]|$) ]] || continue
+    [[ "$CMD" =~ (^|[/[:space:]])box\.mjs[[:space:]]+serve([[:space:]]|$) ]] || continue
     grep -q '/ballot-box\.service$' "$p/cgroup" 2>/dev/null && continue
     OTHERS+="  ${p##*/}: $CMD"$'\n'
+  done
+  # A box under another unit that is stopped right now (or waiting to restart) would start again at the next boot.
+  for f in /etc/systemd/system/*.service /usr/local/lib/systemd/system/*.service /usr/lib/systemd/system/*.service /lib/systemd/system/*.service; do
+    [ -f "$f" ] || continue
+    [ "${f##*/}" = ballot-box.service ] && continue
+    grep -qE '^ExecStart=.*(^|[/[:space:]=])box\.mjs[[:space:]]+serve([[:space:]]|$)' "$f" 2>/dev/null || continue
+    OTHERS+="  the unit ${f##*/} ($f)"$'\n'
   done
   [ -z "$OTHERS" ] || die "a ballot box already runs on this server, outside ballot-box.service:
 $OTHERS  This installer takes a box over only from a unit named ballot-box.service (systemctl status <the number above> names its unit). When no vote is running: stop that box, move its unit file to $UNIT, run systemctl daemon-reload, start it (systemctl start ballot-box), then run this again. To install a second box beside it instead, with a folder and a port of its own: --beside-another-box. Nothing was changed"
@@ -147,7 +165,7 @@ else
   [ "$HAD_UNIT" -eq 0 ] || OLD_NODE="$(printf '%s' "$OLD_EXEC" | sed -e 's/^[-@:+!]*//' -e 's/[[:space:]].*$//')"
   ON_PATH="$(command -v node || true)"
   for candidate in "$OLD_NODE" "$ON_PATH"; do
-    [[ "$candidate" = /* ]] && [ "${candidate##*/}" = node ] && [ -f "$candidate" ] && [ -x "$candidate" ] && node_fits "$candidate" || continue
+    [[ "$candidate" = /* ]] && [ -f "$candidate" ] && [ -x "$candidate" ] && node_fits "$candidate" || continue
     case "$candidate $(readlink -f "$candidate")" in */home/*|*/root/*) [ "$candidate" = "$ON_PATH" ] || continue ;; esac # the box cannot see a home folder
     NODE_BIN="$candidate"
     break
@@ -161,7 +179,7 @@ case "$NODE_BIN $(readlink -f "$NODE_BIN")" in
   */home/*|*/root/*) die "Node.js is in a home folder ($(readlink -f "$NODE_BIN")): the box runs without access to those. Install it for the whole system (https://nodejs.org, or the NodeSource packages)" ;;
 esac
 # The npm beside that Node.js, where the PATH does not name its folder.
-case ":$PATH:" in *":$(dirname "$NODE_BIN"):"*) ;; *) PATH="$(dirname "$NODE_BIN"):$PATH" ;; esac
+case ":$PATH:" in *":$(dirname "$NODE_BIN"):"*) ;; *) PATH="$PATH:$(dirname "$NODE_BIN")" ;; esac
 command -v npm >/dev/null || die "npm is needed (it comes with Node.js)"
 case "$DIR/" in
   /home/*|/root/*|/run/user/*) die "the box's folder $DIR is in a home folder, which the installed box cannot see. Move it (for example to /var/lib/ballot-box). Nothing was changed" ;;
@@ -244,7 +262,13 @@ if [ "$HERE" != "$TARGET" ]; then
   rm -rf "$READY"
   mkdir -p "$READY"
   (cd "$HERE" && tar --exclude=./node_modules -cf - .) | (cd "$READY" && tar -xf - --no-same-owner)
-  (cd "$READY" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund)
+  # npm starts with whatever `node` comes first on the PATH: make that this Node.js, for this one command.
+  NODE_FIRST="$(mktemp -d)"
+  ln -s "$NODE_BIN" "$NODE_FIRST/node"
+  NPM_OK=0
+  (cd "$READY" && PATH="$NODE_FIRST:$PATH" npm ci --omit=dev --ignore-scripts --no-audit --no-fund) && NPM_OK=1
+  rm -rf "$NODE_FIRST"
+  [ "$NPM_OK" -eq 1 ] || false
 fi
 chmod -R a+rX "$READY"
 box_says() { (cd "$READY" && runuser -u "$BOX_USER" -- "$NODE_BIN" "$READY/tools/ballot-box/box.mjs" "$@"); }
@@ -283,7 +307,8 @@ systemctl is-active --quiet ballot-box.service && WAS_ACTIVE=1
 systemctl is-enabled --quiet ballot-box.service 2>/dev/null && WAS_ENABLED=1
 OLD_CURRENT="$(readlink "$HOME_DIR/current" || true)"
 UNIT_BACKUP="$UNIT.before-$VERSION.$(date +%Y%m%d%H%M%S)"
-[ "$HAD_UNIT" -eq 0 ] || cp -p "$UNIT" "$UNIT_BACKUP"
+HAD_ETC_UNIT=0
+[ ! -f "$UNIT" ] || { HAD_ETC_UNIT=1; cp -p "$UNIT" "$UNIT_BACKUP"; }
 
 SWITCHING=0
 put_back() {
@@ -294,12 +319,12 @@ put_back() {
   SWITCHING=0
   if [ -d "$TARGET.before" ]; then rm -rf "$TARGET"; mv "$TARGET.before" "$TARGET"; fi
   if [ -n "$OLD_CURRENT" ]; then ln -sfn "$OLD_CURRENT" "$HOME_DIR/current.new" && mv -T "$HOME_DIR/current.new" "$HOME_DIR/current"; else rm -f "$HOME_DIR/current"; fi
-  if [ "$HAD_UNIT" -eq 1 ]; then cp -p "$UNIT_BACKUP" "$UNIT"; else rm -f "$UNIT"; fi
+  if [ "$HAD_ETC_UNIT" -eq 1 ]; then cp -p "$UNIT_BACKUP" "$UNIT"; else rm -f "$UNIT"; fi # a unit under /lib stays where it is
   systemctl daemon-reload
   [ "$WAS_ENABLED" -eq 1 ] || systemctl disable ballot-box.service >/dev/null 2>&1
   if [ "$WAS_ACTIVE" -eq 1 ]; then systemctl restart ballot-box.service; else systemctl stop ballot-box.service >/dev/null 2>&1; fi
   if [ "$WAS_FINE" -eq 1 ]; then
-    for _ in $(seq 1 24); do fine && break; sleep 5; done
+    END=$((SECONDS + 120)); for _ in $(seq 1 24); do fine && break; [ "$SECONDS" -lt "$END" ] || break; sleep 5; done
     if fine; then say "install: what ran before was put back, and answers ok again" >&2; else say "install: what ran before was put back, but it does not answer ok yet: look at journalctl -u ballot-box" >&2; fi
   else
     say "install: what was there before was put back" >&2
@@ -342,8 +367,11 @@ if [ -f "$DIR/box.json" ]; then
   systemctl enable ballot-box.service >/dev/null
   RESTARTED="$(date +%s)"
   systemctl restart ballot-box.service
+  # About two minutes: at most 24 rounds, and no round begun after 120 s (a box that holds each ask 12 s).
+  END=$((SECONDS + 120))
   for _ in $(seq 1 24); do
     if up && fine; then break; fi
+    [ "$SECONDS" -lt "$END" ] || break
     sleep 5
   done
   health

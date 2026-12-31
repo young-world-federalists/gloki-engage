@@ -54,7 +54,7 @@ OUT="$BASE.json.$WHO.sig"
 mv "$WORK/sign.json.sig" "$OUT"
 echo "Signed: $OUT"
 # Does it count? A box counts a signature only under a name and a key on its own list; a new box takes this release's.
-git -C "$ROOT" show "$TAG:tools/ballot-box/release/allowed_signers" > "$WORK/allowed_signers"
+git -C "$ROOT" show "$TAG:tools/ballot-box/release/allowed_signers" > "$WORK/allowed_signers" 2>/dev/null || : > "$WORK/allowed_signers"
 if ssh-keygen -Y verify -f "$WORK/allowed_signers" -I "$WHO" -n gloki-ballot-box -s "$OUT" < "$WORK/$BASE.json" >/dev/null 2>&1; then
   echo "It counts as the signature of $WHO on a box that takes this release's list of signers."
 else

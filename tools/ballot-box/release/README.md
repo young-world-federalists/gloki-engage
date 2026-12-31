@@ -28,6 +28,9 @@ Add `--first` on one box of a pair, and only on one, so that the two never
 update on the same day. Each box says in its `/health` which it is
 (`update.order`); two boxes set the same way install nothing, and their
 updaters say what to change (`--first` on one, or `--second` to undo it).
+They notice this only once a release is waiting, and after the change the
+partner may need up to an hour to see it. Check both `/health` pages after
+installing the pair.
 
 Run the installer from the unpacked release, never from a checkout of the
 repository: it stops there, because a checkout would give the box the app's
@@ -67,7 +70,7 @@ All options:
 | `--no-updates` | off | no updater: the keeper updates by hand |
 | `--leave-node-service` | off | no restart setting for `ibc.service` |
 | `--even-during-a-vote` | off | restart the box although a vote runs, or nobody can tell |
-| `--beside-another-box` | off | install although another box runs on this server outside `ballot-box.service` |
+| `--beside-another-box` | off | install although another box runs (or is set to run) on this server outside `ballot-box.service`; needs `--dir` and `--port` of its own |
 
 **Run again** (also to change a setting), the installer keeps
 `/etc/gloki-box/allowed_signers` and `/etc/gloki-box/updates.json` and changes

@@ -31,7 +31,7 @@ Restart=always
 function server({ signers = line('alice') + line('bob') } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'install-'));
   const at = (...p) => join(root, ...p);
-  for (const d of ['etc/systemd/system', 'opt', 'var/lib', 'stub']) mkdirSync(at(d), { recursive: true });
+  for (const d of ['etc/systemd/system', 'lib/systemd/system', 'usr/lib/systemd/system', 'opt', 'var/lib', 'stub']) mkdirSync(at(d), { recursive: true });
   const rel = at('ballot-box-1.0.1');
   const release = join(rel, 'tools/ballot-box/release');
   mkdirSync(release, { recursive: true });
@@ -50,7 +50,7 @@ const f = root + '/' + command;
 process.exit(existsSync(f) ? Number(readFileSync(f, 'utf8')) : 0);
 `);
   for (const f of [join(release, 'install.sh'), ...readdirSync(join(release, 'systemd')).map((n) => join(release, 'systemd', n))]) {
-    const text = readFileSync(f, 'utf8').replace(/\/etc\/systemd\/system|\/etc\/gloki-box|\/opt\/gloki-ballot-box|\/var\/lib\/|\/proc\//g, (p) => root + p);
+    const text = readFileSync(f, 'utf8').replace(/\/usr\/local\/lib\/systemd\/system|\/usr\/lib\/systemd\/system|(?<![\w/])\/lib\/systemd\/system|\/etc\/systemd\/system|\/etc\/gloki-box|\/opt\/gloki-ballot-box|\/var\/lib\/|\/proc\//g, (p) => root + p);
     writeFileSync(f, text);
   }
   const stub = (name, body) => { writeFileSync(at('stub', name), `#!/bin/bash\nR=${root}\n${body}\n`); chmodSync(at('stub', name), 0o755); };
@@ -384,8 +384,14 @@ test('a box that runs under another unit name is not doubled: the installer stop
   assert.match(out.text, /move its unit file to .*ballot-box\.service/);
   assert.deepEqual(s.log(), []);
   assert.ok(!existsSync(s.unit) && !existsSync(s.at('opt/gloki-ballot-box')));
-  // Said in so many words, a second box goes in beside it.
-  assert.equal(s.install('--beside-another-box').code, 0);
+  // Said in so many words, a second box goes in beside it, with a folder and a port of its own named.
+  assert.match(s.install('--beside-another-box', '--port', '8091').text, /needs a folder and a port of the second box's own/);
+  const beside = s.install('--beside-another-box', '--dir', s.at('var/lib/box-two'), '--port', '8091');
+  assert.equal(beside.code, 0, beside.text);
+  // A program whose name only ends in box.mjs is no box.
+  const inbox = server();
+  proc(inbox, '55', '/usr/bin/node /srv/push/inbox.mjs serve');
+  assert.equal(inbox.install('--node', 'https://node.example').code, 0);
   // The box of ballot-box.service itself is the one taken over, whatever starts it.
   const own = server().oldBox();
   proc(own, '9', `/usr/bin/node tools/ballot-box/box.mjs serve ${own.dir} 8090`, '0::/system.slice/ballot-box.service');
@@ -426,4 +432,38 @@ test('going back to an older release by hand: the installer says that the update
   const out = s.install();
   assert.equal(out.code, 0, out.text);
   assert.match(out.text, /ran release 1\.0\.1 before, which is newer than 1\.0\.0.*touch .*PAUSE/);
+});
+
+test('a box under another unit name that is stopped right now is not doubled either', () => {
+  const s = server();
+  writeFileSync(s.at('lib/systemd/system/gloki-box.service'), `[Service]\nUser=ouri\nExecStart=/opt/node-v24/bin/node /srv/gloki-engage/tools/ballot-box/box.mjs serve ${s.dir} 8090\n`);
+  const out = s.install('--node', 'https://node.example');
+  assert.notEqual(out.code, 0);
+  assert.match(out.text, /the unit gloki-box\.service/);
+  assert.deepEqual(s.log(), []);
+});
+
+test('a ballot-box.service that a package put under /lib is taken over with its user, folder and port', () => {
+  const s = server().oldBox();
+  const lib = s.at('lib/systemd/system/ballot-box.service');
+  writeFileSync(lib, README_UNIT(s.dir, { user: 'keeper', port: ' 8095' }));
+  rmSync(s.unit);
+  const out = s.install();
+  assert.equal(out.code, 0, out.text);
+  assert.match(out.text, /taking over the existing box: user keeper, folder .* port 8095/);
+  assert.match(readFileSync(s.unit, 'utf8'), /^User=keeper$/m);
+  assert.ok(existsSync(lib), 'the package\'s own unit stays where it is');
+});
+
+test('a Node.js named otherwise than node is kept when the installer runs again', () => {
+  const s = server().oldBox();
+  const node24 = s.at('opt/node24');
+  symlinkSync(process.execPath, node24);
+  const first = s.install('--nodejs', node24);
+  assert.equal(first.code, 0, first.text);
+  writeFileSync(s.at('stub/node'), '#!/bin/bash\nif [ "$1" = --version ]; then echo v22.1.0; exit 0; fi\nexit 1\n');
+  chmodSync(s.at('stub/node'), 0o755);
+  const again = s.install();
+  assert.equal(again.code, 0, again.text);
+  assert.ok(readFileSync(s.unit, 'utf8').includes(`ExecStart=${node24} `));
 });
