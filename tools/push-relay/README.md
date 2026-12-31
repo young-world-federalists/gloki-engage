@@ -149,6 +149,12 @@ Follow the steps above with these changes:
       printf '[Service]\nIPAddressDeny=%s\n' "$(hostname -I | xargs)" | \
         sudo tee /etc/systemd/system/gloki-push-relay.service.d/own-addresses.conf
 
+  If `/usr/bin/node` is older than 22 and a newer one stands elsewhere, such as the
+  ballot box's in `/opt`, use that one in every step, and add to `own-addresses.conf`:
+
+      ExecStart=
+      ExecStart=/opt/node-v24/bin/node /opt/push-relay/relay.mjs serve /var/lib/push-relay
+
   Look at the folders named under `InaccessiblePaths` in `shared-machine.conf`
   and add any other that the node, the box or drand uses. If the machine asks a
   name server other than 127.0.0.53 (`cat /etc/resolv.conf`) and it is on a
