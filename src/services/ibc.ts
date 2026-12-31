@@ -36,6 +36,7 @@ import { coded, errorCode, isUnreachable, isWrongTime } from './errorText';
 import { CLIENT_FIRST_DELAY_MS, reconnectPacer, visibilityCatchUp } from './liveSync';
 import { readGates } from './readGate';
 import { withTimeLimit } from '../utils/timeLimit';
+import { textAsItArrives, withIdleLimit } from '../utils/idleLimit';
 import { writeEnded, writeStarted } from './appUpdate';
 import { approveInTime, checkTimeLeft } from './approvalDeadline';
 
@@ -62,7 +63,14 @@ const APP_NAME = 'Gloki';
 
 /** How long a session's first questions to the node may take: one that hangs must end in words, not in a spinner. */
 const NODE_ANSWERS_WITHIN_MS = 20_000;
-const LIST_ANSWERS_WITHIN_MS = 30_000;
+/**
+ * How long the list of the person's contracts may stay silent: before its answer starts, and
+ * between two parts of it. Not a limit on the whole: the list carries every contract's source
+ * (hundreds of KB), and a slow line that still receives it is never cut off (`contractsAsTheyArrive`).
+ */
+const LIST_SILENT_WITHIN_MS = 30_000;
+/** From then on the loading screen says that the list is still on its way (`onListProgress`). */
+const LIST_SLOW_AFTER_MS = 10_000;
 /** The same for a read of the person's own copy, unless the caller sets less: as long as a public read may take (readGate.ts). */
 const READ_ANSWERS_WITHIN_MS = 60_000;
 
@@ -667,11 +675,77 @@ export async function myContracts(refresh = false): Promise<ContractSummary[]> {
   return [...(await holdings(refresh)).values()];
 }
 
+/**
+ * How a slow list of contracts goes, for the loading screen: 'waiting' while nothing of it came yet,
+ * 'arriving' while it comes slowly; 'none' before LIST_SLOW_AFTER_MS, and once it is in or failed.
+ */
+export type ListProgress = 'none' | 'waiting' | 'arriving';
+let listProgress: ListProgress = 'none';
+const listWatchers = new Set<(progress: ListProgress) => void>();
+
+function setListProgress(progress: ListProgress): void {
+  if (progress === listProgress) return;
+  listProgress = progress;
+  for (const fn of listWatchers) fn(progress);
+}
+
+/** Calls `fn` now and whenever the list's progress changes. Returns a function that stops it. */
+export function onListProgress(fn: (progress: ListProgress) => void): () => void {
+  listWatchers.add(fn);
+  fn(listProgress);
+  return () => {
+    listWatchers.delete(fn);
+  };
+}
+
+/**
+ * The person's contracts, asked as `Ibc.contracts()` asks (the same signed query and address,
+ * @ouripoupko/ibc 0.3.0 `request`), but read as the answer arrives. ibc-go has no lighter list:
+ * every summary carries its contract's whole source, tens of KB or more each. So the limit counts
+ * only silence, and an answer that started and then stopped says so ('slow-line'): the connection
+ * on the person's side, not the node. Its own fetch, because the client's gives no word on the way
+ * and cannot be stopped; nothing else in the app fetches this way.
+ */
+async function contractsAsTheyArrive(ibc: Ibc): Promise<ContractSummary[]> {
+  let started = false;
+  let slow = false;
+  const slowTimer = setTimeout(() => {
+    slow = true;
+    setListProgress(started ? 'arriving' : 'waiting');
+  }, LIST_SLOW_AFTER_MS);
+  const stopped = () => coded(
+    started ? 'The list of contracts stopped arriving: slow line, timed out' : 'The node did not answer: timed out',
+    started ? 'slow-line' : 'unreachable',
+  );
+  try {
+    return await withIdleLimit(async (heard, signal) => {
+      const auth = await ibc.query('get_contracts');
+      const res = await fetch(`${ibc.url}/ibc/app/${encodeURIComponent(ibc.agent)}?action=get_contracts&auth=${encodeURIComponent(JSON.stringify(auth))}`, { method: 'GET', signal });
+      heard();
+      const text = await textAsItArrives(res, () => {
+        started = true;
+        if (slow) setListProgress('arriving');
+        heard();
+      }).catch((err) => {
+        // The connection broke in the middle of the answer.
+        if (started && isUnreachable(err)) throw coded('The list of contracts stopped arriving: slow line', 'slow-line', err);
+        throw err;
+      });
+      const reply = JSON.parse(text);
+      if (reply && typeof reply === 'object' && !Array.isArray(reply) && 'message' in reply) throw new Error(String(reply.message));
+      return reply as ContractSummary[];
+    }, LIST_SILENT_WITHIN_MS, stopped);
+  } finally {
+    clearTimeout(slowTimer);
+    setListProgress('none');
+  }
+}
+
 async function holdings(refresh = false): Promise<Map<string, ContractSummary>> {
   if (held && !refresh) return held;
   if (!heldLoading) {
     // A list asked for before the session changed is not kept for the next one.
-    const loading: Promise<Map<string, ContractSummary>> = withTimeLimit(signedNow(connected().ibc!.contracts()), LIST_ANSWERS_WITHIN_MS)
+    const loading: Promise<Map<string, ContractSummary>> = signedNow(contractsAsTheyArrive(connected().ibc!))
       .then((list) => {
         const found = new Map(list.map((c) => [c.id, c]));
         if (heldLoading === loading) held = found;
