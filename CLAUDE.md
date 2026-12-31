@@ -80,6 +80,8 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   page names a box that does not carry the vote yet. Boxes are installed once from releases and update
   themselves (`tools/ballot-box/release/`, README there): a release installs only with two signatures, 48
   hours after it came out, one box of a pair at a time, never while a vote runs, and rolls back by itself.
+  Each box says which of its pair it is (`update.order` in `/health`); two set the same way install nothing.
+  `install.sh` runs from an unpacked release only, never from a checkout, and never doubles a box that runs under another unit name.
   Never let a release change who signs or how many, and keep the box's own `release/package.json` apart
   from the app's.
   (29 Dec 2026) A secret vote's poll is opened, and its link stored, only when every ballot box has agreed to
