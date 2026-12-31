@@ -12,7 +12,7 @@ import { normalizeStageContract, resolveInitiativeStageContract } from './initia
 
 type StagePartKey = 'discussionContractId' | 'convictionContractId';
 
-/** The names the flows deploy these parts under (DiscussionFlow.tsx, ConvictionStaking.tsx). */
+/** The names the flows deploy these parts under (DiscussionFlow.tsx; the conviction part's control was removed, its name stays for old issues). */
 const PARTS: Record<StagePartKey, { name: string; file: string }> = {
   discussionContractId: { name: 'discussion', file: 'discussion_contract.py' },
   convictionContractId: { name: 'conviction_staking', file: 'conviction_contract.py' },

@@ -877,7 +877,7 @@ Added in S13 for mandate ratification, previously missing from this doc:
   authorised experts** (it stores ratification decisions).
 - Property in use: **`mandate_ratification`** — a JSON string written/read by
   `src/services/mandateRatification.ts` (indicator targets/baselines/cadence,
-  ratification state for the RatificationPanel).
+  ratification state; its panel was removed on 27 Dec 2026, the result page still reads saved targets).
 
 ### S16 addendum — Discussion pill (read-only, no new methods)
 
@@ -961,7 +961,7 @@ detects that absence, retains usable controls and totals, and states that the ch
 strength applies immediately instead of making a false accrual claim.
 
 **Two UI surfaces, one contract.** `MandateStage` (community page / stage feed) and
-`MandateBacking` (the published mandate page, S33) both mount `ConvictionStaking`
+`MandateBacking` (the published mandate page, S33) both mounted `ConvictionStaking` (removed 27 Dec 2026; agreeing with a result now goes through `AgreeWithResult`)
 with the same `instanceId`/`parentContractId`/`stageKey` triple, because the mandate
 route's `:mandateId` IS the initiative contract id. They are the same contract, not
 two copies — backing on one surface must show on the other.
