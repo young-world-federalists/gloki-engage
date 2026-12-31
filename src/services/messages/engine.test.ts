@@ -621,6 +621,45 @@ test('a request that failed after a slow start does not make their server count 
   assert.equal(await b.m.sentRequest(ada), null);
 });
 
+test('a first message kept for a server that was away goes by itself, with the page left open', async () => {
+  const [ada, ben] = pair();
+  const [a, b] = [await browser(ada), await browser(ben)];
+  await turnOn(a); await turnOn(b);
+  a.m.onChange(() => void a.m.listConversations().catch(() => undefined));
+  const real = globalThis.setTimeout;
+  // Half a minute passes in 0.3 s.
+  globalThis.setTimeout = ((f: () => void, ms = 0) => real(f, ms > 20_000 ? ms / 100 : ms)) as typeof setTimeout;
+  try {
+    const tries: number[] = [];
+    net.before = (who: string, m: string) => { if (who === ada && m === 'introduce') { tries.push(Date.now()); throw timedOut(); } };
+    await a.m.sendRequest(ben, 'hello');
+    // What the send itself set off has passed.
+    while (Date.now() - (tries.at(-1) ?? 0) < 550) await wait(20);
+    assert.equal((await a.m.sentRequest(ben))?.delivered, false);
+    net.before = null;
+    await wait(1500);
+    assert.equal((await a.m.sentRequest(ben))?.delivered, true);
+  } finally {
+    globalThis.setTimeout = real;
+  }
+});
+
+test('a first message to a server that says nothing is kept and shown as waiting within seconds', async () => {
+  const [ada, ben] = pair();
+  const [a, b] = [await browser(ada), await browser(ben)];
+  await turnOn(a); await turnOn(b);
+  net.before = async (who: string, m: string) => { if (who === ada && m === 'introduce') { await wait(6000); throw timedOut(); } };
+  const began = Date.now();
+  await a.m.sendRequest(ben, 'hello');
+  // Nor does their card come.
+  net.slow = async (who: string, owner: string) => { if (who === ada && owner === ben) { await wait(6000); throw timedOut(); } };
+  assert.equal(await a.m.canWriteTo(ben), 'waiting');
+  assert.equal((await a.m.sentRequest(ben))?.delivered, false);
+  assert.ok(Date.now() - began < 9000);
+  net.before = null;
+  net.slow = null;
+});
+
 test('a second contract with a lower id does not take the place of the first on a new phone', async () => {
   const [ada, ben] = pair();
   const [a, b] = [await browser(ada), await browser(ben)];

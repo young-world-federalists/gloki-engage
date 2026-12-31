@@ -50,7 +50,8 @@ A wants to write to B.
    guest and checks that it holds what A sent. Declining writes only to B's own notes.
 5. Both write with `send(seq, envelope)`. What cannot be sent waits on the device. It is tried again at each look
    at the list, and the screens look when the connection is back (`catchUp` in `engine.ts`). Nothing tells the app that
-   only the other person's server came back: the message then goes at the next look.
+   only the other person's server came back, so while something waits and the app is open it looks again after half a
+   minute, then less often, at most 15 minutes apart (`lookLater`).
 6. A server gets a set time to answer: 12 seconds for a small read, more for a card, a page of messages and a write.
    One that gave no answer is left alone for a minute, then longer each time up to 15 minutes, unless it is heard of
    (an answer that came late, an event) or the person sends or taps "Try again" (`answered`, `hear`, `askAgain` in

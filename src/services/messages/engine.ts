@@ -114,6 +114,8 @@ function forget(): void {
   heard.clear();
   hostsOf.clear();
   clearTimeout(wake);
+  waitsFor.clear();
+  clearTimeout(nextLook);
   era++;
   inboxRead = null;
   copyWaits = false;
@@ -171,6 +173,7 @@ function catchUp(): void {
   states.clear();
   lastTimes.clear();
   failedAt.clear();
+  waitsFor.clear();
   askAgain();
   changed();
 }
@@ -296,8 +299,8 @@ function hear(who: string): void {
   silent.delete(low(who));
 }
 
-const restOf = ({ at, times }: { at: number; times: number }): number =>
-  at + Math.min(SILENT_FOR_MS * 2 ** (times - 1), SILENT_AT_MOST_MS) - Date.now();
+const restOf = ({ at, times }: { at: number; times: number }, first = SILENT_FOR_MS): number =>
+  at + Math.min(first * 2 ** (times - 1), SILENT_AT_MOST_MS) - Date.now();
 
 /** Their server gave no answer to a question asked at `since`. The screens look again when its rest is over. */
 function noteSilence(key: string, since: number): void {
@@ -305,7 +308,7 @@ function noteSilence(key: string, since: number): void {
   const note = { at: Date.now(), times: (silent.get(key)?.times ?? 0) + 1 };
   silent.set(key, note);
   clearTimeout(wake);
-  wake = setTimeout(changed, Math.min(...[...silent.values()].map(restOf).filter((ms) => ms > 0)) + 50);
+  wake = setTimeout(changed, Math.min(...[...silent.values()].map((s) => restOf(s)).filter((ms) => ms > 0)) + 50);
   // Nothing but this waits for it, where a test runs without a page.
   (wake as { unref?: () => void }).unref?.();
 }
@@ -1223,6 +1226,21 @@ const failedAt = new Map<string, number>();
 const answers = (peer: string): Promise<boolean> => cardOf(peer).then(() => true, () => false);
 const asking = new Set<string>();
 
+/** Whom something waits for: since when, and how many looks in a row it stayed. */
+const waitsFor = new Map<string, { at: number; times: number }>();
+let nextLook: ReturnType<typeof setTimeout> | undefined;
+
+/** Nothing tells the app that a server is back: what waits is looked at again after a while, then less often. */
+function lookLater(peer: string): void {
+  const before = waitsFor.get(peer);
+  if (before && restOf(before, RETRY_AFTER_MS) > 0) return;
+  waitsFor.set(peer, { at: Date.now(), times: (before?.times ?? 0) + 1 });
+  clearTimeout(nextLook);
+  nextLook = setTimeout(changed, Math.min(...[...waitsFor.values()].map((w) => restOf(w, RETRY_AFTER_MS)).filter((ms) => ms > 0)) + 50);
+  // Nothing but this waits for it, where a test runs without a page.
+  (nextLook as { unref?: () => void }).unref?.();
+}
+
 /** Sends what waits, in the background: a node that is away must not hold up a screen. */
 function sendWaiting(me: string): void {
   void (async () => {
@@ -1235,13 +1253,17 @@ function sendWaiting(me: string): void {
       if (asking.has(peer)) return;
       asking.add(peer);
       const there = await answers(checksum(peer)).finally(() => asking.delete(peer));
-      if (!there) return;
-      await exclusive(me, async () => {
+      if (there) await exclusive(me, async () => {
         await deliverRequest(me, checksum(peer)).catch(() => undefined);
         await renewRequest(me, checksum(peer)).catch(() => undefined);
         if (Date.now() - (failedAt.get(peer) ?? 0) >= RETRY_AFTER_MS) await flush(me, checksum(peer));
       }).catch(() => undefined);
     }));
+    const now = await loadState(me);
+    const still = new Set([...Object.keys(now.requests).filter((peer) => !now.requests[peer].delivered), ...now.outbox.map((o) => low(o.peer))]
+      .filter((peer) => !isBlocked(notes, peer)));
+    for (const peer of waitsFor.keys()) if (!still.has(peer)) waitsFor.delete(peer);
+    for (const peer of still) lookLater(peer);
   })().catch(() => undefined);
 }
 
@@ -1867,6 +1889,9 @@ export async function listBlocked(): Promise<string[]> {
 
 // ─── One person ─────────────────────────────────────────────────────────────
 
+/** For what a screen can do without. */
+const QUICK_MS = 2_000;
+
 /** `again`: the reader is writing again, so a request old enough does not count. Gives the card it judged by. */
 async function writable(me: string, peer: string, again = false): Promise<{ can: CanWrite; card: PersonCardView | null }> {
   const s = await loadState(me);
@@ -1909,7 +1934,11 @@ async function writable(me: string, peer: string, again = false): Promise<{ can:
   if (known) return { can: known === 'no-shared-community' && unsure ? 'unreachable' : known, card: null };
   let card: PersonCardView | null = null;
   try {
-    card = await cardOf(peer);
+    const asked = cardOf(peer);
+    // One that waits here only asks whether their key changed: without a quick answer it still waits.
+    card = await (facts.undelivered && !again
+      ? Promise.race([asked, new Promise<never>((_, reject) => setTimeout(() => reject(coded('No answer yet', 'unreachable')), QUICK_MS))])
+      : asked);
     facts.card = usableKey(card) ? 'on' : 'off';
     facts.keyChanged = keyChanged(s.pins[low(peer)]?.keyRecord, card?.keyRecord ?? '');
   } catch {
@@ -1923,7 +1952,10 @@ export async function canWriteTo(peer: string): Promise<CanWrite> {
   const me = session();
   if (same(me, peer)) return 'self';
   askAgain(peer);
-  await exclusive(me, () => takeIn(me, peer)).catch(() => undefined);
+  const look = exclusive(me, () => takeIn(me, peer)).catch(() => undefined);
+  const kept = (await loadState(me)).requests[low(peer)] as Request | undefined;
+  // On its way to a server that may be away, which holds the lock: that it waits is known already.
+  await (kept && !kept.delivered ? Promise.race([look, new Promise((done) => setTimeout(done, QUICK_MS))]) : look);
   return (await writable(me, peer)).can;
 }
 
@@ -1954,6 +1986,9 @@ async function makeRequest(k: On, peer: string, card: PersonCardView, thread: st
   });
 }
 
+/** How long a screen waits to see a first message delivered: after that it says that it waits here. */
+const KEPT_FOR_MS = 3_000;
+
 /**
  * A first message, up to 500 characters. Safe to repeat until it is in their
  * inbox (retry). One unanswered for 7 days may be replaced by another.
@@ -1963,7 +1998,11 @@ export async function sendRequest(peer: string, text: string): Promise<void> {
   askAgain(peer);
   const words = text.trim();
   if (isBlank(words) || length(words) > MAX_REQUEST_CHARS) throw new MessageError('too-long');
-  await exclusive(me, async () => {
+  let stored = () => {};
+  const isStored = new Promise<void>((done) => {
+    stored = done;
+  });
+  const doing = exclusive(me, async () => {
     const k = await on(me);
     // Writing again: an answer that came meanwhile is taken in first.
     if ((await loadState(me)).requests[low(peer)]) await takeIn(me, peer).catch(() => undefined);
@@ -1975,8 +2014,11 @@ export async function sendRequest(peer: string, text: string): Promise<void> {
     const thread = toHex(crypto.getRandomValues(new Uint8Array(32)));
     await makeRequest(k, peer, card, thread, words, Date.now());
     changed();
+    stored();
     await deliverRequest(me, peer).catch(() => undefined);
   });
+  // Once it is kept here, the person need not wait for a server that may be away.
+  await Promise.race([doing, isStored.then(() => new Promise((done) => setTimeout(done, KEPT_FOR_MS)))]);
 }
 
 export async function sentRequest(peer: string): Promise<{ text: string; at: number; delivered: boolean; canWriteAgain: boolean } | null> {
