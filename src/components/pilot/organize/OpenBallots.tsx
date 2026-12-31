@@ -6,7 +6,7 @@ import {
 } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { Banner, Button, useToast } from '../../shared';
-import { CheckRow, Countdown, LoadState, Person, Section, useLoad, type Loaded } from '../shared';
+import { CheckRow, Countdown, LoadState, Person, Section, isUnsure, useLoad, type Loaded } from '../shared';
 import { toStartOfPage } from '../shared/startOfPage';
 import { methodName, organizerErrorText } from './words';
 import { usePassed } from './usePassed';
@@ -48,7 +48,7 @@ const Confirm: React.FC<ConfirmProps> = ({ drafts, members, early, onChanged, on
   const { ref, round, reload, reloadBallots } = useRound();
   const [ticks, setTicks] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<{ message: string; next: string } | null>(null);
+  const [error, setError] = useState<{ message: string; next: string | null } | null>(null);
   const closesAt = Date.parse(round.settings.voteCloses);
   const list = rules.ballotList(drafts, round.settings);
   const voters = votersIn(members).length;
@@ -114,7 +114,8 @@ const Confirm: React.FC<ConfirmProps> = ({ drafts, members, early, onChanged, on
       if (after?.ballot) { await finish(); return; }
       setError({
         message: organizerErrorText(t, err),
-        next: after
+        // After a lost answer it may still come: only looking again says so, and the message does.
+        next: isUnsure(err) && after ? null : after
           ? t('pilot.organize.open.notOpened', 'Voting has not opened. You can try again.')
           : t('pilot.organize.open.unsure', 'We could not check whether voting opened. Load this page again before you try once more.'),
       });
@@ -240,7 +241,11 @@ const OpenBallots: React.FC<{ members: Loaded<Member[]> }> = ({ members }) => {
                   const voters = votersIn(people).length;
                   const blocked = [
                     list.length === 0 && t('pilot.organize.open.noDrafts', 'No draft has enough co-signers yet, so there is nothing to vote on.'),
-                    voters < FEWEST_VOTERS && t('pilot.organize.open.tooFew', 'Only {n} members hold a ballot paper. A vote needs at least {least}.', { n: voters, least: FEWEST_VOTERS }),
+                    voters < FEWEST_VOTERS && (voters === 0
+                      ? t('pilot.organize.open.tooFewNone', 'No member holds a ballot paper yet. A vote needs at least {least}.', { least: FEWEST_VOTERS })
+                      : voters === 1
+                        ? t('pilot.organize.open.tooFewOne', 'Only 1 member holds a ballot paper. A vote needs at least {least}.', { least: FEWEST_VOTERS })
+                        : t('pilot.organize.open.tooFew', 'Only {n} members hold a ballot paper. A vote needs at least {least}.', { n: voters, least: FEWEST_VOTERS })),
                     closingPassed && t('pilot.organize.open.closePassed', 'The closing time has passed. Choose a later one under Dates and rules first.'),
                     tooSoon && t('pilot.organize.open.closeTooSoon', 'Voting would close in less than 30 minutes, and it has to stay open for at least that long. Choose a later closing time under Dates and rules first.'),
                   ].filter((line): line is string => !!line);

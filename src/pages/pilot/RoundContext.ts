@@ -13,12 +13,17 @@ export interface RoundContextValue {
    * layout never polls it on a timer (the ballot's reading rules, CLAUDE.md).
    */
   ballots: TwoBallotState | null;
+  /** What to say when the last read of the polls failed because this device's date or time is wrong; null otherwise. */
+  wrongClock: string | null;
   /** The phase, refined with the polls' state when it is known. */
   phase: RoundPhase;
   /** Whether the signed-in person is the organizer. */
   isOrganizer: boolean;
-  /** Reads the round again (after a write that changes it). */
-  reload: () => Promise<void>;
+  /**
+   * Reads the round again (after a write that changes it). `saved`: what that
+   * write changed, which the page shows if the read fails.
+   */
+  reload: (saved?: Partial<Round>) => Promise<void>;
   /** Reads the two polls again. */
   reloadBallots: () => Promise<void>;
 }

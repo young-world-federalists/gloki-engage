@@ -20,6 +20,7 @@
 // app make the user's copies public, which others need to read them: profiles,
 // communities, issues, verification.
 import type { ContractSource } from './ibc';
+import { hasPeople } from '../features';
 import digitalAgentSol from '../assets/contracts/sol/DigitalAgent.sol?raw';
 import settingsSol from '../assets/contracts/sol/ApplicationSettings.sol?raw';
 import verificationSol from '../assets/contracts/sol/GlokiVerification.sol?raw';
@@ -28,6 +29,10 @@ import communityBeforeSol from '../assets/contracts/sol/earlier/GlokiEngageCommu
 import initiativeSol from '../assets/contracts/sol/GlokiEngageInitiative.sol?raw';
 import forumSol from '../assets/contracts/sol/Forum.sol?raw';
 import doorSol from '../assets/contracts/sol/CommunityDoor.sol?raw';
+import personCardSol from '../assets/contracts/sol/PersonCard.sol?raw';
+import inboxSol from '../assets/contracts/sol/Inbox.sol?raw';
+import conversationSol from '../assets/contracts/sol/Conversation.sol?raw';
+import backupSol from '../assets/contracts/sol/Backup.sol?raw';
 import ballotSol from '../assets/contracts/sol/ballot/SecretBallot.sol?raw';
 import ballotVerifierSol from '../assets/contracts/sol/ballot/vendor/SemaphoreVerifier.sol?raw';
 import ballotVerifierKeysSol from '../assets/contracts/sol/ballot/vendor/SemaphoreVerifierKeyPts.sol?raw';
@@ -99,6 +104,39 @@ export const DOOR: ContractSource = {
   contractName: 'CommunityDoor',
 };
 
+// A person's public card (PersonCard.sol): their page, the keys to write to
+// them with, and their own locked notes. Made public: others read the card
+// without signing in. `set_messages` does not ask each time: the node's page
+// would show the key record as thousands of characters nobody can judge, and a
+// passkey would not stop a dishonest node. Readers are protected by the key
+// each device pins and the warning when it changes.
+export const PERSON_CARD: ContractSource = {
+  source: { 'PersonCard.sol': personCardSol },
+  contractName: 'PersonCard',
+  isPublic: true,
+};
+
+// Where requests to write reach a person (Inbox.sol). Never made public.
+export const INBOX: ContractSource = {
+  source: { 'Inbox.sol': inboxSol },
+  contractName: 'Inbox',
+};
+
+// Two people's locked messages (Conversation.sol), on the accepter's node. Never made public.
+export const CONVERSATION: ContractSource = {
+  source: { 'Conversation.sol': conversationSol },
+  contractName: 'Conversation',
+};
+
+// The locked copy of a person's own messages, if they chose one (Backup.sol). Never made public.
+export const BACKUP: ContractSource = {
+  source: { 'Backup.sol': backupSol },
+  contractName: 'Backup',
+};
+
+/** What turning messages on asks the user to trust the app with, in one approval. */
+export const PEOPLE_SOURCES: readonly ContractSource[] = [PERSON_CARD, INBOX, CONVERSATION, BACKUP];
+
 // An issue's secret vote (services/contracts/secretBallot.ts). Its organizer
 // writes the roll and opens the poll. A voter writes nothing here: the ballot
 // is never signed by the member's node at all, a ballot box hands it in.
@@ -132,5 +170,8 @@ export const TRUSTED_SOURCES: readonly ContractSource[] = [
   INITIATIVE,
   FORUM,
   DOOR,
+  // Only in a build that shows the part (features.ts).
+  ...(hasPeople('profiles') || hasPeople('messages') ? [PERSON_CARD] : []),
+  ...(hasPeople('messages') ? [INBOX, CONVERSATION, BACKUP] : []),
   ...(import.meta.env.VITE_BALLOT_NETWORK ? [SECRET_BALLOT] : []),
 ];

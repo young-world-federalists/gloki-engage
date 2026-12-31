@@ -6,7 +6,7 @@ import { moments, paths, type Moment } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { Button, SegmentedControl } from '../../shared';
 import { publicLink } from '../result/publicLink';
-import { CopyBox, Section, whenText } from '../shared';
+import { CopyBox, Section, useVoteTime, whenText } from '../shared';
 import { downloadCalendar } from '../shared/calendarFile';
 import Fold from './Fold';
 import styles from './organize.module.scss';
@@ -23,12 +23,12 @@ const ReminderKit: React.FC = () => {
   const { ref, round } = useRound();
   const demo = useDemoMode();
   const [language, setLanguage] = useState<Locale>(locale);
-  const [openedAt] = useState(() => Date.now());
+  const [openedAt] = useVoteTime();
 
   const phrases = moments.PHRASES[language];
   const path = paths.roundPath(ref);
   const link = paths.absoluteLink(demo ? withDemo(path) : path, window.location.origin, import.meta.env.BASE_URL);
-  const kit = moments.wholeKit(round, link, undefined, { phrases });
+  const kit = moments.stillToCome(round, moments.wholeKit(round, link, undefined, { phrases }));
   const next = kit.find((m) => Date.parse(m.sendAt) > openedAt);
   // Once the result is public there is one more message, and it is the one to send now.
   const out = round.record && moments.resultMessage(round, publicLink(round.record, demo), undefined, { phrases });

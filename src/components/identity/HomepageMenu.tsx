@@ -2,12 +2,15 @@ import React, { useState } from 'react';
 import { useNavigate, useLocation, matchPath } from 'react-router-dom';
 import {
   User, QrCode, Plus, LogOut, EyeOff, Info, Mail, LayoutGrid, Sparkles,
-  PlusCircle, PenLine, Users2, MessageSquare, Coins, Users, Shield, Settings, FlaskConical, ShieldCheck, UserPlus,
+  PlusCircle, PenLine, Bell, Users2, MessageSquare, MessagesSquare, Coins, Users, Shield, Settings, FlaskConical, ShieldCheck, UserPlus,
 } from 'lucide-react';
 import { useAppSelector } from '../../store/hooks';
 import { useT, useTn } from '../../i18n';
 import { isBeta, isPilot } from '../../appMode';
-import { has, hasCommunitySection } from '../../features';
+import { DEMO_ONLY_SECTIONS, has, hasCommunitySection, hasPeople } from '../../features';
+import { pushOffered } from '../../services/push/config';
+import { isDemoDataMode } from '../../services/dataMode';
+import { useUnreadMessages } from '../../hooks/useUnreadMessages';
 import { createRoundPath } from '../../services/pilot/paths';
 import { MenuSettings, SlideOutMenu, type SlideOutMenuItem } from '../shared';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
@@ -62,6 +65,8 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
   const verificationWaiting = vouchRequests + (registry.stewardShouldLook ? 1 : 0);
   // People this person invited who knocked and wait to be let in: each row opens the page that lets them in.
   const knocks = useDoorKnocks(me);
+  // Messages and requests waiting: a count, never a name or a text.
+  const unread = useUnreadMessages().total;
   const [demoOpen, setDemoOpen] = useState(false);
   const { showConfirm, alertElement } = useAlert();
   // A key-only account has no "forgot password": one mis-tap on Logout must not
@@ -105,7 +110,11 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
         { key: 'c-members', icon: Users, label: t('community.menu.members', 'Members'), onClick: close(() => navigate(`/community/${communityId}/members`)), current: at(`/community/${communityId}/members`) },
         { key: 'c-identity', icon: Shield, label: t('community.menu.identity', 'Who is verified'), onClick: close(() => navigate(`/community/${communityId}/identity`)), current: at(`/community/${communityId}/identity`) },
         { key: 'c-settings', icon: Settings, label: t('community.menu.settings', 'Settings'), onClick: close(() => navigate(`/community/${communityId}/settings`)), current: at(`/community/${communityId}/settings`) },
-      ].filter((item) => hasCommunitySection(item.key.replace(/^c-/, '')))
+      ].filter((item) => {
+        // As in the community's own menu (CommunityView): no way to a page the page's data layer does not have.
+        const section = item.key.replace(/^c-/, '');
+        return hasCommunitySection(section) && (isDemoDataMode() ? section !== 'identity' : !DEMO_ONLY_SECTIONS.has(section));
+      })
     : [];
 
   // The newest few, each to be let in alone. When more wait, a last row opens the list where several
@@ -153,8 +162,15 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
       ? { key: 'round', icon: Sparkles, label: t('pilot.shared.menu.round', 'Your round'), onClick: close(() => navigate('/')), dividerBefore: communityNav.length > 0 || knockRows.length > 0, current: at('/') }
       : { key: 'welcome', icon: Sparkles, label: t('onboarding.menuEntry', 'Welcome guide'), onClick: close(() => navigate('/welcome')), dividerBefore: communityNav.length > 0 || knockRows.length > 0, current: at('/welcome') },
     ...(isBeta ? betaItems : []),
+    ...(hasPeople('messages') && !isDemoDataMode()
+      ? [{ key: 'messages', icon: MessagesSquare, label: t('people.menu.messages', 'Messages'), onClick: close(() => onNavigate('messages')), badge: unread, current: at('/identity/messages') } as SlideOutMenuItem]
+      : []),
     ...(isPilot && !communityId ? [{ key: 'start-round', icon: PlusCircle, label: t('pilot.home.start.go', 'Start a round'), onClick: close(() => navigate('/rounds?start=1')) } as SlideOutMenuItem] : []),
     { key: 'profile', icon: User, label: t('menu.profile', 'Profile'), onClick: close(() => onNavigate('profile')), current: at('/identity/profile') },
+    // Only in a build with a notification server: the page is where the switch is.
+    ...(pushOffered()
+      ? [{ key: 'notifications', icon: Bell, label: t('notifications.title', 'Notifications'), onClick: close(() => onNavigate('notifications')), current: at('/identity/notifications') } as SlideOutMenuItem]
+      : []),
     // The hub serves everyone: getting verified, and, once verified,
     // answering requests to vouch (the badge) and the steward's tools.
     ...(isBeta

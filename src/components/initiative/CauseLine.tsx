@@ -1,10 +1,12 @@
 import React from 'react';
 import clsx from 'clsx';
 import { useT } from '../../i18n';
+import { solutionAnswer } from '../../services/pathway/solutionFields';
+import { causeLineText } from './causeLineText';
 import styles from './CauseLine.module.scss';
 
 interface CauseLineProps {
-  /** The cause the solution answers; '' or undefined when it answers none. */
+  /** What the solution stores: a cause's id, `other:` and a reason, or '' or undefined when it answers none. */
   causeId?: string;
   /** The cause's text, when the caller's list of causes still holds it. Absent when its writer deleted it. */
   causeText?: string;
@@ -18,40 +20,33 @@ interface CauseLineProps {
    * cannot find shows nothing: "not loaded yet" is not "deleted". Default true.
    */
   causesLoaded?: boolean;
+  /** Show the whole cause, not two lines of it (the result page). */
+  full?: boolean;
   className?: string;
 }
 
 /**
- * The cause a solution answers, one line on a solution, a ballot row and the
- * mandate: "Answers: {cause}" (two lines at most, the whole text as a tooltip),
- * or "Answers a cause its writer deleted." when the cause is gone. A solution
- * that answers no cause says so in one quiet line.
+ * What a solution answers, one line on a solution, a ballot row and the result
+ * (the words are in causeLineText.ts): "Answers: {cause}", cut at two lines
+ * with the whole text as a tooltip unless `full`; "Answers something else: …"
+ * with its writer's reason, never cut, because a phone has no tooltip; "Answers a
+ * cause its writer deleted." when the cause is gone; or one quiet line when it
+ * answers no cause.
  */
-const CauseLine: React.FC<CauseLineProps> = ({ causeId, causeText, causesLoaded = true, className }) => {
+const CauseLine: React.FC<CauseLineProps> = ({ causeId, causeText, causesLoaded = true, full = false, className }) => {
   const t = useT();
 
-  if (!causeId) {
-    return (
-      <div className={clsx(styles.causeLine, className)}>
-        <p className={styles.quiet}>{t('causes.beforeRank', 'No cause named')}</p>
-      </div>
-    );
-  }
+  const text = causeLineText(t, { causeId, causeText, causesLoaded });
+  if (text === null) return null;
 
-  if (!causeText) {
-    if (!causesLoaded) return null;
-    return (
-      <div className={clsx(styles.causeLine, className)}>
-        <p className={styles.quiet}>{t('pathway.causes.answersDeleted', 'Answers a cause its writer deleted.')}</p>
-      </div>
-    );
-  }
+  const { kind } = solutionAnswer(causeId);
+  const ownText = kind === 'cause' && !!causeText;
+  const cut = ownText && !full;
+  const look = cut ? styles.text : ownText || kind === 'other' ? styles.whole : styles.quiet;
 
   return (
     <div className={clsx(styles.causeLine, className)}>
-      <p className={styles.text} title={causeText}>
-        {t('pathway.causes.answers', 'Answers: {cause}', { cause: causeText })}
-      </p>
+      <p className={look} title={cut ? causeText : undefined}>{text}</p>
     </div>
   );
 };

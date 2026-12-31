@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Menu } from 'lucide-react';
 import { useAuth } from '../contexts/useAuth';
@@ -7,6 +7,9 @@ import NotificationsBell from './shared/NotificationsBell';
 import HomepageMenu from './identity/HomepageMenu';
 import { useT } from '../i18n';
 import { useDoorKnocks } from '../hooks/useDoorKnocks';
+import { useUnreadMessages } from '../hooks/useUnreadMessages';
+import { useBack } from '../hooks/useBack';
+import { toPageTop } from '../utils/pageTop';
 import { isPilot } from '../appMode';
 import { has } from '../features';
 import { isDemoDataMode } from '../services/dataMode';
@@ -24,10 +27,15 @@ let requestsReadAt = 0;
 // on the same path.
 let lastPath: string | null = null;
 
+// The path of a page whose header went away while its title (or its <main>) held
+// the focus: a loading page, replaced by the page itself. The header that comes
+// next on that path takes the focus over, or it would drop to the document's top.
+let focusLeftOn: string | null = null;
+
 interface AppHeaderProps {
   /** Show an icon-only back button at the start of the bar. */
   showBack?: boolean;
-  /** Back handler. Defaults to `navigate(-1)`. */
+  /** Back handler. Defaults to `useBack()`: one step back, or home when the page was opened from a link. */
   onBack?: () => void;
   /**
    * The page's single `<h1>`, rendered in the title block below the bar (D3).
@@ -63,7 +71,7 @@ interface AppHeaderProps {
 
 /**
  * The single, global app header. One banner landmark per screen:
- * a constant brand anchor (the wordmark renders exactly once), an optional back
+ * a constant brand anchor at the centre of the bar (the wordmark renders exactly once), an optional back
  * button, and the always-present notifications bell + account menu. The page
  * title (the page's only `<h1>`, with its caption and intro under it) renders as a separate
  * block below the bar — divided from it by the bar's full-width rule and
@@ -79,6 +87,7 @@ interface AppHeaderProps {
  */
 const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, titleSize = 'page', caption, subtitle, titleVisuallyHidden, titleMark }) => {
   const navigate = useNavigate();
+  const back = useBack();
   const t = useT();
   const { logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -109,6 +118,8 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
   const { pathname } = useLocation();
   // The same dot while someone this person invited waits to be let into a community.
   const knocks = useDoorKnocks(me, pathname).length;
+  // And while a message or a request waits (0 where messages are not shown).
+  const unread = useUnreadMessages().total;
   const refreshRegistry = registry.refresh;
   useEffect(() => {
     if (isPilot || isDemoDataMode() || !me || Date.now() - requestsReadAt < REQUESTS_FRESH_MS) return;
@@ -116,12 +127,22 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
     void refreshRegistry().catch(() => undefined);
   }, [pathname, me, refreshRegistry]);
   const h1Ref = useRef<HTMLHeadingElement>(null);
+  const menuRef = useRef<HTMLButtonElement>(null);
+  // A layout effect's cleanup runs before the page's elements are taken away, while they still hold the focus.
+  useLayoutEffect(() => {
+    return () => {
+      if (document.activeElement?.matches('h1, #main')) focusLeftOn = pathname;
+    };
+  }, [pathname]);
   useEffect(() => {
     const changed = lastPath !== null && lastPath !== pathname;
+    const takeOver = focusLeftOn === pathname;
     lastPath = pathname;
-    if (!changed) return;
+    focusLeftOn = null;
+    if (!changed && !takeOver) return;
+    // The menu gives the focus back to its button as it closes: a page chosen there still starts at its title.
     const active = document.activeElement;
-    if (active && active !== document.body && active.isConnected) return;
+    if (active && active !== document.body && active !== menuRef.current && active.isConnected) return;
     (h1Ref.current ?? document.getElementById('main'))?.focus({ preventScroll: true });
   }, [pathname]);
 
@@ -139,26 +160,32 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
 
       <header className={styles.header}>
         <div className={styles.bar}>
-          {showBack && (
-            <button
-              type="button"
-              className={styles.backButton}
-              onClick={onBack ?? (() => navigate(-1))}
-              aria-label={t('common.back', 'Back')}
-            >
-              <ArrowLeft size={20} aria-hidden />
-            </button>
-          )}
+          {/* Three cells: back (or nothing), the brand in the middle, bell and menu.
+              The outer two share the leftover width equally, so the brand stands
+              at the centre of the bar whatever the sides hold (Eston, 26 Dec 2026). */}
+          <div className={styles.start}>
+            {showBack && (
+              <button
+                type="button"
+                className={styles.backButton}
+                onClick={onBack ?? back}
+                aria-label={t('common.back', 'Back')}
+              >
+                <ArrowLeft size={20} aria-hidden />
+              </button>
+            )}
+          </div>
 
           <button
             type="button"
             className={styles.brand}
-            onClick={() => navigate('/')}
+            // On home itself: to its top, with no step added to the history.
+            onClick={() => (pathname === '/' ? toPageTop() : navigate('/'))}
             // The accessible name starts with the visible word, so voice control
             // ("click Gloki") finds it.
             aria-label={t('nav.brandHome', 'Gloki, home')}
           >
-            <GlokiMark size={28} />
+            <GlokiMark size={24} />
             <span className={styles.wordmark}>Gloki</span>
           </button>
 
@@ -166,6 +193,7 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
             {/* The pilot build has no notifications page to open (docs/PILOT.md). */}
             {!isPilot && has('notifications') && <NotificationsBell />}
             <button
+              ref={menuRef}
               type="button"
               className={styles.menuButton}
               onClick={() => setMenuOpen(true)}
@@ -175,12 +203,14 @@ const AppHeader: React.FC<AppHeaderProps> = ({ showBack = false, onBack, title, 
                   ? t('nav.openMenuVouch', 'Open menu. Someone is asking you to vouch for them.')
                   : placeHeld
                     ? t('council.b.steward.openMenu', 'Open menu. One person has held the verification place for more than a day.')
-                    : t('nav.openMenu', 'Open menu')}
+                    : unread
+                      ? t('people.menu.openUnread', 'Open menu. You have new messages or message requests.')
+                      : t('nav.openMenu', 'Open menu')}
               aria-expanded={menuOpen}
               aria-haspopup="dialog"
             >
               <Menu size={22} strokeWidth={2.5} aria-hidden />
-              {(waitingVouches > 0 || knocks > 0 || placeHeld) && <span className={styles.menuDot} aria-hidden />}
+              {(waitingVouches > 0 || knocks > 0 || placeHeld || unread > 0) && <span className={styles.menuDot} aria-hidden />}
             </button>
           </div>
         </div>

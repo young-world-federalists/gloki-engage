@@ -1,29 +1,32 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { backMandate, readBacking, stopBackingMandate, type Backing } from '../services/contracts/mandateReads';
+import { readBackingNews } from '../services/contracts/mandateNews';
+import { readOrder } from '../services/pathway/readOrder';
 import { useContractSync } from '../components/collaboration/flows/shared/useContractSync';
+import { isDemoDataMode } from '../services/dataMode';
 import { useAppSelector } from '../store/hooks';
 import { reportError } from '../services/errorText';
 
 export interface UseMandateBackingResult {
-  /** Who backs the mandate now; null until the first read lands. */
+  /** Who agrees with the result now; null until the first read lands. */
   backing: Backing | null;
   /** The first read failed and nothing was read. */
   failed: boolean;
   /** A write of the reader's is on its way. */
   busy: boolean;
-  /** Backs the mandate (one backing per person). Throws when the write is refused. */
+  /** Agrees with the result (once per person). Throws when the write is refused. */
   back: () => Promise<void>;
-  /** Takes the reader's backing away. Throws when the write is refused. */
+  /** Takes the reader's agreement away. Throws when the write is refused. */
   stop: () => Promise<void>;
 }
 
 /**
- * Backing a mandate, as a plain count of people (PLAN.md 5.2 W1-G): read from the real issue
- * itself, which holds its backing. Re-read when the issue tells it was written to, and after the
- * reader's own write. Nothing here deploys or joins: on a demo page the conviction control stays
- * (ConvictionStaking), so this hook is for real pages only.
+ * Agreeing with a result, as a plain count of people (PLAN.md 5.2 W1-G), on both data layers. Read
+ * again when a real issue tells it was written to (demo issues do not), and after the reader's own
+ * write. Reading deploys and joins nothing; on the demo the first person to agree makes the part
+ * that holds it (`backMandate`).
  */
-export function useMandateBacking(contractId: string | null): UseMandateBackingResult {
+export function useMandateBacking(issueId: string | null): UseMandateBackingResult {
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const profiles = useAppSelector((s) => s.communities.profiles);
@@ -32,62 +35,67 @@ export function useMandateBacking(contractId: string | null): UseMandateBackingR
   const [read, setRead] = useState<{ id: string; value: Backing } | null>(null);
   const [failedFor, setFailedFor] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const current = useRef(contractId);
+  const current = useRef(issueId);
   useEffect(() => {
-    current.current = contractId;
-  }, [contractId]);
+    current.current = issueId;
+  }, [issueId]);
 
-  const [reads, setReads] = useState(0);
-  const bump = useCallback(() => setReads((n) => n + 1), []);
+  const [order] = useState(readOrder);
 
-  const readNow = useCallback(async (id: string) => {
+  const readNow = useCallback(async (id: string, ask = readBacking) => {
     if (!serverUrl || !publicKey) return;
+    const turn = order.start();
     try {
-      const value = await readBacking(serverUrl, publicKey, id);
-      if (current.current !== id) return;
+      const value = await ask(serverUrl, publicKey, id);
+      if (current.current !== id || !order.lands(turn)) return;
       setRead({ id, value });
       setFailedFor(null);
     } catch (err) {
       reportError('useMandateBacking', err);
       if (current.current === id) setFailedFor(id);
     }
-  }, [serverUrl, publicKey]);
+  }, [serverUrl, publicKey, order]);
 
   useEffect(() => {
-    if (!contractId || !serverUrl || !publicKey) return;
+    if (!issueId || !serverUrl || !publicKey) return;
     let cancelled = false;
+    const turn = order.start();
     (async () => {
       try {
-        const value = await readBacking(serverUrl, publicKey, contractId);
-        if (cancelled) return;
-        setRead({ id: contractId, value });
+        const value = await readBacking(serverUrl, publicKey, issueId);
+        if (cancelled || !order.lands(turn)) return;
+        setRead({ id: issueId, value });
         setFailedFor(null);
       } catch (err) {
         reportError('useMandateBacking', err);
-        if (!cancelled) setFailedFor(contractId);
+        if (!cancelled) setFailedFor(issueId);
       }
     })();
     return () => { cancelled = true; };
-  }, [contractId, serverUrl, publicKey, reads]);
-  useContractSync(contractId, bump);
+  }, [issueId, serverUrl, publicKey, order]);
+  // Caught up after lost events too, and every minute for a reader whose node gets none: this count is no
+  // ballot, and `readBackingNews` asks for it in the same words for every reader, never with the reader's id.
+  useContractSync(isDemoDataMode() ? null : issueId, () => {
+    if (issueId) void readNow(issueId, readBackingNews);
+  }, { catchUp: true });
 
   const write = useCallback(async (act: 'back' | 'stop') => {
-    if (!contractId || !serverUrl || !publicKey) return;
+    if (!issueId || !serverUrl || !publicKey) return;
     setBusy(true);
     try {
-      if (act === 'back') await backMandate(serverUrl, publicKey, contractId, country);
-      else await stopBackingMandate(serverUrl, publicKey, contractId);
+      if (act === 'back') await backMandate(serverUrl, publicKey, issueId, country);
+      else await stopBackingMandate(serverUrl, publicKey, issueId);
       // Read again before the button comes back, so it never shows the old state.
-      await readNow(contractId);
+      await readNow(issueId);
     } finally {
       setBusy(false);
     }
-  }, [contractId, serverUrl, publicKey, country, readNow]);
+  }, [issueId, serverUrl, publicKey, country, readNow]);
 
-  const backing = read && read.id === contractId ? read.value : null;
+  const backing = read && read.id === issueId ? read.value : null;
   return {
     backing,
-    failed: !backing && failedFor === contractId,
+    failed: !backing && failedFor === issueId,
     busy,
     back: useCallback(() => write('back'), [write]),
     stop: useCallback(() => write('stop'), [write]),

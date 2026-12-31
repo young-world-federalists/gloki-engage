@@ -21,6 +21,8 @@ import { readFile } from 'node:fs/promises';
 const TIMEOUT_MS = 20_000;
 const RECHECK_MS = Number(process.env.WATCH_RECHECK_MS ?? 90_000); // a blip is not an outage: look again before telling anyone
 const REMIND_S = 24 * 3600;
+const UPDATE_TROUBLE_S = 3 * 3600; // an updater looks each hour: one bad hour is not told
+const UPDATE_SILENT_S = 24 * 3600; // and one that has said nothing for a day has stopped
 const MARK = (url) => `<!-- watch: ${url} -->`;
 
 const trim = (url) => String(url).replace(/\/+$/, '');
@@ -59,18 +61,43 @@ export async function look(target, fetcher = fetch) {
     problems.push({ code: 'away', text: `does not answer (${r.error})` });
   } else if (!h || typeof h !== 'object') {
     problems.push({ code: `http-${r.status}`, text: r.status === 502 ? 'answers HTTP 502: the web front is up, the box program behind it is not' : `answers HTTP ${r.status}, not the box's own reply` });
+  } else if (h.start === 'failed') {
+    // A box that could not start says why (box.mjs, standIn) and tries again each minute.
+    problems.push({ code: 'start', text: `cannot start: ${String(h.reason ?? 'its log says why')}` });
   } else {
     if (h.node && h.node !== 'ok') problems.push({ code: 'node', text: `cannot reach its node (${h.node})` });
+    // Its ibc client and its node's API version (box.mjs, clientFits): "refused" stops the box at its
+    // next restart, "behind" at a later node upgrade. Both are told while the box still works.
+    if (typeof h.client === 'string' && h.client.startsWith('refused')) problems.push({ code: 'client-refused', text: `will stop at its next restart: ${h.client.replace(/^refused: /, '')}` });
+    else if (typeof h.client === 'string' && h.client.startsWith('behind')) problems.push({ code: 'client-behind', text: `has an ibc client older than its node: ${h.client.replace(/^behind: /, '')}` });
     if (h.beacon && h.beacon !== 'ok') problems.push({ code: 'beacon', text: `its drand daemon is ${h.beacon}: one of the stewards' daemons may be down` });
     if (h.count && h.count !== 'ok') problems.push({ code: 'count', text: 'its last count of a closed vote failed; the reason is in its log' });
+    if (h.ledger && h.ledger !== 'ok') problems.push({ code: 'ledger', text: 'could not put ballots on the ledger when it last tried: they are lost if that lasts until the vote closes' });
+    if (Number(h.dropped) > 0) problems.push({ code: `dropped ${Number(h.dropped)}`, text: `let go of ${Number(h.dropped)} ballot${Number(h.dropped) === 1 ? '' : 's'} that it could not put on the ledger, since it last started (a restart, when no vote is open, sets this back to 0)` });
+    if (Array.isArray(h.set_aside) && h.set_aside.length > 0) problems.push({ code: 'set-aside', text: `could not read ${h.set_aside.length} of its own files when it started and set ${h.set_aside.length === 1 ? 'it' : 'them'} aside; its folder has ${h.set_aside.length === 1 ? 'it' : 'them'}` });
     if (h.pair && h.pair !== 'ok') problems.push({ code: 'pair', text: 'holds sealed ballots it could not pass on to its partner box' });
     for (const [peer, state] of Object.entries(h.peers ?? {})) {
       if (state !== 'ok') problems.push({ code: `peer ${peer} ${state}`, text: `says its partner ${peer} is ${state === 'down' ? 'down' : `${state}: voters' devices cannot use the pair for that vote`}` });
     }
+    // What its updater last did (tools/ballot-box/release/updater.mjs). A release waiting its 48 hours, or for its
+    // partner, is no trouble; one that was rolled back is, and so is one held back by votes for two weeks, one that
+    // goes on failing (`since`: a bad hour passes by itself), and an updater that no longer runs at all.
+    const u = h.update && typeof h.update === 'object' ? h.update : null;
+    if (u?.status === 'rolled back') problems.push({ code: `update-rolled-back ${u.refused ?? ''}`, text: `went back to ${u.version ?? 'its previous release'} by itself: release ${u.refused ?? '?'} did not come up healthy` });
+    const lasts = u && !(Number.isFinite(u.since) && Number.isFinite(u.at) && u.at - u.since < UPDATE_TROUBLE_S);
+    if (u?.status === 'refused' && lasts) problems.push({ code: `update-refused ${u.next ?? ''}`, text: `refused release ${u.next ?? '?'}, which fails its check before it goes in (it is checked again each hour): ${String(u.message ?? 'its log says why').slice(0, 300)}` });
+    if (u?.status === 'error' && lasts) problems.push({ code: 'update-error', text: `cannot update itself: ${String(u.message ?? 'its log says why').slice(0, 300)}` });
+    // A box that was itself off until a moment ago has an old report for good reason.
+    const freshBox = Number.isFinite(h.started_at) && now() - h.started_at < 2 * 3600;
+    if (Number.isFinite(u?.at) && now() - u.at > UPDATE_SILENT_S && !freshBox) problems.push({ code: 'update-silent', text: `has an updater that last ran at ${hhmm(u.at)} and has stopped: new releases do not reach it (on the server: systemctl status gloki-box-update.timer gloki-box-update.service)` });
+    if (Array.isArray(u?.held_back) && u.held_back.length > 0 && u.status !== 'rolled back' && u.status !== 'refused') problems.push({ code: `update-held-back ${u.held_back.join(',')}`, text: `stays on ${u.version ?? 'its release'}: it rolled back release ${u.held_back.join(', ')}, and waits for a later one` });
+    if (u?.status === 'held by votes') problems.push({ code: 'update-held', text: `has not installed release ${u.next ?? '?'} for two weeks because a vote was always running` });
     if (problems.length === 0 && h.ok !== true) problems.push({ code: 'not-ok', text: 'says it is not ok' });
   }
   const serving = h && typeof h.serving === 'number' ? h.serving : null;
-  return { problems, serving, info: serving !== null ? `carries ${serving} ballot contract${serving === 1 ? '' : 's'}` : '' };
+  const version = h && typeof h.version === 'string' ? h.version : null;
+  const info = [serving !== null ? `carries ${serving} ballot contract${serving === 1 ? '' : 's'}` : '', version ? `runs box ${version}` : ''].filter(Boolean).join(', ');
+  return { problems, serving, version, info };
 }
 
 /**
@@ -122,7 +149,7 @@ function whatToDo(target) {
     ];
   }
   return [
-    'On the server: `systemctl status ballot-box`, then `journalctl -u ballot-box -n 50` for the reason. "speaks API version" in the log means the node was upgraded and the box\'s ibc client was not: update `@ouripoupko/ibc` in the box\'s checkout, then restart it.',
+    'On the server: `systemctl status ballot-box`, then `journalctl -u ballot-box -n 50` for the reason. "speaks API version" means the node was upgraded and the box\'s ibc client was not: a newer release cures it. Its updater installs one when no vote is open; by hand, see `tools/ballot-box/release/README.md`.',
     'While a box is down, a secret vote cannot be set up through it, and a ballot cannot go sealed through the pair. Votes already set up stay safe; ballots wait on voters\' devices or go to the other box.',
     'tools/ballot-box/README.md in gloki-engage, section "Keeping it alive", has more.',
   ];

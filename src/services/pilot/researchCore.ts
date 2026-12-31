@@ -133,7 +133,10 @@ export interface Surroundings {
   demo(): boolean;
   /** The signed-in person, so that two people on one device never share anything. */
   person(): string;
+  /** The device's clock, for how long things took. */
   now(): number;
+  /** The vote's clock, for whether voting has closed; `now` when left out. */
+  voteNow?(): number;
   random(count: number): Uint8Array;
   /** Whether this build carries an approved consent text of that version. */
   approved(version: string): boolean;
@@ -304,7 +307,7 @@ export function researchDevice(around: Surroundings) {
     // The page says so, and in the real layer the clock must agree: a record
     // must not leave while results are hidden, even if a page is wrong.
     if (!request.counted) return 'no-result';
-    if (!around.demo() && !(around.now() >= Date.parse(request.voteCloses))) return 'no-result';
+    if (!around.demo() && !((around.voteNow ?? around.now)() >= Date.parse(request.voteCloses))) return 'no-result';
     const { consent, order, asked } = kept(request.ref);
     if (!consent || consent.version !== request.consentVersion) return 'no-consent';
     if (!consent.ballots && !consent.survey) return 'no-consent';

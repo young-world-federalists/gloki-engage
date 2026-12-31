@@ -8,6 +8,7 @@
 // never mix.
 import { isDemoDataMode } from '../dataMode';
 import { currentAgent } from '../ibc';
+import { voteNow } from '../pathway/voteClock';
 import { consentIsApproved, consentText, formLink, type FormLink } from './consentText';
 import { recordAsText, researchDevice, type RecordRefusal, type RecordRequest, type Store } from './researchCore';
 import type {
@@ -42,6 +43,7 @@ const device = researchDevice({
   demo: isDemoDataMode,
   person: () => (isDemoDataMode() ? 'demo' : currentAgent() ?? 'nobody'),
   now: () => Date.now(),
+  voteNow,
   random: (count) => crypto.getRandomValues(new Uint8Array(count)),
   approved: consentIsApproved,
 });

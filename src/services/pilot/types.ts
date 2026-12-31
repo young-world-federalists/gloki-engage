@@ -333,6 +333,13 @@ export interface TwoBallotState {
   status: 'none' | 'open' | 'closed' | 'counted' | 'unusable';
   /** Why it is unusable, in plain words for a log (screens have their own text). */
   reason?: string;
+  /**
+   * `voter-list`: the voter list, as the organizer's server gives it, cannot be
+   * trusted, because it names a voter twice. `voter-unknown`: it holds a paper
+   * of nobody this device knows, which may only mean that its copy of the
+   * community is behind. Screens say which, and never show a number from that list.
+   */
+  cause?: 'voter-list' | 'voter-unknown';
   /** The link, when there is one. */
   link: BallotLink | null;
   /** People on the roll. */
@@ -344,6 +351,8 @@ export interface TwoBallotState {
    * joined after voting opened are always among them. Left out when not known.
    */
   absent?: number;
+  /** Agent ids of the people on the voter list, whichever of their papers it names. Left out when not known. */
+  voters?: string[];
   /** The polls by method; null when status is `none` or `unusable`. */
   approval: PollState | null;
   quadratic: PollState | null;
@@ -383,12 +392,22 @@ export interface SendOptions {
   decidingOnly?: boolean;
 }
 
+/**
+ * Why a ballot did not go in. `closed`: the boxes said that voting had closed
+ * before it did. It never goes again, so nothing may offer that. As far as this
+ * device knows it is not counted; only the ledger can say, because a box may
+ * have taken it at an earlier try. `closed-here`: only this device's clock said
+ * so. It holds no longer than the page reads the vote as closed: once the clock
+ * is put right and the vote is open, the ballot can go.
+ */
+export type SendFailure = 'network' | 'box' | 'refused' | 'closed' | 'closed-here' | 'unknown';
+
 /** How sending ended. Choices stay on the device either way. */
 export interface SendOutcome {
   /** The ballots that reached a box. */
   sent: BallotKind[];
   /** The ballots that did not, with why and a code to paste into a box's page. */
-  failed: { kind: BallotKind; reason: 'network' | 'box' | 'refused' | 'unknown'; pasteCode?: string }[];
+  failed: { kind: BallotKind; reason: SendFailure; pasteCode?: string }[];
   /** Receipts for what was sent. */
   receipts: BallotReceipt[];
 }
@@ -462,6 +481,12 @@ export interface RecountVerdict {
   at?: number;
   /** Ballots this device checked. */
   ballots?: number;
+  /**
+   * How many of them only their voter could open, by hand, and did: this device
+   * cannot see what they say, only that the totals leave room for them. Beside
+   * `matches` a screen must say so. Left out when none.
+   */
+  byHand?: number;
   /** For a log, when it differs or is unavailable. */
   detail?: string;
 }

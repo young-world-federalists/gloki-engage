@@ -11,6 +11,10 @@
 //   context  the earlier steps' rows ("Causes (4) · Show"), IssueSection with `contextRow`
 //   counts   what the five steps' list says of the steps behind (IssueStepCounts)
 //
+// A short issue (docs/SHORT_PATHWAY.md) names its causes at the Problem step, under the
+// people it matters to, and has no Causes step: `stage` is 'proposals' while its contract
+// stands at `discussion`.
+//
 // A slot left empty renders nothing. The page renders the frame, the h1, the
 // byline, the problem text, the steps, the status region and "About this issue".
 //
@@ -32,7 +36,7 @@ import AddToCalendar from '../../components/initiative/AddToCalendar';
 import EditIssueSheet from '../../components/initiative/EditIssueSheet';
 import CausesSection, { CauseSortControl, type CauseCounts } from '../../components/initiative/CausesSection';
 import SolutionsSection from '../../components/initiative/SolutionsSection';
-import MandateSection, { MANDATE_BACKING_ID } from '../../components/initiative/MandateSection';
+import MandateSection, { MANDATE_BACKING_ID, type ResultAnswer } from '../../components/initiative/MandateSection';
 import SecretVoteChoice, { type SecretChoiceState } from '../../components/initiative/SecretVoteChoice';
 import { VoteSendSlot } from '../../components/initiative/VoteBar';
 import ProblemEngage from '../../components/initiative/stages/ProblemEngage';
@@ -40,7 +44,7 @@ import VoteEngage from '../../components/initiative/stages/VoteEngage';
 import { NowNextBox, ShareMessageButton, type BoxFacts } from '../../components/initiative/nowNext';
 import { useJoinPath } from '../../components/initiative/nowNext/join';
 import { useIssueLink } from '../../components/initiative/nowNext/shareBasics';
-import { useVotePlan } from '../../components/collaboration/flows/voting/QVFlow.plan';
+import { usePast, useVotePlan } from '../../components/collaboration/flows/voting/QVFlow.plan';
 import type { ProblemAnswer } from '../../components/collaboration/flows/voting/ProblemVoteFlow';
 import { useI18n } from '../../i18n';
 import { useAppSelector } from '../../store/hooks';
@@ -51,7 +55,12 @@ import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import type { CommunityTrust } from '../../hooks/useCommunityTrust';
 import type { LiveIssueSnapshot } from '../../hooks/useIssueSnapshot';
 import { isDemoDataMode } from '../../services/dataMode';
+import { draftForms, hasText, readDraft } from '../../services/drafts';
+import { keptWords, type KeptSolution } from '../../services/pathway/solutionDraft';
+import type { Timetable } from '../../services/pathway/shortPath';
 import type { MandateRecord } from '../../services/pathway/mandateRecord';
+import type { ShareClose } from '../../services/pathway/messages';
+import { pathwayFormat } from '../../services/pathway/progressMessages';
 import type { CauseSort } from '../../utils/causes';
 import type { ActionId, ProgressInput, Step } from '../../types/pathway';
 import styles from './IssuePage.module.scss';
@@ -63,8 +72,13 @@ export interface IssueSlotContext {
   /** Where the issue is kept: the node and agent its reads go to (from the community's list when it has one). */
   host: string;
   agent: string;
-  /** The step the page shows: the snapshot's `shownStage`, held until the person chooses to see a new one. */
+  /**
+   * The step the page shows: the snapshot's `shownStage`, held until the person chooses to see a
+   * new one. A short issue at the contract's `discussion` reads 'proposals' (`pathStage`).
+   */
   stage: Step;
+  /** The issue's timetable when it follows the short pathway; null for the five steps. */
+  short: Timetable | null;
   /** The page's own snapshot (`useIssueSnapshot(issueId, { page: true })`); pass it on, do not ask for another. */
   snapshot: LiveIssueSnapshot;
   /** The reader is on the community's member list; null while that list is read (and for a reader who does not hold the community: false). */
@@ -80,6 +94,8 @@ export interface IssueSlotContext {
   composerOpened: () => void;
   /** The page's reading of the community's rules (one `useCommunityTrust`, so no second read of them). */
   trust: CommunityTrust;
+  /** The page's "Share this issue". */
+  share: () => Promise<void>;
 }
 
 export interface IssueSlots {
@@ -119,13 +135,14 @@ function land(id: string, control = false): void {
 
 /** The slots' contents. A hook, so a slot may read what it needs (a count, a list) through its own hooks. */
 export function useIssueSlots(context: IssueSlotContext): IssueSlots {
-  const { issueId, communityId, host, agent, stage, snapshot, isMember, holdsCommunity, membersOnly, openComposer, composerOpened, trust, communityName: pageName } = context;
-  const { t } = useI18n();
+  const { issueId, communityId, host, agent, stage, short, snapshot, isMember, holdsCommunity, membersOnly, openComposer, composerOpened, trust, share, communityName: pageName } = context;
+  const { t, locale } = useI18n();
   const navigate = useNavigate();
   const demoLink = useDemoLink();
   // Every "Join" on the page goes here: the box's, the ballot's, the Causes and Solutions notes'.
   const joinTo = useJoinPath(communityId, holdsCommunity);
-  const ready = snapshot.loadState === 'ready';
+  // As the page: before the properties are read it shows no section, and the address keeps its "add".
+  const ready = snapshot.loadState === 'ready' && snapshot.propertiesKnown;
   const liveStage = ready ? snapshot.liveStage : undefined;
   const members = useAppSelector((s) => s.communities.communityMembers[communityId]);
   const activeCount = useAppSelector((s) => s.communities.communityActiveMembers[communityId]);
@@ -150,6 +167,10 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
   const [problem, setProblem] = useState<ProblemAnswer | null>(null);
   const [secretFacts, setSecretFacts] = useState<BoxFacts | null>(null);
   const [record, setRecord] = useState<MandateRecord | null>(null);
+  const [counting, setCounting] = useState(false);
+  // Hearts the reader left on an open ballot: kept while this page is open, for the Result it turns to.
+  const [unsentHearts, setUnsentHearts] = useState(false);
+  const [answer, setAnswer] = useState<ResultAnswer | null>(null);
   const [known, setKnown] = useState<KnownCounts>(NO_COUNTS);
   const learn = useCallback((next: Partial<KnownCounts>) => {
     setKnown((was) => {
@@ -234,6 +255,19 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
     if (ready && openComposer) composerOpened();
   }, [ready, openComposer, composerOpened]);
 
+  // Once solutions open, the causes are a closed row; once the vote starts, the solutions too. Someone who
+  // was writing in one finds it: the row opens (the text itself is kept in the tab, CausesSection, SolutionsBoard).
+  const [solutionsOpen, setSolutionsOpen] = useState(false);
+  const [causesAt, setCausesAt] = useState<Step | null>(null);
+  if (ready && causesAt !== stage) {
+    setCausesAt(stage);
+    const keepsWords = hasText(readDraft(issueId, 'cause')) || draftForms(issueId, 'reply.').length > 0;
+    if ((stage === 'proposals' || stage === 'vote') && keepsWords) setCausesOpen(true);
+    const solution = readDraft<KeptSolution>(issueId, 'solution');
+    const keepsSolution = (!!solution && keptWords(solution) !== '') || draftForms(issueId, 'effects.').length > 0;
+    if (stage === 'vote' && keepsSolution) setSolutionsOpen(true);
+  }
+
   // A member the step's rule keeps out (it asks for verified people): "Get verified" in place of the
   // step's action, as the step's own gate says. Not while the rules or the verification list are read.
   const stepRule = trust.isReady ? trust.ruleFor(stage) : null;
@@ -262,9 +296,10 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
     const page: BoxFacts = { member: isMember, communityName: pageName };
     if (stage === 'problem') return problem ? { ...page, seconded: problem.mine } : page;
     if (stage === 'vote') return secretFacts ? { ...page, ...secretFacts } : page;
-    if (stage === 'mandate' && record) return { ...page, outcome: record.outcome === 'none' ? 'empty' : record.outcome };
+    if (stage === 'mandate' && counting) return { ...page, counting };
+    if (stage === 'mandate' && record) return { ...page, ...answer, outcome: record.outcome === 'none' ? 'empty' : record.outcome };
     return page;
-  }, [stage, problem, secretFacts, record, isMember, pageName]);
+  }, [stage, problem, secretFacts, record, counting, answer, isMember, pageName]);
 
   const box = (
     <>
@@ -280,6 +315,7 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
         secretReady={secretChoice ? secretChoice.status === 'ready' : undefined}
         extra={stage === 'vote' ? <VoteSendSlot className={styles.sendSlot} /> : undefined}
         onCounts={onBoxCounts}
+        onShare={share}
       />
       {stage === 'problem' && <EditIssueSheet open={editing} onClose={closeEdit} issueId={issueId} />}
     </>
@@ -315,11 +351,54 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
   // The byline already says when it started.
   const factsSlot = <IssueFacts issueId={issueId} showStarted={false} />;
 
-  const secondedHeading = t('pathway.issue.secondedHeading', 'Who seconded it');
-  const causesHeading = t('stage.discussion', 'Causes');
+  // Steps that need other people: a member asks them from their own phone (the share sheet,
+  // WhatsApp or a copy). Gloki sends nothing. "Ask someone to back it" is the Solutions board's.
+  const askSeconders = useCallback(
+    (missing: number) => (
+      <ShareMessageButton
+        kind="askSeconders"
+        issueId={issueId}
+        communityId={communityId}
+        stage="problem"
+        missing={missing}
+        {...(short ? { label: t('council.p.page.askMatters', 'Ask others if it matters to them') } : {})}
+      />
+    ),
+    [issueId, communityId, short, t],
+  );
+  // The Vote: any member, voted or not, while it is open (a secret vote's card never tells the two
+  // apart, so neither does this). The message names the closing time and the turnout the box shows.
+  // `voteCloses` is a time that ends voting (a fixed or secret close); a planned close does not.
+  const closedByTime = usePast(voteCloses);
+  // A vote chosen to be secret and not set up yet takes no ballots: nobody is asked to vote in it.
+  const voteOpen = liveStage === 'vote' && !secretFacts?.closed && !closedByTime && !(votePlan.secretSaid && !secretFacts);
+  const shareClose = useMemo<ShareClose | null>(
+    () => (voteCloses ? { kind: 'fixed', date: pathwayFormat(locale, (s) => t(`stage.${s}`)).time(voteCloses) } : null),
+    [voteCloses, locale, t],
+  );
+  const remindVoters = stage === 'vote' && voteOpen && isMember === true ? (
+    <div className={styles.askOthers}>
+      <ShareMessageButton
+        kind="remindPeople"
+        issueId={issueId}
+        communityId={communityId}
+        stage="vote"
+        close={shareClose}
+        turnout={known.voted ? { voted: known.voted.voters, of: known.voted.couldVote } : null}
+        label={t('pathway.nowNext.askVoters', 'Ask others to vote')}
+      />
+    </div>
+  ) : null;
+
+  const secondedHeading = short ? t('council.p.page.mattersTo', 'Who it matters to') : t('pathway.issue.secondedHeading', 'Who seconded it');
+  const causesHeading = short ? t('council.p.page.causesHeading', 'What causes it?') : t('stage.discussion', 'Causes');
+  const starterId = roles?.author || snapshot.details?.author || '';
+  const shortProblem = useMemo(() => (short ? { starterId } : null), [short, starterId]);
   const solutionsHeading = t('stage.proposals', 'Solutions');
   const seconded = snapshot.tally?.up ?? null;
 
+  // The step's own section holds the causes: the Causes step, or a short issue's Problem.
+  const causesInStep = stage === 'discussion' || (!!short && stage === 'problem');
   const causes = (
     <CausesSection
       issueId={issueId}
@@ -327,7 +406,8 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
       stage={stage}
       liveStage={liveStage}
       addSignal={addCause || undefined}
-      sort={stage === 'discussion' ? causeSort : undefined}
+      sort={causesInStep ? causeSort : undefined}
+      short={!!short}
       onCounts={onCauseCounts}
       onWrote={demoWrote}
       member={isMember}
@@ -349,10 +429,26 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
     />
   );
 
+  const causesStep = (
+    <IssueSection
+      id="causes"
+      heading={causesHeading}
+      count={known.causes ?? undefined}
+      right={(known.causes ?? 0) >= 2 ? <CauseSortControl inRow sort={causeSort} onChange={setCauseSort} /> : undefined}
+    >
+      {short && liveStage !== 'vote' && liveStage !== 'mandate' && (
+        <p className={styles.causesNote}>
+          {t('council.p.page.causesNote', 'Agree with the causes that matter most. Each solution will say which cause it answers.')}
+        </p>
+      )}
+      {causes}
+    </IssueSection>
+  );
+
   let stageSlot: ReactNode;
   switch (stage) {
-    case 'problem':
-      stageSlot = (
+    case 'problem': {
+      const seconds = (
         <IssueSection id="problem" heading={secondedHeading}>
           <ProblemEngage
             initiativeId={issueId}
@@ -362,21 +458,16 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
             answerInBox
             onAnswer={setProblem}
             onWrote={demoWrote}
+            askOthers={askSeconders}
+            short={shortProblem}
           />
         </IssueSection>
       );
+      stageSlot = short ? <div className={styles.twoSections}>{seconds}{causesStep}</div> : seconds;
       break;
+    }
     case 'discussion':
-      stageSlot = (
-        <IssueSection
-          id="causes"
-          heading={causesHeading}
-          count={known.causes ?? undefined}
-          right={(known.causes ?? 0) >= 2 ? <CauseSortControl inRow sort={causeSort} onChange={setCauseSort} /> : undefined}
-        >
-          {causes}
-        </IssueSection>
-      );
+      stageSlot = causesStep;
       break;
     case 'proposals':
       // "Main causes" is the board's own, at its top.
@@ -397,15 +488,17 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
             communityName={communityName || pageName}
             onSecretFacts={setSecretFacts}
             onDemoWrote={demoWrote}
+            onUnsentHearts={setUnsentHearts}
           />
           {voteCloses && (
             <AddToCalendar issueId={issueId} closesAt={voteCloses} title={snapshot.details?.title ?? ''} link={issueLink} membersOnly={membersOnly} />
           )}
+          {remindVoters}
         </IssueSection>
       );
       break;
     default:
-      stageSlot = <MandateSection issueId={issueId} communityId={communityId} onRecord={setRecord} />;
+      stageSlot = <MandateSection issueId={issueId} communityId={communityId} onRecord={setRecord} onCounting={setCounting} onAnswer={setAnswer} unsentHearts={unsentHearts} />;
   }
 
   // The earlier steps, each a row that opens its list in place (read only once its step closed).
@@ -414,7 +507,7 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
     rows.push(
       <IssueSection key="problem" id="problem" contextRow heading={secondedHeading} count={seconded ?? undefined}>
         {/* Who seconded it and the rule; no buttons on a closed step. */}
-        <ProblemEngage initiativeId={issueId} communityId={communityId} communityMemberCount={activeMembers} closed answerInBox />
+        <ProblemEngage initiativeId={issueId} communityId={communityId} communityMemberCount={activeMembers} closed answerInBox short={shortProblem} />
       </IssueSection>,
     );
   }
@@ -435,7 +528,15 @@ export function useIssueSlots(context: IssueSlotContext): IssueSlots {
   }
   if (stage === 'vote' || stage === 'mandate') {
     rows.push(
-      <IssueSection key="solutions" id="solutions" contextRow heading={solutionsHeading} count={known.solutions ?? undefined}>
+      <IssueSection
+        key="solutions"
+        id="solutions"
+        contextRow
+        heading={solutionsHeading}
+        count={known.solutions ?? undefined}
+        open={solutionsOpen}
+        onToggle={() => setSolutionsOpen((was) => !was)}
+      >
         {solutions}
       </IssueSection>,
     );

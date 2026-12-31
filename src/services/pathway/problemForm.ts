@@ -8,6 +8,10 @@
 //   ("Second it" or "Not for me"): nobody seconds one text and finds another.
 // - Seconders are named; "Not for me" never is.
 
+import { sourceProblem, webAddress } from '../../utils/sources.ts';
+
+export { webAddress };
+
 /** The title becomes the mandate's title: one line. The counter shows from 100. */
 export const TITLE_LIMIT = 120;
 export const TITLE_COUNTER_FROM = 100;
@@ -38,32 +42,10 @@ export interface ProblemText {
 export interface ProblemCheck {
   /** Required fields left empty, in the form's order. */
   missing: ('title' | 'text')[];
-  /** Indexes of `sources` boxes whose words are not a web address. */
+  /** Indexes of `sources` boxes whose words are not a web address, or too long a one. */
   badSources: number[];
   /** What to send, when nothing is missing or wrong. */
   value: ProblemText | null;
-}
-
-const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
-
-/**
- * A link as typed, as a web address: "https://" is added when it names no
- * scheme. Null when it is not one: only http and https, a host with a dot in
- * it (or localhost), no spaces.
- */
-export function webAddress(typed: string): string | null {
-  const trimmed = typed.trim();
-  if (!trimmed || /\s/.test(trimmed)) return null;
-  const withScheme = SCHEME.test(trimmed) && !/^[^/:]+:\d/.test(trimmed) ? trimmed : `https://${trimmed}`;
-  try {
-    const url = new URL(withScheme);
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
-    const host = url.hostname;
-    if (!host || (host !== 'localhost' && !host.includes('.')) || host.startsWith('.') || host.endsWith('.')) return null;
-    return url.toString();
-  } catch {
-    return null;
-  }
 }
 
 /** The form checked: what is missing, which links are wrong, and what to send. */
@@ -78,7 +60,7 @@ export function checkProblem(form: ProblemFormValue): ProblemCheck {
   form.sources.forEach((typed, i) => {
     if (!typed.trim()) return;
     const url = webAddress(typed);
-    if (!url) badSources.push(i);
+    if (!url || sourceProblem(typed)) badSources.push(i);
     else if (!links.includes(url)) links.push(url);
   });
   const countries = [...new Set(form.countries.filter((c) => typeof c === 'string' && c))];

@@ -24,13 +24,16 @@
 // `plannedUntil` is the plan's date only when the plan's step is the issue's
 // step; `vote.lastChange.by` is shown as given, so pass a name.
 //
+// A short issue (`input.short`, services/pathway/shortPath.ts) has its own Problem and
+// Solutions (`shortContent`); everything after them is the same for every issue.
+//
 // A view has at most four parts for anyone who does not move the issue on:
 // heading, `you`, `action`, and the status part (`status`, then `verifyLine`
 // in the same block, with a "Get verified" text button after it).
 import type { ActionId, AuthorTool, Msg, ProgressInput, ProgressView } from '../../types/pathway';
-import { BOX, MOVING, VOTERS, englishFormat, type PathwayFormat } from './progressMessages.ts';
+import { BOX, MOVING, SHORT, VOTERS, englishFormat, type PathwayFormat } from './progressMessages.ts';
 import { CO_AUTHORS, coAuthorsOn } from './decisions.ts';
-import { everyoneVoted, isPast, moveRefusal, nextMove, nextStep, voteClosedNow } from './moveEffects.ts';
+import { everyoneVoted, isPast, moveRefusal, nextMove, nextStep, secondsMissing, voteClosedNow } from './moveEffects.ts';
 
 interface StepContent {
   heading: Msg;
@@ -57,7 +60,69 @@ function planLines(input: ProgressInput, format: PathwayFormat, nextName: string
     : { next: BOX.nextPlanned(nextName, date, input.movers), moverNext: [BOX.planned(date)], past };
 }
 
+/** A short issue's Problem and Solutions. Its Vote and its result are everyone's: null. */
+function shortContent(input: ProgressInput, format: PathwayFormat): StepContent | null {
+  const { short, counts, me, person } = input;
+  if (!short) return null;
+  const by = short.moversOr;
+
+  if (input.stage === 'problem') {
+    // No members counted: no count, as in a five-step issue, and nothing said about how many agree.
+    const known = counts.members > 0;
+    const met = known && secondsMissing(input) === 0;
+    const alone = known && counts.needed === 0;
+    const starter = person === 'author' ? 'you' : short.starter;
+    const date = format.time(short.timetable.agreeBy);
+    const past = isPast(short.timetable.agreeBy, input.now);
+    const tooFew = past && known && !met;
+    return {
+      heading: SHORT.matterHeading(),
+      you: me.seconded === 'up' ? SHORT.matterYouUp() : me.seconded === 'down' ? BOX.problemYouNotForMe() : SHORT.matterYou(),
+      action: 'second',
+      count: !known
+        ? []
+        // "You are the only member" is true only for whoever is one.
+        : alone && person !== 'nonMember' && person !== 'organisation'
+          ? [SHORT.matterAlone()]
+          : [met ? SHORT.mattersMet(counts.seconds, starter) : SHORT.matters(counts.seconds, counts.needed, starter)],
+      next: met ? [past ? SHORT.waitOpen(by) : SHORT.nextOpens(by, date)] : tooFew ? [SHORT.stillOpen(date)] : past ? [] : [SHORT.nextIfAgreed(date)],
+      moverNext: tooFew ? [SHORT.agreeByWas(date)] : [],
+      ready: met && past,
+    };
+  }
+
+  if (input.stage === 'proposals') {
+    const date = format.time(short.timetable.solutionsUntil);
+    const past = isPast(short.timetable.solutionsUntil, input.now);
+    return {
+      ...solutionsContent(input),
+      next: [past ? SHORT.waitVote(by) : SHORT.boxVoteFrom(by, date)],
+      moverNext: short.opening ? [SHORT.halfOpen()] : past ? [SHORT.voteCould(date)] : [],
+      ready: past,
+    };
+  }
+  return null;
+}
+
+/** What Solutions asks and counts, the same for every issue. */
+function solutionsContent({ counts, rules }: ProgressInput): Pick<StepContent, 'heading' | 'you' | 'action' | 'count'> {
+  const count: Msg[] = [];
+  if (counts.solutions !== null) count.push(BOX.solutionsCount(counts.solutions));
+  if (rules.needsBacker && counts.onBallot !== null) count.push(BOX.onBallot(counts.onBallot));
+  return {
+    heading: BOX.solutionsHeading(),
+    you: rules.needsBacker ? BOX.solutionsYouBallot() : BOX.solutionsYou(),
+    action: 'addSolution',
+    count,
+  };
+}
+
+/** A vote chosen to be secret whose ballot no author has set up: nobody can have voted. */
+const neverSetUp = ({ vote }: ProgressInput): boolean => vote.mode === 'secret' && vote.listMade === false;
+
 function stepContent(input: ProgressInput, format: PathwayFormat): StepContent {
+  const short = shortContent(input, format);
+  if (short) return short;
   const { counts, vote, rules, me } = input;
   const mover = input.movers;
   const next = nextStep(input.stage);
@@ -94,14 +159,8 @@ function stepContent(input: ProgressInput, format: PathwayFormat): StepContent {
 
     case 'proposals': {
       const plan = planLines(input, format, nextName);
-      const count: Msg[] = [];
-      if (counts.solutions !== null) count.push(BOX.solutionsCount(counts.solutions));
-      if (rules.needsBacker && counts.onBallot !== null) count.push(BOX.onBallot(counts.onBallot));
       return {
-        heading: BOX.solutionsHeading(),
-        you: rules.needsBacker ? BOX.solutionsYouBallot() : BOX.solutionsYou(),
-        action: 'addSolution',
-        count,
+        ...solutionsContent(input),
         next: [plan.next, BOX.solutionsThenClosed()],
         moverNext: plan.moverNext,
         ready: plan.past,
@@ -109,6 +168,10 @@ function stepContent(input: ProgressInput, format: PathwayFormat): StepContent {
     }
 
     case 'vote': {
+      if (neverSetUp(input)) {
+        const lines = isPast(vote.closesAt, input.now) ? [BOX.voteNeverSetUp(), BOX.voteSetUpAgain()] : [BOX.voteSetUpWaits()];
+        return { heading: BOX.voteHeading(), you: null, action: null, count: [], next: lines, moverNext: lines.slice(0, 1), ready: false };
+      }
       const secret = vote.mode === 'secret';
       const closed = voteClosedNow(input);
       const when = vote.closesAt ? format.time(vote.closesAt) : null;
@@ -135,13 +198,15 @@ function stepContent(input: ProgressInput, format: PathwayFormat): StepContent {
       const moverNext: Msg[] = [];
       if (secret) {
         if (when) moverNext.push(closed ? BOX.voteClosed(when) : BOX.voteCloses(when));
-        if (vote.counted && when) nextLines.push(BOX.voteFixedPast(when, mover));
+        // With no plan this app can read, nothing turns the page at the close: a mover publishes the result.
+        const byItself = vote.close !== 'none';
+        if (vote.counted && when && byItself) nextLines.push(BOX.voteFixedPast(when));
         else {
           if (when) nextLines.push(closed ? BOX.voteClosed(when) : BOX.voteCloses(when));
-          nextLines.push(BOX.voteAfterCount(mover));
+          nextLines.push(byItself ? BOX.voteAfterCount() : BOX.votePublishAfterCount(mover));
         }
       } else if (vote.close === 'fixed' && when) {
-        nextLines.push(closed ? BOX.voteFixedPast(when, mover) : BOX.voteFixed(when, mover));
+        nextLines.push(closed ? BOX.voteFixedPast(when) : BOX.voteFixed(when));
         moverNext.push(closed ? BOX.voteClosed(when) : BOX.voteCloses(when));
         if (vote.lastChange) {
           const moved = BOX.closeMoved(format.time(vote.lastChange.closesAt), vote.lastChange.by);
@@ -156,16 +221,23 @@ function stepContent(input: ProgressInput, format: PathwayFormat): StepContent {
         moverNext.push(BOX.voteNoCloseSet());
       }
 
+      // Ready for a mover: a vote that closes at a kept time needs nobody once it has closed (its
+      // result shows by itself), so members are not asked to remind anyone then.
       const ready = secret
-        ? vote.counted
-        : closed || everyoneVoted(input) || (vote.close === 'advisory' && isPast(vote.closesAt, input.now));
+        ? false
+        : vote.close === 'fixed' && vote.closesAt
+          ? !closed && everyoneVoted(input)
+          : closed || everyoneVoted(input) || (vote.close === 'advisory' && isPast(vote.closesAt, input.now));
       return { heading: BOX.voteHeading(), you, action, count, next: nextLines, moverNext, ready };
     }
 
     default: {
       // The Mandate: the last step.
-      const status = vote.outcome === 'winner' ? BOX.mandateStatus() : vote.outcome ? BOX.mandateStatusNone() : BOX.lastStep();
+      const status = vote.outcome === 'winner' ? BOX.mandateStatus() : vote.outcome ? BOX.mandateStatusNone() : vote.counting ? BOX.voteAfterCount() : BOX.lastStep();
       const base = { count: [], next: [status], moverNext: [status], ready: false };
+      if (vote.outcome === 'winner' && me.agreed) {
+        return { ...base, heading: BOX.mandateHeading(), you: BOX.mandateAgreed(), action: me.pledged === false ? 'pledge' : null };
+      }
       if (vote.outcome === 'winner') return { ...base, heading: BOX.mandateHeading(), you: BOX.mandateYou(), action: 'backMandate' };
       const noWinner = vote.outcome === 'tied' || vote.outcome === 'empty';
       return {
@@ -178,18 +250,39 @@ function stepContent(input: ProgressInput, format: PathwayFormat): StepContent {
   }
 }
 
+/**
+ * The view while the page still shows a step the issue has left ("Show {stage}" waits above it): what is
+ * true so far stays, and nothing of the old step is asked, announced or offered any more.
+ */
+export function leftStepView(view: ProgressView): ProgressView {
+  const stays = view.action === null || view.action === 'join' || view.action === 'getVerified';
+  return {
+    ...view,
+    you: stays ? view.you : null,
+    action: stays ? view.action : null,
+    status: view.facts,
+    remind: false,
+    authorRow: view.authorRow ? { ...view.authorRow, move: null, disabledReason: null } : null,
+  };
+}
+
 /** The "More for authors" sheet's entries at this step, in order. */
 function authorTools(input: ProgressInput, coAuthors: 'A' | 'B' | 'C'): AuthorTool[] {
   const tools: AuthorTool[] = [];
   const { stage, vote } = input;
-  if (stage === 'discussion' || stage === 'proposals') tools.push('planDate');
+  if (input.short) {
+    // One date per step, in the timetable; a short issue has no other plan.
+    if (stage === 'problem' || stage === 'proposals') tools.push('moveDate');
+  } else if (stage === 'discussion' || stage === 'proposals') tools.push('planDate');
   if (stage === 'vote' && vote.mode !== 'secret' && vote.close === 'fixed' && !voteClosedNow(input)) tools.push('changeClose');
   // Edit only until someone other than an author has answered: W1-F's sheet keeps that rule.
   if (stage === 'problem') tools.push('editProblem');
   // At the Mandate too (council e4, 26 Dec 2026; Eston has not been asked yet, one line to take back): whoever is added can post news on the
   // result, so it does not stop when its starter moves on. The contract has always allowed it (`add_co_author`).
-  if (input.person === 'author' && coAuthorsOn(coAuthors)) tools.push('addMover');
-  tools.push('tellMembers');
+  // The starter adds, whether or not they may vote: from the Vote on an unverified starter reads as 'unverified'
+  // (or 'notOnList', or an organisation). A co-author can read so too: `usableTools` leaves the tool to the starter.
+  if (input.isMover && input.person !== 'member' && coAuthorsOn(coAuthors)) tools.push('addMover');
+  if (stage !== 'mandate' || vote.outcome) tools.push('tellMembers');
   return tools;
 }
 
@@ -253,13 +346,23 @@ export function progress(
     ? {
         sentence:
           stage === 'mandate'
-            ? BOX.tellResult()
-            : input.otherMovers
+            // While the ballots are being opened, or the count was not read, there is no result to tell.
+            ? vote.outcome ? BOX.tellResult() : null
+            : stage === 'vote' && !move
+              ? neverSetUp(input) ? BOX.voteSetUpHere() : BOX.resultByItself()
+              // An open vote with a kept closing time ends by itself too: the refusal or the status names the time.
+              : stage === 'vote' && vote.close === 'fixed' && vote.closesAt
+              ? null
+              : input.otherMovers
               ? MOVING.youAndOthersMove(input.otherMovers)
               : MOVING.youMove(),
         move,
         disabledReason: move ? moveRefusal(move, input, {}, format) : null,
         more: authorTools(input, coAuthors),
+        // Only a short issue's row carries the field: a five-step issue's view stays as it was.
+        ...(input.short
+          ? { offerCoAuthor: stage === 'problem' && person === 'author' && !input.otherMovers && coAuthorsOn(coAuthors) ? SHORT.coAuthorWhy() : null }
+          : {}),
       }
     : null;
 
@@ -269,6 +372,7 @@ export function progress(
     action,
     // The author row replaces "who starts it next" for the people who move it on.
     status: [...content.count, ...(mover ? content.moverNext : content.next)],
+    facts: content.count,
     remind: !mover && person !== 'nonMember' && person !== 'organisation' && content.ready,
     verifyLine,
     authorRow,

@@ -12,6 +12,7 @@ import { stepOf } from '../components/initiative/IssueCard.facts';
 import { useOldIssueLinks, type IssueLinkTarget } from '../components/initiative/IssueCard.links';
 import { useFeedReturn } from '../components/initiative/IssueCard.scroll';
 import { useT } from '../i18n';
+import { focusMain } from '../utils/focusMain';
 import { getHintSeen, markHintSeen } from '../components/onboarding/welcomeHints';
 import styles from './StageFeedView.module.scss';
 import cs from './Container.module.scss';
@@ -27,13 +28,13 @@ const STAGE_CONFIG: Record<string, { label: string; icon: React.ComponentType<{ 
   discussion: { label: 'Causes', icon: MessageCircle },
   proposals: { label: 'Solutions', icon: Lightbulb },
   vote: { label: 'Vote', icon: Vote },
-  mandate: { label: 'Mandate', icon: ScrollText },
+  mandate: { label: 'Results', icon: ScrollText },
 };
 
 // The per-stage intro, rendered as the header subtitle (S23 — formerly a blue
 // info card floating below an eyebrowed title).
 const STAGE_SUBTITLES: Record<string, { key: string; fallback: string }> = {
-  problem: { key: 'pathway.feed.problemInfo', fallback: 'A problem can move on once at least half of its community’s members have seconded it.' },
+  problem: { key: 'council.p.feed.problemInfo', fallback: 'Members say which problems matter to them and what causes them.' },
   proposals: { key: 'pathway.feed.proposalsInfo', fallback: 'Add solutions and back the ones you support. The person who started the issue starts the vote.' },
   vote: { key: 'stagefeed.vote.info', fallback: 'Give hearts to the solutions you support.' },
   mandate: { key: 'stagefeed.mandate.info', fallback: 'Results of votes in communities.' },
@@ -42,6 +43,7 @@ const STAGE_SUBTITLES: Record<string, { key: string; fallback: string }> = {
 /** The four stages the Issues page shows, in the pathway's order (Causes list under Problem). */
 const BROWSE_STAGES = ['problem', 'proposals', 'vote', 'mandate'] as const;
 type BrowseStage = (typeof BROWSE_STAGES)[number];
+const isBrowseStage = (id: string): id is BrowseStage => (BROWSE_STAGES as readonly string[]).includes(id);
 
 const StageFeedView: React.FC = () => {
   const { stageId } = useParams<{ stageId: string }>();
@@ -55,13 +57,14 @@ const StageFeedView: React.FC = () => {
 
   // Cross-community aggregation + per-initiative stage resolution lives in one
   // shared hook (also powers the cross-community Home).
-  const { initiatives, isLoading, hasError, retry } = useAllInitiatives();
+  const { initiatives, isLoading, hasError, notLoaded, isRetrying, retry } = useAllInitiatives();
 
   // Filter initiatives to the current stage (excludes unresolved / _unknown).
   // Discussion-stage initiatives surface in the Problem feed (Eston,
   // 2026-07-04) — discussion has no feed of its own, and without this they'd
   // vanish from stage browsing for the whole phase. Their card's step line says
-  // "Causes · step 2 of 5".
+  // "Causes · step 2 of 5". A short issue has no Causes step: the hook already
+  // gives its `discussion` as Solutions, so it lists there.
   const stageInitiatives = useMemo(
     () =>
       initiatives.filter(
@@ -91,25 +94,25 @@ const StageFeedView: React.FC = () => {
   useOldIssueLinks(linkTarget, !isLoading);
   // A spinner only on the first load: once cards show, a later read (a new
   // issue whose stage is not read yet) leaves them in place.
-  const showLoading = isLoading && stageInitiatives.length === 0;
+  const showLoading = isRetrying || (isLoading && stageInitiatives.length === 0);
   // Back from an issue lands on its card, where it was on the screen.
   useFeedReturn(!showLoading);
 
   // No sample fallback here — once loading is done, a stage with no real
   // initiatives just shows the empty state below, never mockup content.
-  const isEmpty = stageInitiatives.length === 0 && !isLoading;
+  const isEmpty = stageInitiatives.length === 0 && !isLoading && !isRetrying;
 
   const StageIcon = config.icon;
 
   // The main bar's Issues tab comes back to the stage shown last.
   useEffect(() => {
-    rememberIssuesStage(stage);
+    if (isBrowseStage(stage)) rememberIssuesStage(stage);
   }, [stage]);
 
   // Discussion is no longer a browse stage (Unit 5) — it lives only as a
   // per-post thread reached via "Discuss this". Any old /stage/discussion link
-  // lands on the Problem feed. Placed after all hooks to keep their order stable.
-  if (stageId === 'discussion') {
+  // lands on the Problem feed, and so does an address that names no stage. Placed after all hooks to keep their order stable.
+  if (!isBrowseStage(stage)) {
     return <Navigate to="/stage/problem" replace />;
   }
 
@@ -136,12 +139,12 @@ const StageFeedView: React.FC = () => {
           <Banner
             tone="info"
             title={t('howGloki.pointer.title', 'How Gloki works')}
-            onDismiss={() => { markHintSeen('stageFeedIntro'); setShowStageIntro(false); }}
+            onDismiss={() => { markHintSeen('stageFeedIntro'); setShowStageIntro(false); requestAnimationFrame(focusMain); }}
             dismissLabel={t('common.dismiss', 'Dismiss')}
           >
             {t(
               'howGloki.pointer.body',
-              'Every issue moves from a problem and its causes to solutions, a vote and a mandate. This page shows the ones at {stage}.',
+              'Every issue moves from a problem and its causes to solutions, a vote and a result. This page shows the ones at {stage}.',
               { stage: t(`nav.${stage}`, config.label) },
             )}
           </Banner>
@@ -154,10 +157,12 @@ const StageFeedView: React.FC = () => {
           </div>
         )}
 
-        {hasError && !isLoading && (
+        {hasError && !isLoading && !isRetrying && (
           <ErrorState
             compact
-            title={t('feed.loadFailed', 'Some communities did not load.')}
+            title={notLoaded === 'issues'
+              ? t('council.h.home.issuesNotLoaded', 'Some issues did not load.')
+              : t('feed.loadFailed', 'Some communities did not load.')}
             onRetry={retry}
           />
         )}
@@ -183,6 +188,7 @@ const StageFeedView: React.FC = () => {
               title={item.title}
               text={item.description ?? ''}
               stage={step}
+              short={item.short}
               communityName={item.communityName}
               meta={item.authorName ?? ''}
               createdAt={item.createdAt}

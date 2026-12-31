@@ -169,7 +169,9 @@ export function approvalWrite(contractId: string, method: IMethod, caller: strin
       const sources = normalizeSources(method.values?.sources);
       // S35 (D5, F2): id of the cause (root comment) this solution addresses.
       // Immutable once written — never read elsewhere in this handler.
-      const causeId = typeof method.values?.cause_id === 'string' ? method.values.cause_id.slice(0, 64) : '';
+      // It may also be `other:` and a reason of up to 140 characters
+      // (services/pathway/solutionFields.ts), which 64 characters would cut short.
+      const causeId = typeof method.values?.cause_id === 'string' ? method.values.cause_id.slice(0, 160) : '';
       s.proposals[id] = { id, text, author: caller, timestamp: Date.now(), coAuthors, commitments, metrics, sources, causeId };
       s.count += 1;
       writeState(contractId, s);

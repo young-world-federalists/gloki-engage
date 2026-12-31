@@ -1,0 +1,25 @@
+@use '../../styles/variables' as *;
+
+// The same ground and column as the other signed-out pages (SignedOutInfo.module.scss).
+.page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: $ground;
+  color: $text;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 38rem;
+  margin: 0 auto;
+  padding: $spacing-xl $spacing-lg $spacing-2xl;
+  text-align: left;
+}
+
+.heading {
+  @include visually-hidden;
+}
+
+.other {
+  margin-top: $spacing-md;
+}

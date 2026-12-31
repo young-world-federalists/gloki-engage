@@ -4,9 +4,12 @@ import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { AuthProvider } from './contexts/AuthContext';
 import { useAuth } from './contexts/useAuth';
 import ErrorBoundary from './components/shared/ErrorBoundary';
+import { orNothing } from './services/appUpdate';
 import ApprovalPrompt from './components/shared/ApprovalPrompt';
 import { OfflineBanner } from './components/shared/connectivity';
+import ScrollReset from './components/shared/ScrollReset';
 import NotFound from './pages/NotFound';
+import ResumeFailed from './components/identity/ResumeFailed';
 import { TwoStatePage, RealOnlyPage, StageFooter, ToastProvider } from './components/shared';
 import StagingNotice from './components/shared/StagingNotice';
 import { setDemoDataMode } from './services/dataMode';
@@ -18,6 +21,7 @@ import { useT } from './i18n';
 import { isOrganizationSession } from './services/organizationActor';
 import { HAS_PILOT_ROUTES, PILOT_HOME, isBeta, isPilot } from './appMode';
 import { has, type Feature } from './features';
+import { pushOffered } from './services/push/config';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FROZEN ROUTE MAP — the Voices-for-the-Climate journey.
@@ -58,6 +62,8 @@ const getBasename = () => {
   return baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
 };
 
+// Push notifications' quiet keeper: loaded only in a build that has a notification server.
+const PushKeeper = lazy(() => import('./components/push/PushKeeper').catch(orNothing));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 // About and "What Gloki keeps" for a visitor who is not signed in.
 const SignedOutInfo = lazy(() => import('./components/identity/SignedOutInfo'));
@@ -153,15 +159,21 @@ function PilotGate({ children }: { children: React.ReactElement }) {
   return isPilot ? <Navigate to="/" replace /> : <BetaGate>{children}</BetaGate>;
 }
 
+// The sign-in page; or, while a stored session waits for a node that gave no
+// answer, the page that says so and tries it again.
+function SignInPage() {
+  return useAuth().resumeFailed ? <ResumeFailed /> : <LoginPage />;
+}
+
 // Signed out, the sample round opens in demo mode, as an invented member and
 // without the network. The flag decides: without it the same address is the
 // sign-in page, whatever id it holds.
 function SampleOrSignIn({ children }: { children: React.ReactElement }) {
-  return useDemoMode() ? <PilotDemoVisitor>{children}</PilotDemoVisitor> : <LoginPage />;
+  return useDemoMode() ? <PilotDemoVisitor>{children}</PilotDemoVisitor> : <SignInPage />;
 }
 
 function AppContent() {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, resumeFailed } = useAuth();
   const { t, locale } = useI18n();
   // The main site has no demo layer, so it has nothing to hydrate.
   const [hydratingDemo, setHydratingDemo] = useState(() => has('sampleData'));
@@ -190,7 +202,7 @@ function AppContent() {
     if (isBeta) {
       return (
         <Suspense fallback={loading}>
-          <BetaDoorsPage />
+          {resumeFailed ? <ResumeFailed /> : <BetaDoorsPage />}
         </Suspense>
       );
     }
@@ -222,7 +234,7 @@ function AppContent() {
                 )}
                 <Route path="/identity/keeps" element={<SignedOutInfo page="keeps" />} />
                 <Route path="/identity/about" element={<SignedOutInfo page="about" />} />
-                <Route path="*" element={<LoginPage />} />
+                <Route path="*" element={<SignInPage />} />
               </Routes>
             </Suspense>
           </ToastProvider>
@@ -240,12 +252,15 @@ function AppContent() {
           <Suspense fallback={<div className="loading-container"><div className="loading-spinner"></div><p>{t('common.loading', 'Loading…')}</p></div>}>
             <DataModeReset />
             <DemoFlagUrlSync />
+            <ScrollReset />
+            {pushOffered() && <Suspense fallback={null}><PushKeeper /></Suspense>}
             <Routes>
               <Route path="/" element={<RootRoute />} />
               <Route path="/welcome/*" element={<RealOnlyPage><OnboardingFlow /></RealOnlyPage>} />
               <Route path="/stage/:stageId" element={<PilotGate><TwoStatePage><StageFeedView /></TwoStatePage></PilotGate>} />
               <Route path="/identity/*" element={<IdentityView />} />
               <Route path="/create-community" element={<BetaGate><RealOnlyPage><CreateCommunityPage /></RealOnlyPage></BetaGate>} />
+              {isPilot && <Route path="/community/:communityId/create-initiative" element={<Navigate to="/" replace />} />}
               <Route path="/community/:communityId/*" element={<BetaGate><CommunityView /></BetaGate>} />
               <Route
                 path="/initiative/:initiativeHostServer/:initiativeHostAgent/:communityId/:initiativeId/*"
@@ -263,7 +278,7 @@ function AppContent() {
                   <Route path="/rounds" element={<TwoStatePage><PilotLanding /></TwoStatePage>} />
                 </>
               )}
-              <Route path="/lab/presence" element={<FeatureGate feature="labs"><PresenceLabRoute /></FeatureGate>} />
+              {!isPilot && <Route path="/lab/presence" element={<FeatureGate feature="labs"><PresenceLabRoute /></FeatureGate>} />}
               <Route path="*" element={<NotFound />} />
             </Routes>
             {/* S42 — the beta has no stages to browse; nor has the pilot build. */}

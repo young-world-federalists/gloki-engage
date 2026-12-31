@@ -104,7 +104,7 @@ Decide each once, then apply it in every area.
 | Swahili "agizo" for mandate, beside "not binding" | "agizo" next to "Si la lazima" (`mandate.notBinding`) and "Halilazimishi" (`box.mandateStatus`) | "Agizo" reads as "order", which sounds binding. Must be settled before the spring. Also pick one of the two ways of saying "not binding" |
 | French "appuyer" | used for seconding a problem only; "Soutenir" for backing solutions and mandates; "Touchez" for taps (`problem.undo`) | Keep "appuyer" for seconding, so it is never read as "press" |
 | French "bulletin" | "bulletin de vote" / "bulletin" for both the ballot paper (the list of choices, or what a member takes before a secret vote) and a sent ballot | Is it clear which is meant? Any change to secret vote wording goes to Ouri too |
-| Swahili "suluhisho" agreement and plural | "masuluhisho" in most places, but "Suluhisho" as a plural in `solutions.count.other`, `box.solutionsCount`, `box.voteYou`, `nowNext.sinceSolutions`, `nowNext.turnVote`, `vote.statusOpen.other` and others | One plural form, with matching agreement (li- and ya-). Also `solutions.signsLabel` has "imefanikiwa" where `solutions.howWeKnow` has "limefanikiwa" |
+| Swahili "suluhisho" agreement and plural | "masuluhisho" (ya-) in the voting and backing strings since 2026-12-29 (list at the end of this file). General texts that list "matatizo, suluhisho na maoni" still have "suluhisho" for several | One plural form, with matching agreement (li- and ya-). Also `solutions.signsLabel` has "imefanikiwa" where `solutions.howWeKnow` has "limefanikiwa" |
 | Hearts, points, the five step names | "cœurs, points" and "mioyo, pointi"; Problème, Causes, Solutions, Vote, Mandat and Tatizo, Sababu, Suluhisho, Kura, Agizo | The same word for the same thing on every screen |
 | Buttons that move an issue on (`moving.*`) | "Passer aux causes", "Lancer le vote", "Clore le vote et publier", "Publier le résultat"; "Hamia Sababu", "Anzisha kura", "Funga kura na uchapishe", "Chapisha matokeo" | Natural as buttons, and each clearly a different act. They must fit one full-width button at 360px |
 
@@ -2069,7 +2069,6 @@ Meaning questions first:
 | `mechanisms.secret.enrolFailed` | Your ballot paper could not be issued. Try again. | Votre bulletin n’a pas pu être délivré. Réessayez. | Karatasi yako ya kura haikuweza kutolewa. Jaribu tena. |
 | `mechanisms.secret.enrolTitle` | This vote is secret | Ce vote est secret | Kura hii ni ya siri |
 | `mechanisms.secret.heldBody` | It goes into the box together with other ballots, so that the time it arrives says nothing about you. That will be by {date} at the latest, and this page will show it. | Il entre dans l’urne en même temps que d’autres bulletins, pour que son heure d’arrivée ne dise rien de vous. Ce sera fait au plus tard le {date}, et cette page l’indiquera. | Inaingia sandukuni pamoja na kura nyingine, ili muda wa kufika kwake usifichue chochote kukuhusu. Hilo litafanyika kufikia {date}, na ukurasa huu utaonyesha. |
-| `mechanisms.secret.againDirect` | Sending again gives your ballot to each ballot box directly. A box can then see where you connect from together with the ballot. | Le renvoi remet votre bulletin directement à chaque urne. Une urne peut alors voir d’où vous vous connectez en même temps que le bulletin. | Kutuma tena kunapeleka kura yako moja kwa moja kwa kila sanduku la kura. Sanduku linaweza hapo kuona unakounganishia pamoja na kura yenyewe. |
 | `mechanisms.secret.heldTitle` | The ballot boxes are holding your ballot | Les urnes gardent votre bulletin | Masanduku ya kura yanashikilia kura yako |
 | `mechanisms.secret.inBoxBody` | Nobody can read it before the vote closes, and nothing on it says it is yours. Results appear after {date}. | Personne ne peut le lire avant la clôture, et rien n’indique qu’il est le vôtre. Les résultats paraîtront après le {date}. | Hakuna anayeweza kuisoma kabla upigaji kura haujafungwa, na hakuna kinachoonyesha kuwa ni yako. Matokeo yataonekana baada ya {date}. |
 | `mechanisms.secret.inBoxTitle` | Your ballot is in the box | Votre bulletin est dans l’urne | Kura yako imo sandukuni |
@@ -2612,12 +2611,15 @@ Rules applied to every string: no long dash, no exclamation mark, sentence case,
 | `demoMode.showReal` (changed) | Leave the demo | Quitter la démo | Toka kwenye demo |
 | `error.alreadyVoted` (new) | Your vote is already recorded. You cannot vote again. | Votre vote est déjà enregistré. Vous ne pouvez pas voter une deuxième fois. | Kura yako tayari imerekodiwa. Huwezi kupiga kura tena. |
 | `error.generic` (new) | That did not go through. Try again. | Cela n’a pas fonctionné. Réessayez. | Hilo halikufanikiwa. Jaribu tena. |
+| `error.clock` (new) | The date or time on this device seems to be wrong, so the network did not accept this. Set the date and time to automatic in the settings of your device, then try again. | La date ou l’heure de cet appareil semble fausse, et le réseau n’a donc pas accepté cette action. Réglez la date et l’heure sur automatique dans les paramètres de votre appareil, puis réessayez. | Tarehe au saa ya kifaa hiki inaonekana si sahihi, kwa hiyo mtandao haukukubali kitendo hiki. Weka tarehe na saa zijirekebishe zenyewe kwenye mipangilio ya kifaa chako, kisha ujaribu tena. |
 | `error.network` (new) | Check your connection and try again. | Vérifiez votre connexion et réessayez. | Angalia muunganisho wako kisha ujaribu tena. |
 | `error.notFound` (new) | This was not found on the network. It may come from an older version of the app. | Introuvable sur le réseau. Cela vient peut-être d’une version plus ancienne de l’application. | Hiki hakikupatikana kwenye mtandao. Huenda kinatoka kwenye toleo la zamani la programu. |
 | `error.popupBlocked` (new) | Your browser blocked the window from your node. Press the button again. | Votre navigateur a bloqué la fenêtre de votre nœud. Appuyez de nouveau sur le bouton. | Kivinjari chako kimezuia dirisha la nodi yako. Bonyeza kitufe tena. |
 | `error.refused` (new) | The network did not accept this. Reload the page to see where it stands. | Le réseau n’a pas accepté cette action. Rechargez la page pour voir où elle en est. | Mtandao haukukubali hili. Pakia ukurasa upya uone hali ilivyo. |
 | `error.signedOut` (new) | You are signed out. Sign in again, then try once more. | Votre session est fermée. Reconnectez-vous, puis réessayez. | Umetoka. Ingia tena, kisha ujaribu tena. |
 | `error.windowClosed` (new) | The window on your node was closed before we got an answer. We do not know if it went through. Reload the page to check before you try again. | La fenêtre de votre nœud a été fermée avant que nous ayons une réponse. Nous ne savons pas si l’action a abouti. Rechargez la page pour vérifier avant de réessayer. | Dirisha la nodi yako lilifungwa kabla hatujapata jibu. Hatujui kama kitendo kilikamilika. Pakia ukurasa upya uangalie kabla ya kujaribu tena. |
+| `error.noAnswer` (new) | We did not get an answer. We do not know if it went through. Check your connection, then reload the page to see before you try again. | Nous n’avons pas reçu de réponse. Nous ne savons pas si l’action a abouti. Vérifiez votre connexion, puis rechargez la page pour voir ce qu’il en est avant de réessayer. | Hatukupata jibu. Hatujui kama kitendo kilikamilika. Angalia muunganisho wako, kisha pakia ukurasa upya uone hali ilivyo kabla ya kujaribu tena. |
+| `error.otherAccount` (new) | You approved this with a different account from the one you use here, so it was not done for this account. Your node’s window still shows the other account. Open your node’s own page, press “Sign out” there, then come back here and try again. | Vous avez approuvé avec un autre compte que celui que vous utilisez ici. L’action n’a donc pas été faite pour ce compte. La fenêtre de votre nœud affiche encore l’autre compte. Ouvrez la page de votre nœud, appuyez sur « Sign out » (se déconnecter), puis revenez ici et réessayez. | Umekubali kwa akaunti tofauti na unayotumia hapa, kwa hiyo kitendo hakikufanywa kwa akaunti hii. Dirisha la nodi yako bado linaonyesha akaunti hiyo nyingine. Fungua ukurasa wa nodi yako, bonyeza “Sign out” (ondoka) hapo, kisha urudi hapa ujaribu tena. |
 | `errorBoundary.appMessage` (changed) | Gloki stopped working on this page. Reload the page to carry on. What you sent before is not affected. | Gloki s’est arrêté sur cette page. Rechargez-la pour continuer. Ce que vous avez envoyé avant n’est pas touché. | Gloki imesimama kwenye ukurasa huu. Pakia ukurasa upya ili kuendelea. Ulichotuma awali hakijaathirika. |
 | `errorBoundary.message` (changed) | This part of the page did not load. What you sent before is not affected. | Cette partie de la page ne s’est pas chargée. Ce que vous avez envoyé avant n’est pas touché. | Sehemu hii ya ukurasa haikupakia. Ulichotuma awali hakijaathirika. |
 | `feed.loadFailed` (new) | Some communities did not load. | Certaines communautés ne se sont pas chargées. | Baadhi ya jumuiya hazikupakia. |
@@ -2958,7 +2960,9 @@ Rules applied to every string: no long dash, no exclamation mark, sentence case,
 | `signin.error.again.title` (new) | Please sign in again | Veuillez vous reconnecter | Tafadhali ingia tena |
 | `signin.error.blocked.body` (new) | Allow pop-ups for this page, then try again. | Autorisez les fenêtres pop-up pour cette page, puis réessayez. | Ruhusu madirisha ibukizi (pop-up) kwa ukurasa huu, kisha ujaribu tena. |
 | `signin.error.blocked.title` (new) | Your browser blocked the second window | Votre navigateur a bloqué la seconde fenêtre | Kivinjari chako kimezuia dirisha la pili |
-| `signin.error.closed.body` (new) | You are not signed in. You can try again. If the window showed an error, the node may be down. Try again in a few minutes. | La connexion n’a pas été faite. Vous pouvez réessayer. Si la fenêtre affichait une erreur, le nœud est peut-être en panne. Réessayez dans quelques minutes. | Hujaingia. Unaweza kujaribu tena. Kama dirisha lilionyesha hitilafu, huenda nodi haifanyi kazi. Jaribu tena baada ya dakika chache. |
+| `signin.error.clock.body` (new) | They seem to be wrong, so Gloki could not load your account. Set them to automatic in the settings of your device, then reload this page. If they are right, write to {email}. | Elles semblent fausses, et Gloki n’a donc pas pu charger votre compte. Réglez-les sur automatique dans les paramètres de votre appareil, puis rechargez cette page. Si elles sont justes, écrivez à {email}. | Zinaonekana si sahihi, kwa hiyo Gloki haikuweza kupakia akaunti yako. Weka tarehe na saa zijirekebishe zenyewe kwenye mipangilio ya kifaa chako, kisha pakia ukurasa huu upya. Kama ziko sahihi, tuandikie kwa {email}. |
+| `signin.error.clock.title` (new) | Check the date and time on this device | Vérifiez la date et l’heure de cet appareil | Angalia tarehe na saa ya kifaa hiki |
+| `signin.error.closed.body` (new) | You are not signed in. You can try again. If the window showed an error, check the date and time on this device. If they are right, the node may be down: try again in a few minutes. | La connexion n’a pas été faite. Vous pouvez réessayer. Si la fenêtre affichait une erreur, vérifiez la date et l’heure de cet appareil. Si elles sont justes, le nœud est peut-être en panne : réessayez dans quelques minutes. | Hujaingia. Unaweza kujaribu tena. Kama dirisha lilionyesha hitilafu, angalia tarehe na saa ya kifaa hiki. Kama ziko sahihi, huenda nodi haifanyi kazi: jaribu tena baada ya dakika chache. |
 | `signin.error.closed.title` (new) | You closed the window before finishing | Vous avez fermé la fenêtre avant la fin | Ulifunga dirisha kabla ya kumaliza |
 | `signin.error.declined.body` (new) | You are not signed in. You can try again. | La connexion n’a pas été faite. Vous pouvez réessayer. | Hujaingia. Unaweza kujaribu tena. |
 | `signin.error.declined.title` (new) | You did not approve in the other window | Vous n’avez pas approuvé dans l’autre fenêtre | Hukukubali kwenye dirisha lingine |
@@ -3155,3 +3159,115 @@ Written or changed by a language model; no native speaker has read them. The str
 `pilot.reflect.scale.somewhatDisagree` / `somewhatAgree` (proposed "Sikubali kwa kiasi fulani" / "Nakubali kwa kiasi
 fulani"), `pilot.reflect.effort.1` / `.9` (proposed "Juhudi ndogo sana sana" / "Juhudi kubwa sana sana") and
 `pilot.reflect.consent.link.pseudonymous` (English word left in the sentence).
+
+## Swahili pass on home, menus, notices, push and messages (2026-12-29)
+
+A language model read the Swahili of these pages against the English and corrected it; a second model applied the
+corrections. Neither is a native speaker. Rows marked here need a Kenyan or Tanzanian reader to choose the final word.
+`{var}` tokens stay as they are.
+
+### Changed, please confirm
+
+| Key | English | Swahili before | Swahili now |
+| --- | --- | --- | --- |
+| `council.j.tradeoff` | One small trade-off: this makes secret votes very slightly less private. The notices come from the same computer as one of the ballot boxes, run by Young World Federalists. They could compare when your device connects with when ballots arrive. You already trust them to run that box honestly, and this adds a little to it. | Kuna gharama ndogo: hii inapunguza kidogo sana usiri wa kura za siri. Arifa zinatoka kwenye kompyuta ileile yenye mojawapo ya masanduku ya kura, inayoendeshwa na Young World Federalists. Wangeweza kulinganisha wakati kifaa chako kinapounganisha na wakati kura zinapofika. Tayari unawaamini kuendesha sanduku hilo kwa uaminifu, na hii inaongeza kidogo tu. | Kuna jambo moja dogo la kujua: hii inapunguza kidogo sana usiri wa kura za siri. Arifa zinatoka kwenye kompyuta ileile yenye mojawapo ya masanduku ya kura, inayoendeshwa na Young World Federalists. Wangeweza kulinganisha wakati kifaa chako kinapounganisha na wakati kura zinapofika. Tayari unawaamini kuendesha sanduku hilo kwa uaminifu, na hii inaongeza kidogo tu. |
+| `council.j.ask.tradeoff` | One small trade-off: it makes secret votes very slightly less private, because the notices come from the same computer as one of the ballot boxes. | Kuna gharama ndogo: hii inapunguza kidogo sana usiri wa kura za siri, kwa sababu arifa zinatoka kwenye kompyuta ileile yenye mojawapo ya masanduku ya kura. | Kuna jambo moja dogo la kujua: hii inapunguza kidogo sana usiri wa kura za siri, kwa sababu arifa zinatoka kwenye kompyuta ileile yenye mojawapo ya masanduku ya kura. |
+| `community.menu.collab` | Shared workspaces | Nafasi za kazi | Kazi za pamoja |
+| `createCommunity.feature.collab.name` | (not used in the code today) | Nafasi za kazi za pamoja (demo tu) | Kazi za pamoja (demo tu) |
+| `collab.create.title` | Start a workspace | Anzisha nafasi ya kazi | Anzisha kazi ya pamoja |
+| `collab.defaultTitle` | Workspace | Nafasi ya kazi | Kazi ya pamoja |
+| `collab.backToCollabs` | Back to workspaces | Rudi kwenye nafasi za kazi | Rudi kwenye kazi za pamoja |
+| `collab.loading` | Loading workspace… | Inapakia nafasi ya kazi… | Inapakia kazi ya pamoja… |
+| `collab.listTitle` | Shared workspaces | Nafasi za kazi | Kazi za pamoja |
+| `collab.empty` | No workspaces yet. | Bado hakuna nafasi za kazi. | Bado hakuna kazi za pamoja. |
+| `collab.start` | Start a workspace | Anzisha nafasi ya kazi | Anzisha kazi ya pamoja |
+| `council.j.told.open` | Voting opens | Kupiga kura kumefunguliwa | Upigaji kura unafunguliwa |
+| `council.j.told.soon` | Voting closes tomorrow | Kupiga kura kunafungwa kesho | Upigaji kura unafungwa kesho |
+| `council.j.told.closed` | Voting has closed | Kupiga kura kumefungwa | Upigaji kura umefungwa |
+| `council.j.notice.3.title` | Voting has opened | Kupiga kura kumefunguliwa | Upigaji kura umefunguliwa |
+| `council.j.notice.3.body` | It closes {time}. | Kunafungwa {time}. | Unafungwa {time}. |
+| `council.j.notice.3.named.title` | {community}: voting has opened | {community}: kupiga kura kumefunguliwa | {community}: upigaji kura umefunguliwa |
+| `council.j.notice.4.title` | Voting closes tomorrow | Kupiga kura kunafungwa kesho | Upigaji kura unafungwa kesho |
+| `council.j.notice.4.named.title` | {community}: voting closes tomorrow | {community}: kupiga kura kunafungwa kesho | {community}: upigaji kura unafungwa kesho |
+| `council.j.notice.5.title` | Voting has closed | Kupiga kura kumefungwa | Upigaji kura umefungwa |
+| `council.j.notice.5.named.title` | {community}: voting has closed | {community}: kupiga kura kumefungwa | {community}: upigaji kura umefungwa |
+| `people.messages.more` | Block or report {name} | Zuia au ripoti {name} | Mzuie au umripoti {name} |
+| `people.messages.reportTitle` | Report {name} | Ripoti {name} | Mripoti {name} |
+| `council.j.noCommunity` | You are not in a members-only community yet. | Bado hauko katika jumuiya ya wanachama pekee. | Wewe bado si mwanachama wa jumuiya yoyote ya wanachama pekee. |
+| `council.j.homeScreen.ballot` | The icon keeps its own sign-in and ballot paper. A ballot paper taken in this browser stays here: if you have a secret vote open, vote here first. | Aikoni ina uingiaji wake na karatasi yake ya kura. Karatasi ya kura iliyochukuliwa kwenye kivinjari hiki inabaki hapa: ikiwa una kura ya siri iliyo wazi, piga kura hapa kwanza. | Gloki ya kwenye aikoni inahitaji uingie upya, na ina karatasi yake ya kura. Karatasi ya kura iliyochukuliwa kwenye kivinjari hiki inabaki hapa: ikiwa una kura ya siri iliyo wazi, piga kura hapa kwanza. |
+| `council.i.why` | On an iPhone, Gloki on the home screen keeps its own sign-in and ballot paper, apart from {browser}. Start in the icon, and from then on open Gloki only from it. | Kwenye iPhone, Gloki iliyo kwenye skrini ya mwanzo ina uingiaji wake na karatasi yake ya kura, tofauti na {browser}. Anza kwenye aikoni, na kuanzia hapo fungua Gloki kutoka kwake tu. | Kwenye iPhone, Gloki iliyo kwenye skrini ya mwanzo inahitaji uingie humo, na ina karatasi yake ya kura, tofauti na {browser}. Anza kwenye aikoni, na kuanzia hapo fungua Gloki kutoka kwake tu. |
+
+What to check: is "jambo moja dogo la kujua" (one small thing to know) a fair way to open the line about the
+trade-off, now that "gharama ndogo" (a small charge) is gone? Is "kazi za pamoja" clear for shared workspaces, and not
+read as job vacancies ("nafasi za kazi")? Is "upigaji kura unafungwa" right on a lock screen? Are "mzuie" and
+"umripoti" natural on a button?
+
+### Proposed, not changed
+
+| Key | English | Swahili now | Proposed | Why |
+| --- | --- | --- | --- | --- |
+| `council.p.line.open` | Your turn: open solutions. | Zamu yako: fungua suluhisho. | Zamu yako: fungua hatua ya masuluhisho. | Reads as "open the solution", one tap. It means letting members start adding solutions. |
+| `council.p.line.finish` | Your turn: finish opening solutions. | Zamu yako: kamilisha kufungua suluhisho. | Zamu yako: kamilisha kufungua hatua ya masuluhisho. | The same. |
+| `menu.themeLight` | Light | Nuru | Angavu | "Nuru" is the noun "radiance". Must fit a third of a phone's width. Does "Angavu" go with "mandhari"? |
+| `menu.themeDark` | Dark | Giza | Meusi | "Giza" is the noun "darkness". "Mandhari" can take ma- agreement ("meusi") or n- agreement ("nyeusi"): which one? |
+| `pathway.box.notOnList` | You are not on this vote's voter list. It was fixed when the secret vote was set up. You can follow the result. | Hauko kwenye orodha ya wapiga kura ya kura hii. Iliwekwa kura ya siri ilipoandaliwa. Unaweza kufuatilia matokeo. | begin with "Haupo kwenye orodha" or "Jina lako halipo kwenye orodha" | "Hauko" is a spoken form. Voting pages. |
+| `pathway.box.notOnListUnverified` | You are not on this vote's voter list. It was fixed when the secret vote was set up. You can follow the result. Getting verified now lets you vote next time. | Hauko kwenye orodha ya wapiga kura ya kura hii. Iliwekwa kura ya siri ilipoandaliwa. Unaweza kufuatilia matokeo. Ukithibitishwa sasa, utaweza kupiga kura wakati ujao. | the same | The same. |
+
+### Changed for plain grammar or meaning
+
+Less urgent, but no native reader has seen these either:
+`council.e.cal.descriptionOpen`, `council.e.cal.descriptionClosed`, `people.messages.notSent`, `people.messages.requestNotSent`, `pathway.nowNext.turnVote`, `pathway.nowNext.sinceSolutions`, `home.proposals`, `stagefeed.vote.info`, `howGloki.proposals.desc`, `stagefeed.proposals.info`, `home.empty.body`, `home.seeAll`, `council.j.keeps.readers`, `people.keeps.unchecked`, `people.keeps.takes`, `people.keeps.where`, `people.keeps.browser`, `people.keeps.blocks`, `council.c.keeps.browser`, `nav.openMenuVouch`, `notifications.bellUnread`, `people.messages.sentOn`, `people.messages.copied`, `people.messages.compareHow`, `people.person.ownEmpty`, `people.profile.aboutLong`, `council.j.ask.how`, `howGloki.pointer.body`, `error.signedOut`, `demoMode.showReal`, `council.j.noPushService`, `error.network`, `council.h.home.note`, `council.h.home.new`, `council.h.home.result`, `council.h.home.moved`, `council.h.home.closes`, `council.r.home.due`, `council.r.home.overdue`, `council.r.home.todo`.
+
+### One term per idea
+
+What the app said on 29 December 2026 and the one term to keep. The numbers count the Swahili strings with the term, all
+files together, before this pass.
+
+| Idea | Found | Recommended |
+|---|---|---|
+| issue | suala / masuala 165 | keep |
+| solution | suluhisho; plural masuluhisho 27, plural "suluhisho zi-/za" about 17 | suluhisho / masuluhisho (li-/ya-) only |
+| cause | sababu 120 (chanzo is used for source) | keep |
+| vote, voting | kura; upigaji kura 111, "kupiga kura ku-" 13 | kura (a vote), upigaji kura (voting opens, closes) |
+| secret vote | kura ya siri | keep |
+| ballot paper | karatasi ya kura | keep |
+| community | jumuiya 237, jamii 0 | keep |
+| member | mwanachama / wanachama 359 | keep |
+| back, second | kuunga mkono 140 | keep |
+| result | matokeo | keep |
+| mandate | agizo / maagizo 49 | product decision: the short pathway says Matokeo, the older one Agizo |
+| notice | arifa 68; taarifa is used for updates | keep the split |
+| message, request | ujumbe 114; ombi / maombi 41 | keep |
+| block, report | kuzuia, kuondolea zuio; kuripoti | keep, with the person as object: mzuie, mripoti |
+| vouch, verify | kudhamini 105; kuthibitisha 222 | never thibitisha for vouch |
+| sign in, sign out | kuingia; kutoka | keep; "kutoka kwenye akaunti" in sentences |
+| passkey | ufunguo wa kuingia (passkey) | keep |
+| home screen | skrini ya mwanzo 5 | keep |
+| tap | gusa 10, bonyeza 13 | bonyeza for buttons; gusa in the iPhone and Android steps |
+| connection | muunganisho wako, mtandao wako 9 | mtandao wako (`error.network` changed in this pass) |
+| number | namba 8, nambari 3 | namba |
+| so | kwa hiyo 84, kwa hivyo 6 | kwa hiyo |
+| server | nodi 46, seva 60 | as in English: nodi for node, seva for server |
+
+## Voting strings: the plural of "suluhisho" (2026-12-29)
+
+Drafts, for a Swahili reader. Where the English says "solutions" the string now has "masuluhisho" with ya- agreement:
+`pathway.box.voteYou`, `.solutionsThenClosed`; `pathway.vote.statusOpen.other`, `.secretStatusOpen.other`;
+`pathway.nowNext.ballotUnread`, `.readingBallot`, `.turnVote`; `pathway.moving.effectSolutionsUntilVote`,
+`.effectVoteCloses`; `council.p.move.opens`; `stagefeed.proposals.info`, `stagefeed.vote.info`;
+`howGloki.proposals.desc`; `initiative.stages.vote.desc`; `mechanisms.approval.noResults`, `.progressBacked`;
+`mechanisms.qv.guide`, `.explainer.cost`.
+
+- `stagefeed.vote.info` and `mechanisms.qv.guide`: "Yape mioyo masuluhisho unayoyaunga mkono" (was "Zipe mioyo suluhisho
+  unazounga mkono"). Is it natural, or is "Toa mioyo kwa masuluhisho" better, as in `pathway.box.voteYou`?
+- `pathway.box.notOnList`: "Hauko kwenye orodha" is unchanged. Is "Haupo kwenye orodha" better?
+
+New strings, French and Swahili:
+
+| Key | English | French | Swahili |
+|---|---|---|---|
+| `council.v.listCounting` | Voting has closed. The result shows once the ballots are counted. | Le vote est terminé. Le résultat s'affiche une fois les bulletins comptés. | Upigaji kura umefungwa. Matokeo yanaonekana kura zikishahesabiwa. |
+| `council.v.listCountingLine` | The result shows once the ballots are counted. | Le résultat s'affiche une fois les bulletins comptés. | Matokeo yanaonekana kura zikishahesabiwa. |
+| `council.v.heartsUnsent` | Voting closed before you sent your hearts, so they are not in this result. | Le vote s'est terminé avant que vous n'envoyiez vos cœurs : ils ne sont pas dans ce résultat. | Upigaji kura ulifungwa kabla hujatuma mioyo yako, kwa hivyo haimo kwenye matokeo haya. |
+| `council.v.listClosed` | Voting has closed. Open it to see if the result is out. | Le vote est terminé. Ouvrez ce sujet pour voir si le résultat est disponible. | Upigaji kura umefungwa. Fungua suala hili uone kama matokeo yametoka. |
+| `council.v.listClosedLine` | Open it to see if the result is out. | Ouvrez ce sujet pour voir si le résultat est disponible. | Fungua suala hili uone kama matokeo yametoka. |

@@ -115,8 +115,15 @@ Check from another steward's server: `drand util check --id gloki-ballot box.exa
 
 ```sh
 node tools/ballot-box/box.mjs init /var/lib/ballot-box \
-  http://127.0.0.1:2611 http://127.0.0.1:8081
+  https://node.example.org http://127.0.0.1:8081
 ```
+
+Name your node by its **public address**, never `127.0.0.1` or `localhost`. The
+box tells a ballot's host to answer its joins at that address, so a host on
+another machine that is told "127.0.0.1" answers itself and the join never
+completes (it times out after two minutes with no refusal). A box set up
+that way: change `"node"` in `box.json`, restart it, and join again. The
+drand address may stay local.
 
 This makes the box's own agent on the node (its key is
 `/var/lib/ballot-box/agent.key`), reads the one chain the daemon serves, and
@@ -134,6 +141,10 @@ first reads that ballot on the organizer's node and checks that it names the
 organizer as its own. Only then does it join. A request that names another
 node, or a ballot that belongs to someone else, is refused before the box
 contacts anything.
+
+Where the app's build names two boxes, a secret vote opens only when both have
+said yes to carrying it. So `allow` an organizer on **both** boxes before they
+set a vote up; if one keeper has not, the set-up stops and names that box.
 
 `allow <dir> '*'` lets anyone, on any node, make this box join contracts and
 submit transactions in its name. That is for trying a box out on your own
@@ -232,11 +243,14 @@ What this does and does not give:
   collection, the other keeps its ballots and tries again every few seconds
   (`/health` then says `"pair":"waiting"`). If it stays away until the close,
   those ballots are not handed in. A device that finds a box away when it
-  votes hands the ballot to the other box unsealed as well, so that vote is
-  safe. A ballot both boxes took before one went away is the one at risk: the
-  member's page says so once the promised time has passed and sends it again,
-  unsealed, but only if the member comes back. So: watch both boxes while a
-  vote runs, above all in its last hours. With three boxes or more each
+  votes keeps the ballot, sealed, and sends it again when the member tries
+  again: since 26 December 2026 a ballot never goes to one box unsealed, and
+  no ballot is made until both boxes confirm the vote. So a box that is away
+  stops everyone from voting until it is back. A ballot both boxes took
+  before one went away is the one at risk: the member's page says so once
+  the promised time has passed and offers to send it again, sealed, but only
+  if the member comes back. So: watch both boxes while a vote runs, above all
+  in its last hours (`tools/watch` does, and emails the keepers). With three boxes or more each
   ballot has a way that avoids any one box (the code sends through every box
   with a key, sealed to the next; we ran two).
 
@@ -246,8 +260,9 @@ themselves; neither holds an address or a time of arrival. (`pool.json` is in
 the order ballots were opened; a box hands them in shuffled.)
 
 Limits, a minute and over all senders (the box keeps nothing per sender): 600
-sealed ballots taken, 600 direct ballots checked, 120 requests from the other
-box with 25 ballots each, 120 ballots handed in, 60 look-ups of a vote the box
+sealed ballots taken, 600 direct ballots checked, 120 requests from the
+partner box with 25 ballots each, 30 such requests that are not signed (see
+below), 60 old drand rounds that no vote here needs, 120 ballots handed in, 60 look-ups of a vote the box
 has not read yet (a new vote is joined only once the organizer's node shows it
 is real). A box holds at most 2,000
 sealed ballots, 500 for one poll. A box that is full or busy says so and the
@@ -257,7 +272,19 @@ hundred ballots waiting at the last collection takes more than a minute to
 hand in; the pilot's votes are far below that, a larger one needs these
 numbers raised (`LIMITS` in `box.mjs`).
 
-Run it (systemd unit, not run by us):
+Anyone can send to the address boxes pass ballots to each other at. So that a
+stranger cannot use up the partner's room, a box signs what it passes on, with
+a key it makes at each start and shows at `/handin` (`pass_key`). The partner
+reads that key at the address you gave with `peer`: there is nothing to
+exchange, but each box of a pair must name the other. A box of a version before
+this one signs nothing and is still heard, from the small budget for unsigned
+requests, which strangers can use up. So keep both boxes on the same version.
+The two clocks must agree to within two minutes for a signature to count.
+
+Run it with `serve <dir> [port]`. Without a port it listens on 2700, so name
+the one your proxy points at (8090 here). It listens on this machine only
+(127.0.0.1); the variable `BOX_HOST` names another address to listen on.
+As a systemd unit (not run by us):
 
 ```ini
 [Unit]
@@ -288,9 +315,18 @@ box.example.org {
 ```
 
 Check it: `curl https://box.example.org/health` answers
-`{"ok":true,"node":"ok","beacon":"ok","count":"ok", ...}`. `beacon` is not ok
-when the daemon is behind (a steward is down); `count` is `failing` when the
-last count did not go through, with the reason in the box's output. A box
+`{"ok":true,"node":"ok","beacon":"ok","count":"ok","ledger":"ok", ...}`.
+`beacon` is not ok when the daemon is behind (a steward is down). `count` is
+`failing` when the box could not read a vote, count it, or save its own files.
+`ledger` is `failing` when ballots were due and could not be put on the ledger:
+look at it at once, because ballots that are not in at the close are lost. The
+box's output gives the reason for both when it changes, never a ballot or a
+serial number. Two more parts show only when there is something to say, and do
+not change `ok`: `dropped`, how many ballots this box let go of since it
+started without having seen them on the ledger (the other box may still have
+handed them in); and `set_aside`, the box's own files that it could not read
+when it started. Each is kept in the box's folder as `<name>.unreadable-<time>`:
+look at it, then move it away. A box
 with a partner also says what it found when it last looked at it (every five
 minutes): `"peers":{"https://box.example.net":"ok"}`, or `down`, or
 `missing a vote` (the partner has not carried an open vote of this box's for
@@ -327,11 +363,20 @@ letter for letter.
 
 `group_hash` is `groupHash` in drand's answer and `beacon_id` is
 `metadata.beaconID`. The app works the chain hash out from these values itself.
+An optional `"sources":["https://…"]` next to `boxes` names the addresses a
+device fetches a finished round from when it counts; without it, the boxes.
 Without this setting the app offers no secret vote at all. Changing the
 stewards later by drand's resharing keeps the public key and the chain hash, so
 the setting stays the same (resharing was not run by us).
 
 ## 4. Keeping it alive
+
+**Install once and let it update itself:** `release/README.md`. The installer
+sets the box up from a signed release, with restart settings for the box,
+drand, the web front and the node, and an updater that installs a new release
+only when two signers signed it, 48 hours after it came out, one box of a pair
+at a time, never while a vote runs, and rolls it back by itself if the box is
+not healthy afterwards. What follows is for a box run by hand from a checkout.
 
 Back up, and keep off the server:
 
@@ -354,7 +399,24 @@ Day to day:
 ```sh
 node tools/ballot-box/box.mjs status /var/lib/ballot-box     # ballots it serves, polls, what is counted
 node tools/ballot-box/box.mjs count  /var/lib/ballot-box <contract id> <poll id>   # count by hand
+node tools/ballot-box/box.mjs check  /var/lib/ballot-box     # would this box start and work? exit 1 if not
+node tools/ballot-box/box.mjs busy   /var/lib/ballot-box     # is a vote open or being counted?
+node tools/ballot-box/box.mjs join   /var/lib/ballot-box <host node url> <host agent> <contract id>   # carry one vote, by hand
+node tools/ballot-box/box.mjs leave  /var/lib/ballot-box <contract id>             # stop carrying a vote
 ```
+
+All of these may be run while the box runs. `check` looks at the settings and
+keys, the node and its version, the box's agent and the drand daemon; a partner
+that is away is a warning only. `busy` exits with 0 when no vote is running,
+with 3 when one is, and with 1 when it cannot tell. The updater runs both
+before it changes anything.
+
+The box notes when each vote it carries is over (`ends.json`): when the
+contract takes no more openings, a day after the ballots open for a vote the
+app set up. From then on it does not matter to the box whether that organizer's node still answers. A vote
+whose node went away before the box could read its closing time has no such
+note: `/health` stays `"count":"failing"` and `busy` cannot tell, until the node
+is back or you run `leave` for that vote (the box's output names it).
 
 The box counts by itself once a vote's round is out, and tries again every few
 seconds until every ballot is opened. Anyone else can count too (the app offers
@@ -368,6 +430,15 @@ starts, and when it is asked to serve a ballot. Until then it answers "this
 box is not ready for that vote yet" and asks the node nothing: a request at
 the moment a ballot arrives would tell that node when a voter was at the box.
 After a restart that lasts a few seconds.
+
+**When the ibc node is upgraded, upgrade the box's client too.** A node of a
+new API version refuses an older `@ouripoupko/ibc` client, and the box then
+stops at its next restart (an automatic system update is enough) and keeps
+failing with "the node … speaks API version N; this client speaks N-1". In the
+box's checkout: `npm install @ouripoupko/ibc@^<new version> --omit=dev`, then
+restart the box. Before a vote, open each box's `/health`: `ok` should be
+true, with `node`, `beacon` and `pair` "ok". (26 December 2026: box1 was down
+for 31 hours after node1 went to ibc-go 0.3.0.)
 
 ## Checking a setup
 

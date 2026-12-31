@@ -15,7 +15,7 @@
 // The pilot and the beta builds keep their own rules (src/appMode.ts); this file
 // changes nothing there.
 
-import { isMain } from './appMode';
+import { isBeta, isMain, isPilot } from './appMode';
 
 export const ON_MAIN_SITE = {
   /** `?demo=true` and every demo-only page. Off: every page is the real one, and a demo-only address is "not found". */
@@ -40,6 +40,10 @@ export const ON_MAIN_SITE = {
   pilotRounds: false,
   /** Developer pages (`/lab/…`). */
   labs: false,
+  /** A person's own public page and other people's (`/identity/person/:agent`). */
+  profiles: false,
+  /** Locked messages between two people (`/identity/messages`). On staging until someone outside has checked it. */
+  messages: false,
 } as const;
 
 export type Feature = keyof typeof ON_MAIN_SITE;
@@ -47,6 +51,15 @@ export type Feature = keyof typeof ON_MAIN_SITE;
 /** Whether this build shows a part of the app. Every part is shown everywhere except on the main site. */
 export function has(feature: Feature): boolean {
   return !isMain || ON_MAIN_SITE[feature];
+}
+
+/**
+ * Public pages and messages. Unlike the parts above, the beta and pilot builds
+ * never have them (they ignore this list otherwise). Ask this, not `has`, before
+ * a route, a link, a read, a deploy or a sentence about either.
+ */
+export function hasPeople(feature: 'profiles' | 'messages'): boolean {
+  return has(feature) && !isBeta && !isPilot;
 }
 
 /** A community's sections that the list above names, by the last part of their address. */
@@ -57,6 +70,12 @@ const COMMUNITY_SECTIONS: Record<string, Feature> = {
   currency: 'funds',
   settings: 'communitySettings',
 };
+
+/**
+ * The community sections that exist as demo pages alone so far (DemoOnlyPage in CommunityView), by the last
+ * part of their address. A real community's menus leave them out: they would open "This part is planned".
+ */
+export const DEMO_ONLY_SECTIONS: ReadonlySet<string> = new Set(['write-together', 'collab', 'chat', 'currency', 'settings']);
 
 /** Whether this build shows a community section (`collab`, `chat`, …). Sections the list does not name are always shown. */
 export function hasCommunitySection(section: string): boolean {

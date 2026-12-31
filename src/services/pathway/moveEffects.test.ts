@@ -2,7 +2,7 @@
 //   npm run test:pathway
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { moveEffects, nextMove, type MoveFacts } from './moveEffects.ts';
+import { moveEffects, moveRefusal, nextMove, whoseMove, type MoveFacts } from './moveEffects.ts';
 import { MOVING, pathwayFormat } from './progressMessages.ts';
 import { voteRules } from './decisions.ts';
 import { translatePlural, interpolate } from '../../i18n/plural.ts';
@@ -11,7 +11,9 @@ import type { MoveEffects, MoveId, Msg, ProgressInput } from '../../types/pathwa
 const NOW = '2027-01-05T09:00:00Z';
 const SOON = '2027-01-08T15:00:00Z'; // Fri 8 Jan, 18:00 EAT
 const GONE = '2027-01-04T15:00:00Z'; // Mon 4 Jan, 18:00 EAT
-const FMT = pathwayFormat('en', undefined, 'Africa/Nairobi');
+/** The dates here are of 2027, read in 2027: a date of the current year names no year. */
+const AT_2027 = () => Date.parse('2027-06-01T00:00:00Z');
+const FMT = pathwayFormat('en', undefined, 'Africa/Nairobi', AT_2027);
 const LABELS = { a: 'Clean the well', b: 'Fix the pump', c: 'Plant trees', d: 'Ask the county', e: 'Old idea' };
 
 type Over = Partial<Omit<ProgressInput, 'me' | 'counts' | 'vote'>> & {
@@ -55,7 +57,13 @@ test('the move and its button for each step', () => {
   assert.equal(nextMove(input({ stage: 'vote', vote: { mode: 'open', close: 'fixed', closesAt: SOON } })), 'endVote');
   assert.equal(nextMove(input({ stage: 'vote', vote: { mode: 'open', close: 'fixed', closesAt: GONE } })), 'publish');
   assert.equal(nextMove(input({ stage: 'vote', vote: { mode: 'open', close: 'advisory', closesAt: GONE } })), 'endVote');
-  assert.equal(nextMove(input({ stage: 'vote', vote: { mode: 'secret', close: 'fixed', closesAt: SOON } })), 'publish');
+  // A secret vote's result shows by itself once counted: there is nothing to press.
+  assert.equal(nextMove(input({ stage: 'vote', vote: { mode: 'secret', close: 'fixed', closesAt: SOON } })), null);
+  // A secret vote from before plans: nothing turns its page, so its author publishes it, once it is counted.
+  const old = (counted: boolean) => input({ stage: 'vote', vote: { mode: 'secret', close: 'none', closed: true, counted } });
+  assert.equal(nextMove(old(true)), 'publish');
+  assert.equal(moveRefusal('publish', old(true)), null);
+  assert.notEqual(moveRefusal('publish', old(false)), null);
   assert.equal(nextMove(input({ stage: 'mandate' })), null);
   const labels = (['toCauses', 'toSolutions', 'startVote', 'endVote', 'publish'] as const).map((m) => say(MOVING.label(m)));
   assert.deepEqual(labels, ['Move to Causes', 'Move to Solutions', 'Start the vote', 'End the vote and publish', 'Publish the result']);
@@ -165,7 +173,7 @@ test('End an open vote with a fixed close: refused before it unless everyone vot
   const allIn = effects('endVote', openVote('fixed', SOON, { voters: 5 }));
   assert.equal(allIn.refusal, null);
   assert.deepEqual(allIn.warnings, []);
-  assert.deepEqual(allIn.does, ['Voting ends now. The solution with the most hearts becomes the mandate. Nobody can vote after this.']);
+  assert.deepEqual(allIn.does, ['Voting ends now. The solution with the most hearts is the result. Nobody can vote after this.']);
 });
 
 test('End an open vote with a planned close, or none: who is left out, and the planned date', () => {
@@ -175,7 +183,7 @@ test('End an open vote with a planned close, or none: who is left out, and the p
     'Voting was planned to close Fri 8 Jan, 18:00 EAT.',
     'Voted: 2 of the 5 members who can vote. Ending now leaves the others out.',
   ]);
-  assert.deepEqual(advisory.does, ['Voting ends now. The solution with the most hearts becomes the mandate. Nobody can vote after this.']);
+  assert.deepEqual(advisory.does, ['Voting ends now. The solution with the most hearts is the result. Nobody can vote after this.']);
   // After the planned date only the count is said.
   assert.deepEqual(effects('endVote', openVote('advisory', GONE)).warnings, [
     'Voted: 2 of the 5 members who can vote. Ending now leaves the others out.',
@@ -200,7 +208,7 @@ test('End an open vote: a tie and an empty vote say no solution would win', () =
   // No one who may vote has voted, but someone else's hearts make a leader: there is a result.
   const others = effects('endVote', openVote('none', null, { voters: 0 }), { leaders: ['a'] });
   assert.deepEqual(others.warnings, ['Voted: 0 of the 5 members who can vote. Ending now leaves the others out.']);
-  assert.deepEqual(others.does, ['Voting ends now. The solution with the most hearts becomes the mandate. Nobody can vote after this.']);
+  assert.deepEqual(others.does, ['Voting ends now. The solution with the most hearts is the result. Nobody can vote after this.']);
 });
 
 test('Publish a secret vote: refused until counted, then published as counted', () => {
@@ -234,4 +242,12 @@ test('Publish an open vote after its fixed close: no more votes can come, so no 
 test('an id with no words is quoted as itself', () => {
   const e = moveEffects('startVote', input({ stage: 'proposals' }), { ballot: { on: ['zz'], off: [] } }, FMT);
   assert.equal(say(e.does[0]), '1 solution goes on the ballot: “zz”.');
+});
+
+test('two movers at once: a refused press moved nothing; after a lost answer the record says whose move it was', () => {
+  assert.equal(whoseMove('refused', null, '0xAb'), 'other');
+  assert.equal(whoseMove('refused', { by: '0xCd' }, '0xAb'), 'other');
+  assert.equal(whoseMove('lost', { by: '0xCd' }, '0xAb'), 'other');
+  assert.equal(whoseMove('lost', { by: '0xaB' }, '0xAb'), 'mine');
+  assert.equal(whoseMove('lost', null, '0xAb'), 'unrecorded');
 });

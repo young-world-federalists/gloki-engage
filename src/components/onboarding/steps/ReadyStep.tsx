@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Button, Card, CountryFlag, Badge, Banner, PersonFigure } from '../../shared';
 import { useT } from '../../../i18n';
 import { type DigitalAgent } from '../../identity/agent/digitalAgentStore';
@@ -6,6 +6,9 @@ import { initialsOf } from '../../../utils/initials';
 import { getLanguageNative } from '../../../utils/languages';
 import { SmartImage } from '../../shared/connectivity';
 import { accountKindLabel } from '../accountKinds';
+import AddToHomeScreen from '../../identity/AddToHomeScreen';
+import { currentPlace } from '../../../utils/homeScreen';
+import { isBeta } from '../../../appMode';
 import styles from './steps.module.scss';
 
 interface Props {
@@ -14,7 +17,7 @@ interface Props {
   onExplore: () => void;
   onViewAgent: () => void;
   onConsentNudge: () => void;
-  /** S42 — beta only: "Get verified" becomes the primary action and `onExplore` opens the forum. */
+  /** In the beta, and for someone a vouch link brought here: asking for the vouch becomes the primary action. */
   onVerify?: () => void;
   /** The person came from an invitation: going back to it is the next step. Named by `joinName` when the invitation names its community. */
   onJoin?: () => void;
@@ -28,6 +31,8 @@ interface Props {
 
 const ReadyStep: React.FC<Props> = ({ agent, consented, onExplore, onViewAgent, onConsentNudge, onVerify, onJoin, joinName, saveState, onRetry, headingRef }) => {
   const t = useT();
+  // On Android the end of the welcome steps offers the home screen icon (on an iPhone it came before signing in).
+  const [place] = useState(currentPlace);
   const name = agent?.displayName?.trim();
   const saving = saveState === 'saving';
   const saved = saveState === 'saved';
@@ -121,7 +126,7 @@ const ReadyStep: React.FC<Props> = ({ agent, consented, onExplore, onViewAgent, 
               {t('beta.ready.ask', 'Ask someone who knows you')}
             </Button>
             <Button variant="secondary" fullWidth onClick={onExplore} disabled={saving}>
-              {t('beta.forum.open', 'Open the forum')}
+              {isBeta ? t('beta.forum.open', 'Open the forum') : t('onboarding.cta.explore', 'Explore Gloki')}
             </Button>
           </>
         ) : (
@@ -135,6 +140,7 @@ const ReadyStep: React.FC<Props> = ({ agent, consented, onExplore, onViewAgent, 
           </>
         )}
       </div>
+      {saved && <AddToHomeScreen place={place} />}
     </section>
   );
 };

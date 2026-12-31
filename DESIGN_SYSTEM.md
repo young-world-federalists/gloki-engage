@@ -104,7 +104,7 @@ functions there are three raw constants: `$ink-soft-raw` #3b424b, `$hairline-raw
 | `$action` / `$action-hover` / `$on-action` | The primary button: ink ground, paper label. Custom properties that flip to a light slab with an ink label in dark mode, so a button needs no dark rule of its own. Never pass them to Sass colour functions |
 | `$word-blue` | Blue WORDS: links, text buttons, the focus ring, selection (6.7:1 on paper, 6.1:1 on the field). `$primary-dark` now has the same value |
 | `$focus-ring` / `$focus-ring-width` | The one focus ring: 3px, `$word-blue` on light, `$primary-on-dark` on dark |
-| `$primary` | Brand blue `#3b82f6`, a graphics colour only: hearts, your own choice, verified marks, the logo device. Its value is fixed. Never text, never a button ground |
+| `$primary` | Brand blue `#3b82f6`, a graphics colour only: hearts, your own choice, verified marks. Its value is fixed. Never text, never a button ground. The logo device has its own blue, `$logo-blue` |
 | `$success` | Positive outcomes, thresholds met, completion |
 | `$warning` | Caution states, unresolved concerns, pending actions |
 | `$error` | Destructive actions, failures, blocking errors |
@@ -323,17 +323,40 @@ A colour override goes after the `@include`. A shared component that would bring
 the whole app: the pilot and other pages use it too.
 
 **Not used on pathway screens:** 12px (`$text-2xs`), except the browse bar's tab labels; Atkinson
-700 (`$body-strong`), and bold for emphasis (use word order, or a heading); Jost 500 inside
+700 (`$body-strong`), and bold for emphasis (use word order, a heading, or `note-fact` for a
+count or a label: see "Text on a screen"); Jost 500 inside
 `<main>` (`control-label`); px font sizes; uppercase; letter spacing; monospace.
 
 *No AI design tells* (under Typography) applies in full: no bar down the side of the decision
 text or of a live notice, and no label on its own line above the title. A warning that is one
 sentence is a Note in `$warning-text`; a boxed notice is `@include notice-box(tone)`.
 
+### Text on a screen (26 Dec 2026)
+
+Eston, on his phone: "walls of text and little hierarchy". Ouri: "too many text styles". Hierarchy
+comes from less text and from where the weight falls, never from a new style.
+
+- **Say a fact once per screen.** If the now-and-next box says the count, the section below shows
+  the names and the bar, not the count again. If "How far this result reaches" lists who voted,
+  nothing above it says it in a sentence.
+- **Lead with the fact.** A count in the box's status line, and the label before a short colon in a
+  list of facts ("Who voted: 16."), are set with `@include note-fact`: the Label role in ink. That is
+  the only weight inside a note, and it adds no style. `FactList` does it for a list;
+  `utils/leadText.ts` splits the label off in any language.
+- **One fact per line** when a person reads them before acting (what a vote shows, that it is final).
+  Use `FactList`, not one paragraph.
+- **What to do stays in view; why goes behind "Why?"** (`WhyFold`). A notice says what is true and
+  what to do in one or two sentences. Its reasons fold. Never fold a fact needed before acting:
+  that a vote cannot be changed, whether it is secret, what the ballot boxes can and cannot see.
+- **Explain a mechanism once.** "How hearts work" opens on the first visit and stays folded after it
+  (`welcomeHints`); do the same for any other explainer a person reads once.
+
 ### The issue page
 
 - **Five steps.** The page shows where the issue stands among five: Problem, Causes, Solutions,
   Vote, Mandate ("Step 2 of 5 · Causes"). The browse bar and the rail stay four.
+- **A short issue counts three steps** (one with a timetable, docs/SHORT_PATHWAY.md): Problem, Solutions, Vote
+  ("Step 1 of 3"). Its result has no number.
 - **No browse bar under 1024px.** The bar browses every community by stage; on one issue it reads
   as that issue's steps. From 1024px the rail stays.
 - **One sticky bottom bar: the vote bar.** It shows only at the Vote step, to a person who can vote
@@ -612,8 +635,11 @@ inline-numbers rules the redesign is built on.
 **`AppHeader`** (`src/components/AppHeader.tsx`) — the single light top bar and the
 app's only `banner` landmark; render **exactly one per page**. Self-manages (callers
 never pass them) the "Skip to content" link → `#main`, the `GlokiMark` + "Gloki"
-wordmark (rendered once), the notifications bell, and the account menu. Props:
-`showBack`/`onBack` (icon back button; `onBack` defaults to `navigate(-1)`),
+wordmark (rendered once, at the centre of the bar: Eston, 26 Dec 2026), the notifications bell,
+and the account menu. The bar is three cells, back (or nothing), brand, bell and menu; the two
+outer cells share what is left equally, so the brand stays at the centre with or without a back
+button. Below 308px it falls back to a row from the left. Props:
+`showBack`/`onBack` (icon back button; `onBack` defaults to `useBack()`: one step back, or home when the page was opened from a link),
 `title` (the page's single `<h1>` — **omit** on top-level pages and standalone
 artifact pages like the published mandate, where an in-content heading is the `<h1>`),
 `caption` (a short line under the title, in the Meta or Note role, that can carry a link, e.g. to
@@ -660,7 +686,17 @@ already carries the item title passes **body-only** to avoid a double-title (the
 discussion page does this — the `<h1>` is the initiative title, S23); a page whose
 header names something else (suggest-to-author's `<h1>` is the recipient) passes
 **title + body**. Renders nothing when empty. Props: `title?`, `body?`, `ariaLabel?`,
-`className?`.
+`titleAs?` (`h2` default, `h3`/`p` inside a sheet), `lines?` (clamp, default 4), `className?`.
+
+**Writing in answer to something (26 Dec 2026):** every text a person writes in answer to
+another idea opens as a full-screen writing sheet (`Modal fullScreen`) whose first thing is a
+`ContextCard` of that idea, with the field ("Your cause", "Your reply", "Your solution") right
+under it, so a phone's keyboard leaves the idea in sight: the problem above a new cause, the
+cause above a reply, the chosen cause above a solution (the list of causes folds into it after a
+tap; "Change" opens it again), the solution above an expert review. No explainer text goes
+between the idea and the field. The button that opens a sheet says "Add a …"; the one that
+sends says "Post …", and sits in the sheet's footer, above the keyboard. A kept draft never
+reopens a sheet by itself: its button says "Continue your …".
 
 **"Open the full item" affordance is intentionally per-context** (campaign §6 #7).
 The control that opens an item's full surface is a *solid `Button` CTA* on dense
@@ -743,8 +779,10 @@ shown last in that browser tab) and Communities (`/identity/communities`). Until
 the four stages, so Home was reachable only by the logo and Communities only by the menu; the four
 stages are now the segmented switch at the top of the Issues page, one address each. On a phone the
 bar slides down out of view while the page scrolls down and comes back on any scroll up, at the top
-and at the end of the page, on a new page, and while it holds the keyboard focus; with reduced motion
-it moves without sliding. The rail never moves. Do not add a fourth tab without a product decision:
+and at the end of the page, on a new page, and while it holds the keyboard focus (a tapped tab does not
+hold it); with reduced motion it moves without sliding. The rail never moves. The tab of the page a
+person is on goes to its top. A new page opens at its top (`ScrollReset`); Back and Forward put a page back where it was left (`pagePlaces.ts`).
+Do not add a fourth tab without a product decision:
 the account, verification and every community's own pages stay in the menu.
 
 To widen one page, set `--page-col` on an element that wraps both `<AppHeader>` and `<main>`:
@@ -848,7 +886,7 @@ scratch** — they already encode the tokens above.
 | `SegmentedControl` | Single-select toggle between a few views (e.g. Proposals / Results). Active segment reads like a primary button; AA-readable in light + dark. Use instead of hand-rolled tabs. WAI-ARIA radio-group semantics (S22): one tab stop, arrow keys move selection, `aria-checked`. Since 21 Dec 2026 the track is `$field`; in dark the selected segment is a raised grey (`$track`) with a 1px `$dark-text-secondary` edge, not a white slab; a `fullWidth` control lets long labels wrap and, below 400px, puts an icon above its label. |
 | `Card` | Content container (padding, radius, shadow per the Cards spec). |
 | `ContextCard` | Presentational title + body panel showing the item a sub-page acts on (discussion, suggest-to-author) — the context-header pattern (§5 rule 11). See the primitives subsection. |
-| `Modal` | Centered overlay dialog (header → body → footer). The mandatory shell for EVERY dialog — see Components → Modals for the S22 law. |
+| `Modal` | Centered overlay dialog (header → body → footer). The mandatory shell for EVERY dialog — see Components → Modals for the S22 law. When its text is taller than the dialog and holds no control, the body is a Tab stop, so the arrow keys can scroll it. |
 | `ProgressBar` | Canonical determinate bar (see Progress Bars). |
 | `Banner` | Inline full-width message; every tone is `@include notice-box(tone)` from `styles/_notice.scss`: a 1px edge in the tone's colour on all four sides and the tone's surface (22 Dec 2026). Bakes in `role` — `alert` for the error tone, `status` otherwise. |
 | `InfoDisclosure` | The `(i)` → focus-trapped `Modal` disclosure standard (prose behind the `(i)`, numbers stay inline). See **App shell, disclosure & pipeline primitives**. |
@@ -870,14 +908,14 @@ scratch** — they already encode the tokens above.
 | `ErrorBoundary` | Wraps a subtree to catch render errors. |
 | `SearchableSelect` | Searchable dropdown. Props: `options`, `value`, `onChange`, `placeholder?`, `disabled?`, and since 21 Dec 2026 `id?` (on the trigger, for a `<label htmlFor>`), `ariaLabelledBy?` (id of the visible label; pass this where there is one), `ariaLabel?` (when there is none), `invalid?`. The trigger is a button with `aria-haspopup="listbox"` and `aria-expanded`; the list is a `listbox` of `option`s. Keys: Enter opens, type to search, ArrowDown and ArrowUp move, Enter chooses, Escape closes; focus returns to the trigger. |
 | `Stepper` | Multi-step progress indicator, for onboarding and create-initiative only, not stage views. A completed step that can be pressed is named "{label}, done" (`stepper.done`), the current one by its label; a step button's target is 44px. |
-| `ToastProvider` / `useToast` | The one transient message. One look for every tone (21 Dec 2026): it inverts against the page (`$action` ground, `$on-action` words), the icon tells the tone, an error adds a 1px `$error` edge all round and a red icon (22 Dec 2026). `show({ message, tone?: 'info' \| 'success' \| 'error', durationMs? })`; it stays 4 s, an error 8 s; errors are announced as `role="alert"`, the rest as `role="status"`. It sits above the stage bar, and beside the rail on a wide screen. While a toast shows on a page that scrolls, the page gets room under its last line (`--gloki-toast-room`), so the toast never covers the last control for good. Dismiss is a 44px target. |
+| `ToastProvider` / `useToast` | The one transient message. One look for every tone (21 Dec 2026): it inverts against the page (`$action` ground, `$on-action` words), the icon tells the tone, an error adds a 1px `$error` edge all round and a red icon (22 Dec 2026). `show({ message, tone?: 'info' \| 'success' \| 'error', durationMs? })`; it stays 4 s, an error 8 s, and longer while the pointer is on it or focus is inside it; when the toast that holds focus goes, focus returns to where it was; errors are announced as `role="alert"`, the rest as `role="status"`. It sits above the stage bar, and beside the rail on a wide screen. While a toast shows on a page that scrolls, the page gets room under its last line (`--gloki-toast-room`), so the toast never covers the last control for good. Dismiss is a 44px target. |
 | `StageFooter` | The global main bar, "Main sections": Home, Issues, Communities (26 Dec 2026). A bottom bar on phones and tablets that slides away while the page scrolls down, a left rail from 1024px (see Desktop: the rail). The four browseable stages (Problem/Solutions/Vote/Mandate; Discussion is per-post) are the switch on the Issues page. Not shown on the issue page under 1024px, where the vote bar is the one bottom bar (see Pathway screens); on the issue page the rail marks Issues. |
 | `SlideOutMenu` | The one slide-out menu. The whole panel scrolls (header kept at the top, the footer rows after the items), so every row can be reached on a short screen and at large text. Items are a list; an item with `current: true` gets `aria-current="page"` and the selected-row look. `variant: 'danger'` still exists for a destructive row; log out does not use it. |
 | `DemoNotice` | The slim strip at the top of every demo page (a shorter sentence on a phone). Above the header it is a full strip and starts with its own "Skip to content" link; inside a page's `main` it is a bordered box with `$spacing-lg` under it. On paper the sentence stays and the link goes. `leaveTo`: where its link goes when the page does not exist outside the demo. |
 | `LanguageSwitcher` | i18n language picker. |
 | `NotificationsBell` | Notifications indicator. |
 | `CountryFlag` / `CountryPresence` | Country flag glyph / presence display. |
-| `GlokiMark` | The Gloki logo mark. Rendered in the `AppHeader` wordmark (once per page) and the onboarding invite step. |
+| `GlokiMark` | The Gloki device (a person under a broadcast arc), alone in the logo blue `$logo-blue` `#165a99` (`$logo-blue-on-dark` `#6ba5dc` on dark), no square round it (Eston, 26 Dec 2026). Beside the wordmark in every header. `tile` gives the app icon (white device on the blue square), only where the mark stands alone: the onboarding invite step. |
 | `RoleChip` / `RoleDisplay` | Role label chip / role display. |
 | `ExpertEndorseButton` | Expert endorsement action. |
 | `AITools` | `ShowInMyLanguage` (seeded translations, demo). |

@@ -1,0 +1,6 @@
+# Who may sign a ballot box release, one line each (ssh-keygen ALLOWED SIGNERS):
+#   <name> namespaces="gloki-ballot-box" <ssh public key>
+# The name is the one in the signature's file name: ballot-box-<version>.json.<name>.sig
+# install.sh copies this file to /etc/gloki-box/allowed_signers once. After that
+# only the server's keeper changes who may sign: a release never does.
+# Empty until the signers have made their keys (release/README.md, "Signing").

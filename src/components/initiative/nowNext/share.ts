@@ -4,6 +4,7 @@ import { useI18n, type TFunction } from '../../../i18n';
 import { useAppSelector } from '../../../store/hooks';
 import { useIssueSnapshot } from '../../../hooks/useIssueSnapshot';
 import { shareMessage, type ReadyReason, type ShareClose, type ShareInput } from '../../../services/pathway/messages';
+import { isShortIssue } from '../../../services/pathway/shortPath';
 import type { ShareMessageButtonProps, Step } from '../../../types/pathway';
 import { useIssueLink, useMembersOnly } from './shareBasics';
 
@@ -21,6 +22,8 @@ export interface ShareDetails {
   ready?: ReadyReason;
   /** remindMover: they are the only one who can move it. */
   onlyThem?: boolean;
+  /** askSeconders: how many more members must second the problem. */
+  missing?: number;
 }
 
 /** The message in the sender's language, or null where its kind has none at this step. */
@@ -31,7 +34,7 @@ export function useShareMessage(props: ShareMessageButtonProps & ShareDetails): 
   const link = useIssueLink(props.issueId, props.communityId);
   // Unknown counts as members-only: the message then names no title.
   const membersOnly = useMembersOnly(props.communityId) !== false;
-  const base = { title: snapshot.details?.title ?? '', community, membersOnly, link };
+  const base = { title: snapshot.details?.title ?? '', community, membersOnly, link, short: isShortIssue(snapshot.properties) };
   let input: ShareInput | null;
   switch (props.kind) {
     case 'tellMembers':
@@ -44,6 +47,9 @@ export function useShareMessage(props: ShareMessageButtonProps & ShareDetails): 
       input = props.next && props.ready
         ? { ...base, kind: 'remindMover', firstName: props.firstName ?? '', next: props.next, ready: props.ready, onlyThem: props.onlyThem ?? true }
         : null;
+      break;
+    case 'askSeconders':
+      input = props.missing && props.missing > 0 ? { ...base, kind: 'askSeconders', missing: props.missing } : null;
       break;
     default:
       input = { ...base, kind: 'askBackers' };
@@ -59,9 +65,11 @@ export function shareLabel(props: Pick<ShareMessageButtonProps, 'kind'> & Pick<S
     case 'remindMover':
       return props.firstName
         ? t('pathway.nowNext.remindFirst', 'Remind {first}', { first: props.firstName })
-        : t('pathway.nowNext.remindMover', 'Send a reminder');
+        : t('pathway.nowNext.remindMover', "Remind the issue's author");
     case 'remindPeople':
       return t('pathway.nowNext.remindPeople', 'Remind the members');
+    case 'askSeconders':
+      return t('pathway.nowNext.askSeconders', 'Ask others to second it');
     default:
       return t('pathway.nowNext.askBackers', 'Ask someone to back it');
   }

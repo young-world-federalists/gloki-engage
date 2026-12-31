@@ -333,6 +333,22 @@ test('the organizer opens the vote, a member votes, the count opens, the record 
   assert.deepEqual([verdict.state, verdict.ballots], ['matches', 20 + 18]);
 });
 
+test('opening the vote early leaves the opening of the result where it was, never before the close', async () => {
+  const before = (await round.readRound(R)).settings;
+  const drafts = ballotList(await round.listDrafts(R), before);
+  await twoBallots.setUpTwoBallots(R, { drafts, closesAt: Date.parse(before.voteCloses) });
+  const revealOf = (s: typeof before) => s.moments.find((m) => m.key === 'reveal')?.at ?? '';
+  const after = (await round.readRound(R)).settings;
+  assert.equal(after.voteCloses, before.voteCloses);
+  assert.equal(revealOf(after), revealOf(before));
+  assert.ok(Date.parse(after.joinBy) <= Date.now());
+  for (const phase of DEMO_PHASES) {
+    setDemoPhase(phase);
+    const { settings } = await round.readRound(R);
+    assert.ok(Date.parse(revealOf(settings)) >= Date.parse(settings.voteCloses), phase);
+  }
+});
+
 test('a ballot that breaks the rules is refused, not counted', async () => {
   setDemoPhase('voting');
   const out = await twoBallots.sendBallots(R, { approval: [99], quadratic: { 6: 11 } }, () => {});
@@ -363,4 +379,17 @@ test('the public record names people as they asked, and no ids', async () => {
   assert.ok(r.places.some((p) => p.kind === 'region'));
   const shown = new Set(r.places.filter((p) => p.kind === 'country').map((p) => p.code));
   for (const c of r.credits) if (!c.name && c.country) assert.ok(shown.has(c.country));
+});
+
+test('a ballot still on its way when voting closes is said to have met the close, never to be sent again', async () => {
+  setDemoPhase('voting');
+  await twoBallots.checkBoxes(R);
+  const { settings } = await round.readRound(R);
+  const [first] = ballotList(await round.listDrafts(R), settings);
+  let closed = false;
+  const sent = await twoBallots.sendBallots(R, { approval: [first.id], quadratic: {} }, ({ step }) => {
+    if (step === 'sending' && !closed) { closed = true; setDemoPhase('counting'); }
+  });
+  assert.ok(closed);
+  assert.deepEqual([sent.sent, sent.failed], [[], [{ kind: 'approval', reason: 'closed' }, { kind: 'quadratic', reason: 'closed' }]]);
 });

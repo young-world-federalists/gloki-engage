@@ -43,6 +43,16 @@ export function initQV(
   });
 }
 
+/** Puts on the ballot what it does not have yet, with the ids and words of the solutions board. */
+export function addMissingProposals(contractId: string, proposals: readonly Proposal[]): void {
+  const s = load(contractId);
+  const missing = proposals.filter((p) => !(p.id in s.proposals));
+  if (missing.length === 0) return;
+  for (const { id, text, author, timestamp } of missing) s.proposals[id] = { id, text, author, timestamp };
+  s.count = Object.keys(s.proposals).length;
+  writeState(contractId, s);
+}
+
 function cleanText(text: unknown): string | null {
   if (typeof text !== 'string') return null;
   const trimmed = text.trim();

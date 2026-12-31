@@ -22,6 +22,7 @@ import { SECRET_BALLOT_PROPERTY, issueBallotLink, secretVoteAvailable } from '..
 import { isDemoDataMode } from '../../services/dataMode';
 import { writesSeen } from '../../services/ibc';
 import { votePlanFor } from '../../services/pathway/plan';
+import { isShortIssue } from '../../services/pathway/shortPath';
 import { useAppSelector } from '../../store/hooks';
 import { useIssueSnapshot } from '../../hooks/useIssueSnapshot';
 import { useContractSync } from '../collaboration/flows/shared/useContractSync';
@@ -167,13 +168,21 @@ export interface IssueCardFacts {
 
 /**
  * Everything a card reads, for an issue at `step` (null while the list does
- * not know the step yet). Nothing is read until `enabled`.
+ * not know the step yet). Nothing is read until `enabled`. `dated`: the list
+ * has read the issue's dates.
  */
-export function useIssueCardFacts(issueId: string, step: Step | null, enabled: boolean): IssueCardFacts {
+export function useIssueCardFacts(issueId: string, step: Step | null, enabled: boolean, dated = false): IssueCardFacts {
   const overviewWanted = enabled && (step === 'problem' || step === 'vote');
   const snapshot = useIssueSnapshot(overviewWanted ? issueId : '');
   const overview = overviewWanted && snapshot.loadState === 'ready';
   const properties = snapshot.properties;
+  // The overview was read before a new issue's dates were written, and no event may reach this reader:
+  // read once more when the list has them, or the card's line stays that of an issue with five steps.
+  const behind = overview && dated && snapshot.propertiesKnown && !isShortIssue(properties);
+  const { refresh } = snapshot;
+  useEffect(() => {
+    if (behind) void refresh();
+  }, [behind, refresh]);
   const secret =
     step === 'vote' && overview &&
     votesInSecret(issueBallotLink(issueId, properties[SECRET_BALLOT_PROPERTY], secretVoteAvailable()), properties);

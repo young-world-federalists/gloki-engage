@@ -69,10 +69,10 @@ export const DEMO_COMMUNITIES: CommunityFixture[] = [
     mission: 'A fair, open internet, governed by the people who use it.',
     countries: ['DE', 'US', 'BR', 'JP', 'KR', 'IN'],
     journey: journey('voting'),
-    // Open the proposals + vote stages so a fresh (vouched-but-not-verified)
-    // user can reach the SolutionsBoard and QV ballot for a hands-on demo.
-    // Other communities stay gated (web-of-trust intact).
-    openStages: ['proposals', 'vote'],
+    // Open the proposals, vote and mandate stages so a fresh (vouched-but-not-verified)
+    // user can add a solution, vote, and agree with the result for a hands-on demo.
+    // The other communities stay gated (web-of-trust intact).
+    openStages: ['proposals', 'vote', 'mandate'],
   },
   {
     key: 'climate',
@@ -82,6 +82,8 @@ export const DEMO_COMMUNITIES: CommunityFixture[] = [
     mission: 'Adapting together, so no community faces the climate alone.',
     countries: ['BD', 'PH', 'MX', 'NL', 'KE', 'FJ'],
     journey: journey('distribution'),
+    // The seeded result with pledges is here: let a fresh user agree and pledge.
+    openStages: ['mandate'],
   },
   {
     key: 'economy',

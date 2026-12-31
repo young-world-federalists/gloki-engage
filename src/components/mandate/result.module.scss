@@ -1,0 +1,229 @@
+@use '../../styles/variables' as *;
+
+// The parts of the result page: agreeing, pledging, the count, the review, organisations. Only
+// the six type roles (DESIGN_SYSTEM.md, "Pathway screens"), because AgreeWithResult is on the
+// issue page too. On the result page MandateDocument sets the size of every h2 of its sheet.
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
+
+.heading,
+.subheading {
+  @include type-heading;
+}
+
+// The short list for the authors brings the focus to a heading.
+.heading {
+  scroll-margin-top: $sticky-scroll-offset;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+}
+
+.text {
+  @include type-body;
+  @include tabular-nums;
+  margin: 0;
+  max-width: 66ch;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  @include type-note;
+  margin: 0;
+  max-width: 66ch;
+  overflow-wrap: anywhere;
+}
+
+// Facts to read at a glance, one per line: the count or the label in bold ink, the rest a note in ink.
+.facts {
+  @include type-note;
+  @include tabular-nums;
+  color: $text;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  max-width: 66ch;
+  overflow-wrap: anywhere;
+}
+
+.fact {
+  @include note-fact;
+}
+
+.paperOnly {
+  display: none;
+}
+
+.soft {
+  color: $text-soft;
+}
+
+// A quiet action of the people who look after the result: 44px to press, and no frame, so that the
+// framed buttons stay the reader's own.
+.textButton {
+  @include type-label;
+  align-self: flex-start;
+  min-height: $touch-target-min;
+  padding: 0;
+  background: none;
+  border: none;
+  color: $link;
+  text-align: start;
+  cursor: pointer;
+
+  @media (hover: hover) {
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+    border-radius: $radius-sm;
+  }
+}
+
+// Agreeing: the state, its one button, and the rule on a line of its own.
+.answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-xs $spacing-md;
+  margin-top: $spacing-xs;
+}
+
+.mine {
+  @include type-body;
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-sm;
+  margin: 0;
+
+  svg {
+    flex: none;
+  }
+}
+
+.rule {
+  @include type-note;
+  flex-basis: 100%;
+  margin: 0;
+}
+
+// The promise stands apart from the tap that promises nothing.
+.apart {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: $spacing-sm;
+  margin-top: $spacing-sm;
+}
+
+.countries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  max-width: 24rem;
+}
+
+.country {
+  @include type-note;
+  @include tabular-nums;
+  color: $text;
+  display: flex;
+  justify-content: space-between;
+  gap: $spacing-md;
+}
+
+// The starter's and the co-authors' short list, on one line where it fits: its links are 44px high.
+.todo {
+  @include type-note;
+  color: $text;
+}
+
+.todoList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: $spacing-lg;
+}
+
+.inlineLink {
+  color: $link;
+  text-decoration: underline;
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-sm $spacing-lg;
+}
+
+.link {
+  @include type-label;
+  display: inline-flex;
+  align-items: center;
+  min-height: $touch-target-min;
+  color: $link;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+
+  &:focus-visible {
+    @include focus-ring;
+    border-radius: $radius-sm;
+  }
+}
+
+// ─── The two small sheets ───────────────────────────────────────────────────
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-lg;
+  padding-bottom: $spacing-xl;
+}
+
+.input {
+  @include text-field;
+  box-sizing: border-box;
+  min-width: 0;
+  resize: vertical;
+}
+
+.error {
+  @include type-note;
+  color: $error-text;
+  margin: 0;
+}
+
+@media print {
+  .section {
+    break-inside: avoid;
+  }
+
+  .screenOnly {
+    display: none;
+  }
+
+  .paperOnly {
+    display: block;
+  }
+}

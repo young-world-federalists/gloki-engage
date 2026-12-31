@@ -1,0 +1,31 @@
+@use '../../styles/variables' as *;
+
+// The steps of a wait (WaitSteps): done, under way, to come. Tokens only: no dark block needed.
+
+.wait { display: flex; flex-direction: column; gap: $spacing-sm; align-self: stretch; text-align: start; }
+
+.note { margin: 0; font-size: $text-sm; font-weight: $font-bold; line-height: 1.5; color: $text; }
+
+.steps {
+  display: flex; flex-direction: column; gap: $spacing-sm;
+  margin: 0; padding: 0; list-style: none;
+  font-size: $text-sm; line-height: 1.4; color: $text;
+
+  li { display: flex; align-items: flex-start; gap: $spacing-sm; }
+  svg { flex-shrink: 0; margin-top: 1px; }
+  [aria-current='step'] { font-weight: $font-bold; }
+  .later { color: $text-soft; }
+}
+
+.text { flex: 1; min-width: 0; }
+.time { flex-shrink: 0; font-variant-numeric: tabular-nums; color: $text-soft; font-weight: $font-normal; }
+
+.spin { animation: spin 1s linear infinite; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .spin { animation: none; }
+}
+
+.srOnly { @include visually-hidden; }

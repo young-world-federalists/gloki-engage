@@ -20,7 +20,8 @@ import { SECRET_BALLOT_PROPERTY, issueBallotLink, secretVoteAvailable } from '..
 import { secretVoteOffered } from '../../../services/secretVote';
 import { canParticipate } from '../../../services/trustModel';
 import { voteRules } from '../../../services/pathway/decisions';
-import { pathwayFormat, type PathwayFormat } from '../../../services/pathway/progressMessages';
+import { eitherOf, pathwayFormat, shortFormat, type PathwayFormat } from '../../../services/pathway/progressMessages';
+import { TIMETABLE_PROPERTY, othersSeconding, parseTimetable, pathStage, shortSecondsNeeded, type Timetable } from '../../../services/pathway/shortPath';
 import { ballotsOf, ruleBallot, votersAmong, type Allocations } from '../../../services/pathway/ballotRule';
 import {
   STAGE_LOG_PROPERTY,
@@ -32,6 +33,7 @@ import {
   votePlanFor,
   type VotePlanRead,
 } from '../../../services/pathway/plan';
+import { onVoteClock, voteNow } from '../../../services/pathway/voteClock';
 import { useContractSync } from '../../collaboration/flows/shared/useContractSync';
 import { useIssueSnapshot, type LiveIssueSnapshot } from '../../../hooks/useIssueSnapshot';
 import { useIssueMoverDetail } from '../../../hooks/useIssueMovers';
@@ -48,6 +50,7 @@ import {
   readCauses,
   readMySecond,
   readOpenVote,
+  readSeconds,
   readSolutions,
   type CausesRead,
   type OpenVoteRead,
@@ -89,6 +92,11 @@ export interface BoxFacts {
   onList?: boolean;
   /** Secret vote at the Mandate: how it ended. */
   outcome?: 'winner' | 'tied' | 'empty' | null;
+  /** Secret vote at the Mandate: its ballots are still being opened. */
+  counting?: boolean;
+  /** At the Mandate: the reader agrees with the result, and has an open pledge (null: not read), as its section read them. */
+  agreed?: boolean;
+  pledged?: boolean | null;
 }
 
 export interface UseProgressInputOptions {
@@ -104,6 +112,8 @@ export interface UseProgressInputOptions {
 interface Counts {
   key: string;
   mySecond?: 'up' | 'down' | null;
+  /** A short issue's Problem: everyone's answer, by id; null when it could not be read. */
+  seconds?: Record<string, 'up' | 'down'> | null;
   causes?: CausesRead | null;
   solutions?: SolutionsRead | null;
   vote?: OpenVoteRead | null;
@@ -114,15 +124,19 @@ export interface NowNextState {
   communityId: string;
   /**
    * 'ready' once the issue, its roles, the members and the reader's trust are known; 'error' when
-   * the issue (or, at the Vote, its properties) could not be read: "Try again" reads it again.
+   * the issue or its properties could not be read: "Try again" reads it again.
    */
   status: 'loading' | 'ready' | 'error';
   /** For progress() and moveEffects(); null until ready. */
   input: ProgressInput | null;
   format: PathwayFormat;
   snapshot: LiveIssueSnapshot;
-  /** The step the box shows (the snapshot's shown stage). */
+  /** The step the box shows: the snapshot's shown stage; a short issue's `discussion` is 'proposals'. */
   stage: Step;
+  /** The contract's own stage behind `stage`: for a move, and for comparing with a fresh read. */
+  contractStage: Step;
+  /** The dates of an issue on the short pathway; null for a five-step issue. */
+  short: Timetable | null;
   /** The vote plan that counts (Vote, Mandate). */
   votePlan: VotePlanRead;
   /** The vote is secret (its link, or a plan that says so). */
@@ -160,19 +174,27 @@ export interface NowNextState {
 
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 const TICK_MS = 30_000;
+/** How many movers a short issue names before "and 1 other". */
+const NAMED = 3;
 
 /** Names, dates and quotes in the reader's language (one per locale). */
-function usePathwayFormat(): PathwayFormat {
+function usePathwayFormat(short: boolean): PathwayFormat {
   const { locale, t } = useI18n();
-  return useMemo(() => pathwayFormat(locale, (s) => t(`stage.${s}`)), [locale, t]);
+  const format = useMemo(() => pathwayFormat(locale, (s) => t(`stage.${s}`)), [locale, t]);
+  return useMemo(() => (short ? shortFormat(format, t) : format), [short, format, t]);
 }
 
-/** The time now, renewed every 30 s, so a closing time that passes shows. */
+/** The time now (the corrected clock, services/pathway/voteClock.ts), renewed every 30 s, so a closing time that passes shows. */
 function useNow(): string {
-  const [now, setNow] = useState(() => new Date().toISOString());
+  const [now, setNow] = useState(() => new Date(voteNow()).toISOString());
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date().toISOString()), TICK_MS);
-    return () => clearInterval(id);
+    const look = () => setNow(new Date(voteNow()).toISOString());
+    const id = setInterval(look, TICK_MS);
+    const stop = onVoteClock(look);
+    return () => {
+      clearInterval(id);
+      stop();
+    };
   }, []);
   return now;
 }
@@ -184,6 +206,7 @@ async function readCounts(
   stage: Step,
   secret: boolean,
   light: boolean,
+  short: boolean,
 ): Promise<Omit<Counts, 'key'>> {
   const quiet = <T,>(p: Promise<T>): Promise<T | null> =>
     p.catch((err: unknown) => {
@@ -192,7 +215,9 @@ async function readCounts(
     });
   switch (stage) {
     case 'problem':
-      return { mySecond: await quiet(readMySecond(serverUrl, publicKey, issueId)) };
+      return short
+        ? { seconds: await quiet(readSeconds(serverUrl, publicKey, issueId)) }
+        : { mySecond: await quiet(readMySecond(serverUrl, publicKey, issueId)) };
     case 'discussion':
       return light ? {} : { causes: await quiet(readCauses(serverUrl, publicKey, issueId)) };
     case 'proposals': {
@@ -216,8 +241,7 @@ async function readCounts(
  */
 export function useProgressInput(issueId: string, communityId: string, { facts = {}, light = false }: UseProgressInputOptions = {}): NowNextState {
   const dispatch = useAppDispatch();
-  const { locale } = useI18n();
-  const format = usePathwayFormat();
+  const { locale, t, tn } = useI18n();
   const now = useNow();
   const demo = isDemoDataMode();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
@@ -268,8 +292,15 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
   const link = useIssueLink(issueId, communityId);
 
   const ready = snapshot.loadState === 'ready';
-  const stage: Step = snapshot.shownStage;
   const properties = snapshot.properties;
+  // The properties say whether the issue has three steps or five: until they are in, the box shows neither.
+  const storedTimetable = properties[TIMETABLE_PROPERTY];
+  const timetable = useMemo(() => parseTimetable(storedTimetable), [storedTimetable]);
+  const short = timetable !== null;
+  const format = usePathwayFormat(short);
+  const stage: Step = pathStage(snapshot.shownStage, short);
+  // Solutions of a short issue are two stages of the contract: the live one says whether they are open for good.
+  const contractStage: Step = pathStage(snapshot.liveStage, short) === stage ? snapshot.liveStage : snapshot.shownStage;
   // A stale plan (written for a move that failed) stops counting a day after it was written.
   const nowMs = Date.parse(now);
   const votePlan = useMemo(() => votePlanFor(properties, stage, nowMs), [properties, stage, nowMs]);
@@ -278,27 +309,27 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
   const ballotLink = demo ? 'open' : issueBallotLink(issueId, properties[SECRET_BALLOT_PROPERTY], secretVoteAvailable());
   const secret = atVote && (ballotLink !== 'open' || plannedSecret(properties, nowMs));
   const log = useMemo(() => parseStageLog(properties[STAGE_LOG_PROPERTY]), [properties]);
-  // At the Vote, properties never read say nothing about a plan or a secret ballot: the box
-  // reads no ballots and shows no vote until they are in (never the old ballot by mistake).
-  const planUnknown = atVote && ready && !snapshot.propertiesKnown;
+  // Properties never read say nothing about a timetable, a plan or a secret ballot: the box reads
+  // no counts and shows no step until they are in (never five steps, or the old ballot, by mistake).
+  const propertiesUnread = ready && !snapshot.propertiesKnown;
 
   // The counts for the step shown, read again on the issue's events.
   const [counts, setCounts] = useState<Counts | null>(null);
   const [bump, setBump] = useState(0);
   // A card's line (`light`) does not catch up on its own: the page it sits on does.
   useContractSync(demo ? null : issueId, () => setBump((n) => n + 1), { catchUp: !light });
-  const countsKey = [issueId, stage, secret ? 'secret' : 'open', light ? 'light' : 'full'].join(' ');
+  const countsKey = [issueId, stage, secret ? 'secret' : 'open', light ? 'light' : 'full', short ? 'short' : 'five'].join(' ');
   // Demo issues send no events: every read of the snapshot (the page's `refresh()` after its own
   // write, a new cause or solution included) reads the counts again.
   const trigger = demo ? snapshot : bump;
   const turn = useRef(0);
 
   const runReads = useCallback(async () => {
-    if (!serverUrl || !publicKey || !ready || planUnknown) return;
+    if (!serverUrl || !publicKey || !ready || propertiesUnread) return;
     const mine = ++turn.current;
-    const read = await readCounts(serverUrl, publicKey, issueId, stage, secret, light);
+    const read = await readCounts(serverUrl, publicKey, issueId, stage, secret, light, short);
     if (mine === turn.current) setCounts({ key: countsKey, ...read });
-  }, [serverUrl, publicKey, ready, planUnknown, issueId, stage, secret, light, countsKey]);
+  }, [serverUrl, publicKey, ready, propertiesUnread, issueId, stage, secret, light, short, countsKey]);
 
   useEffect(() => {
     void runReads();
@@ -313,9 +344,32 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
   // Whether the reader is a member is known: from the page when it says, else from the list.
   const membershipKnown = pageMember !== undefined ? pageMember !== null || membersFailed : membersKnown;
 
+  // The member list follows the community while the page is open: read again when the page opens on a
+  // list read before, on the community's own events (someone joined) and when events may have been
+  // lost. So someone who joined meanwhile counts, whatever they then do. It is the reader's own copy of
+  // the community, read the same for every member and never because anyone seconded, backed or voted;
+  // and not at all beside a secret ballot, which keeps its own rhythm.
+  const followMembers = !light && !outsider && ready && !propertiesUnread && !secret && askKey !== '';
+  const rereadMembers = useCallback(() => {
+    if (serverUrl && publicKey) void dispatch(fetchCommunityMembers({ serverUrl, publicKey, contractId: communityId }));
+  }, [dispatch, serverUrl, publicKey, communityId]);
+  const openedOn = useRef('');
+  const openKey = followMembers ? `${issueId} ${communityId} ${publicKey}` : '';
+  const listStored = Array.isArray(membersRaw);
+  useEffect(() => {
+    if (!openKey || openedOn.current === openKey) return;
+    openedOn.current = openKey;
+    // No list yet, or one on its way: the read above, or another screen's, brings today's.
+    if (listStored && !membersLoading) rereadMembers();
+  }, [openKey, listStored, membersLoading, rereadMembers]);
+  useContractSync(followMembers && !demo ? communityId : null, rereadMembers, { catchUp: true });
+
   // Who may vote. Everyone's trust is asked from Solutions on only, and never for a card's line.
   const wantTrust = !light && (stage === 'proposals' || atVote);
-  const voters = useVoters(issueId, outsider ? undefined : communityId, { want: wantTrust ? 'people' : 'started' });
+  // The box asks for the rule from the first step on (the page asks for it too: no read is added). Asked
+  // only at Solutions, the box would go back to "Loading" right after that move, and take down the row
+  // that says it went through, with its "Try again" for a date or a record that was not saved.
+  const voters = useVoters(issueId, outsider ? undefined : communityId, { want: wantTrust ? 'people' : light ? 'started' : 'rule' });
   const membersVote = voters.who === 'members';
   const retryVoters = voters.missing === 'kind' || voters.missing === 'list' ? voters.retry : null;
 
@@ -334,7 +388,8 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
   const starterId = movers.roles?.author || snapshot.details?.author || '';
   const isStarter = !!publicKey && !!starterId && same(starterId, publicKey);
   const starterProfile = profiles[starterId];
-  const starterFirst = (starterProfile?.firstName?.trim() || publicNameFor(starterProfile).split(/\s+/)[0] || '').trim();
+  const starterName = publicNameFor(starterProfile);
+  const starterFirst = (starterProfile?.firstName?.trim() || starterName.split(/\s+/)[0] || '').trim();
 
   // Who may vote, and who is not verified: only once every member's answer is in
   // (a count made while answers are missing would be wrong).
@@ -354,18 +409,39 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
   const votersKnown = outsider || (stage !== 'proposals' && !atVote) || (light && !atVote) || voters.status !== 'loading';
   // The page waits for the member list to say whether the reader is a member, and it failed.
   const membershipFailed = pageMember === null && membersFailed;
-  const status: NowNextState['status'] = snapshot.loadState === 'error' || planUnknown || membershipFailed
+  // A short issue's Problem says how many people agree and whether the reader does: it waits for the first answer.
+  const secondsKnown = !short || stage !== 'problem' || shown !== null;
+  const status: NowNextState['status'] = snapshot.loadState === 'error' || (propertiesUnread && snapshot.checkedAt !== null) || membershipFailed
     ? 'error'
-    : ready && movers.loaded && membersKnown && membershipKnown && rulesReady && selfKnown && votersKnown
+    : ready && !propertiesUnread && secondsKnown && movers.loaded && membersKnown && membershipKnown && rulesReady && selfKnown && votersKnown
       ? 'ready'
       : 'loading';
 
+  // Any one of the movers can open solutions or start the vote: "Amina or Tomás". Named as useIssueMovers does, never by an id.
+  const roles = movers.roles;
+  const moversOr = useMemo(() => {
+    if (!short) return '';
+    const ids = [starterId, ...(roles?.coAuthors ?? []).filter((id) => !same(id, starterId))].filter(Boolean);
+    const names = [...new Set(ids)].map((id) => publicNameFor(profiles[id])
+      || (publicKey && same(id, publicKey)
+        ? t('pathway.shared.youInline', 'you')
+        : same(id, starterId)
+          ? t('pathway.shared.starterFallback', "the issue's author")
+          : t('pathway.shared.coAuthorFallback', 'a co-author')));
+    const others = names.length - NAMED;
+    return others > 0
+      ? tn('pathway.shared.andOthers', others, { one: '{names} and 1 other', other: '{names} and {n} others' }, { names: names.slice(0, NAMED).join(', ') })
+      : eitherOf(names, locale);
+  }, [short, starterId, roles, profiles, publicKey, locale, t, tn]);
+
+  // On the demo the result has a rule of its own (a seeded community may open it), as in StageGate.
+  const actRule = demo && stage === 'mandate' ? trust.ruleFor('mandate') : voteRule;
   const input = useMemo<ProgressInput | null>(() => {
     if (status !== 'ready') return null;
     const isMember = pageMember !== undefined ? pageMember === true : !!publicKey && members.some((m) => same(m, publicKey));
     const verified = trust.currentUserTrust === 'verified';
     // Never on a rule that could not be read.
-    const blocked = voteRule === 'verified' && !verified && voters.status !== 'unknown';
+    const blocked = actRule === 'verified' && !verified && voters.status !== 'unknown';
     let person: Person;
     if (isOrganization) person = 'organisation';
     // Without the page's answer (a card), an empty list says nothing: such a reader stays a member.
@@ -377,6 +453,25 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
 
     const all = members.length;
     const active = typeof activeCount === 'number' && activeCount > 0 ? activeCount : all;
+    // A short issue: one name on the list is a community of one, which needs nobody else to agree. The
+    // active count can be older than the list, so on its own it never makes a community that small.
+    const counted = short && active <= 1 ? all : active;
+    // Who agrees, the starter left out; the reader's own answer from the page when it has a newer one.
+    let mySecond = facts.seconded !== undefined ? facts.seconded : (shown?.mySecond ?? null);
+    let seconds = snapshot.tally?.up ?? 0;
+    if (short && stage === 'problem') {
+      const read = shown?.seconds ?? null;
+      const mine = read && publicKey ? (Object.entries(read).find(([id]) => same(id, publicKey))?.[1] ?? null) : null;
+      if (facts.seconded === undefined) mySecond = mine;
+      if (read) {
+        const votes = Object.fromEntries(Object.entries(read).filter(([id]) => !publicKey || !same(id, publicKey)));
+        if (publicKey && mySecond) votes[publicKey] = mySecond;
+        seconds = othersSeconding(votes, starterId, all > 0 ? members : null);
+      } else {
+        // Not read: the tally may hold the starter's own answer, so the count is never too high.
+        seconds = Math.max(seconds - 1, 0);
+      }
+    }
     const rules = plan ? plan.rules : atVote ? voteRules('C') : voteRules();
     const solutions = shown?.solutions ?? null;
     const onBallot = rules.needsBacker && solutions && all > 0
@@ -405,17 +500,20 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
       firstMover: starterFirst,
       otherMovers: movers.others,
       me: {
-        seconded: facts.seconded !== undefined ? facts.seconded : (shown?.mySecond ?? null),
+        seconded: mySecond,
         voted: secret ? facts.voted === true : !!allocations && hasVoted(allocations, publicKey),
         vouches: trust.currentUserVouchCount,
         vouchesNeeded: registry.required,
+        agreed: facts.agreed,
+        pledged: facts.pledged,
       },
       counts: {
-        members: stage === 'problem' ? active : all,
-        seconds: snapshot.tally?.up ?? 0,
-        needed: Math.max(Math.ceil(active * 0.5), 1),
+        members: stage === 'problem' ? counted : all,
+        seconds,
+        needed: short ? shortSecondsNeeded(counted) : Math.max(Math.ceil(active * 0.5), 1),
         causes: shown?.causes ? shown.causes.causes : null,
-        solutions: solutions ? solutions.solutions.length : null,
+        // A solution merged into another is not one of its own any more: the board counts the same way.
+        solutions: solutions ? solutions.solutions.filter((s) => !s.mergedInto).length : null,
         onBallot,
         // An open vote: only the ballots of the people who may vote (null until they are known).
         voters: secret ? (facts.voters ?? null) : allocations ? votersAmong(allocations, canVoteIds) : null,
@@ -430,10 +528,14 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
         close: plan ? plan.rules.close : 'none',
         closed: stage === 'mandate' || facts.closed === true,
         counted: facts.counted === true,
+        counting: secret && facts.counting === true,
         outcome,
         lastChange: change ? { ...change, by: nameOf(change.by) } : null,
       },
-      plannedUntil: plannedUntil(properties, stage),
+      // A short issue has one source of dates, its timetable: `stage_plan` is never read for it.
+      plannedUntil: timetable
+        ? (stage === 'problem' ? timetable.agreeBy : stage === 'proposals' ? timetable.solutionsUntil : null)
+        : plannedUntil(properties, stage),
       rules,
       voteRule,
       joinedLate: voters.joinedLate,
@@ -441,12 +543,14 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
       secretOffered: secretVoteOffered(),
       community: communityName,
       now,
+      ...(timetable ? { short: { timetable, opening: contractStage === 'discussion', moversOr, starter: starterName } } : {}),
     };
   }, [
-    status, pageMember, publicKey, members, trust.currentUserTrust, trust.currentUserVouchCount, voteRule, isOrganization, movers,
+    status, actRule, pageMember, publicKey, members, trust.currentUserTrust, trust.currentUserVouchCount, voteRule, isOrganization, movers,
     secret, ballotLink, stage, facts.onList, facts.seconded, facts.voted, facts.voters, facts.roll, facts.closesAt, facts.resultsAt, facts.closed,
-    facts.counted, facts.outcome, isStarter, atVote, activeCount, plan, shown, starterFirst, registry.required,
+    facts.counted, facts.counting, facts.outcome, facts.agreed, facts.pledged, isStarter, atVote, activeCount, plan, shown, starterFirst, registry.required,
     snapshot.tally, canVoteIds, voters, membersVote, nameOf, properties, communityName, now,
+    short, timetable, contractStage, moversOr, starterName, starterId,
   ]);
 
   return {
@@ -457,6 +561,8 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
     format,
     snapshot,
     stage,
+    contractStage,
+    short: timetable,
     votePlan,
     secret,
     log,

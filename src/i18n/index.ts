@@ -6,6 +6,7 @@ import sw from './sw';
 import { pilotFr, pilotSw } from './pilot';
 import { pathwayFr, pathwaySw } from './pathway';
 import { councilFr, councilSw } from './council';
+import { peopleFr, peopleSw } from './people';
 import { interpolate, translatePlural } from './plural';
 import { startLocale } from './browserLocale';
 
@@ -22,22 +23,22 @@ export const LOCALES: { code: Locale; labelKey: string }[] = [
  * French puts a space before ? ! : ; » % and after «. A normal space there lets a line start
  * with ":" on a narrow screen, so it becomes a no-break space, once, when the dictionary loads.
  * `fr.ts` keeps normal spaces, which are easier to type and to review. A ":" followed by "//"
- * (a web address) is left alone.
+ * (a web address) is left alone. The files use two apostrophes; the screen shows one: ’.
  */
 function frenchSpacing(dict: Dictionary): Dictionary {
   const out: Dictionary = {};
   for (const key of Object.keys(dict)) {
-    out[key] = dict[key].replace(/ (?=[?!;»%]|:(?!\/\/))/g, '\u00a0').replace(/« /g, '«\u00a0');
+    out[key] = dict[key].replace(/ (?=[?!;»%]|:(?!\/\/))/g, '\u00a0').replace(/« /g, '«\u00a0').replace(/(\p{L})'(?=[\p{L}{«])/gu, '$1’');
   }
   return out;
 }
 
-// The pilot round's, the issue pathway's and the council plan's strings live in
-// their own files (src/i18n/pilot/, src/i18n/pathway/, src/i18n/council/), merged here.
+// The pilot round's, the issue pathway's, the council plan's and the people pages'
+// strings live in their own files (src/i18n/pilot/, pathway/, council/, people/), merged here.
 const DICTS: Record<Locale, Dictionary> = {
   en,
-  fr: frenchSpacing({ ...fr, ...pilotFr, ...pathwayFr, ...councilFr }),
-  sw: { ...sw, ...pilotSw, ...pathwaySw, ...councilSw },
+  fr: frenchSpacing({ ...fr, ...pilotFr, ...pathwayFr, ...councilFr, ...peopleFr }),
+  sw: { ...sw, ...pilotSw, ...pathwaySw, ...councilSw, ...peopleSw },
 };
 
 export const STORAGE_KEY = 'gloki.locale';

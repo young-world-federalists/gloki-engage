@@ -6,7 +6,7 @@ import { useCommunityKind, useMemberList } from '../../hooks/useVoters';
 import { getCommunityDetails } from '../../services/contracts/glokiEngageCommunity';
 import { isDemoDataMode } from '../../services/dataMode';
 import { MEMBERS_VOTE_FROM } from '../../services/pathway/decisions';
-import { VOTERS, msgText } from '../../services/pathway/progressMessages';
+import { VOTERS, msgText, pathwayFormat } from '../../services/pathway/progressMessages';
 import { sinceMembersVote } from '../../services/pathway/voters';
 
 interface VoteRuleNoteProps {
@@ -47,9 +47,7 @@ const MembersRule: React.FC<VoteRuleNoteProps> = ({ communityId, className }) =>
       {msgText(t, tn, VOTERS.ruleMembers())}
       {members && <> {tn('council.a.membersToday', members.length, { one: '{n} member today.', other: '{n} members today.' }, { n: members.length })}</>}
       {earlier && (
-        <> {t('council.a.ruleEarlier', 'Issues raised before {date} keep the earlier rule: verified members only.', {
-          date: new Date(MEMBERS_VOTE_FROM).toLocaleString(locale, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
-        })}</>
+        <> {t('council.a.ruleEarlier', 'Issues raised before {date} keep the earlier rule: verified members only.', { date: pathwayFormat(locale).time(MEMBERS_VOTE_FROM) })}</>
       )}
     </p>
   );

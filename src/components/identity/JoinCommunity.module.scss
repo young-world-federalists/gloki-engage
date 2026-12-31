@@ -59,6 +59,8 @@
 
 .joinActions {
   display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
   justify-content: flex-start;
 }
 

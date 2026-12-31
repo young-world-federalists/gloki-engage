@@ -28,9 +28,11 @@ const VisitorHeader: React.FC<RoundHeaderProps> = ({ title, subtitle }) => {
     <>
       <a className={bar.skipLink} href="#main">{t('nav.skipToContent', 'Skip to content')}</a>
       <header className={bar.header}>
-        <div className={bar.bar}>
+        {/* The language switcher is too wide to balance on a phone: the brand
+            stands at the left here, as on the other signed-out pages. */}
+        <div className={`${bar.bar} ${bar.barStart}`}>
           <button type="button" className={bar.brand} onClick={() => navigate(PILOT_HOME)} aria-label={t('nav.brandHome', 'Gloki, home')}>
-            <GlokiMark size={28} />
+            <GlokiMark size={24} />
             <span className={bar.wordmark}>Gloki</span>
           </button>
           <div className={bar.actions}><LanguageSwitcher /></div>

@@ -7,7 +7,7 @@ const sw: Dictionary = {
   'pathway.solutions.reviewedOnBallot': "Baadhi ya masuluhisho yana tathmini, kwa hiyo hayo tu ndiyo yanaingia kwenye karatasi ya kura: {k} kati ya {n}.",
   'pathway.solutions.ruleBackerShort': "Suluhisho huingia kwenye kura likiungwa mkono na angalau mwanachama mmoja zaidi ya mwandishi wake.",
   'pathway.solutions.count.one': "Suluhisho {n}",
-  'pathway.solutions.count.other': "Suluhisho {n}",
+  'pathway.solutions.count.other': "Masuluhisho {n}",
   'pathway.solutions.willBeOnBallot.one': "Litakalokuwa kwenye kura: {n}",
   'pathway.solutions.willBeOnBallot.other': "Yatakayokuwa kwenye kura: {n}",
   'pathway.solutions.wereOnBallot.one': "Lililokuwa kwenye kura: {n}",
@@ -30,7 +30,7 @@ const sw: Dictionary = {
   'pathway.solutions.backedByYouAnd.other': "Limeungwa mkono na wewe na watu wengine {n}",
   'pathway.solutions.backedBy.one': "Limeungwa mkono na mtu {n}",
   'pathway.solutions.backedBy.other': "Limeungwa mkono na watu {n}",
-  'pathway.solutions.back': "Unga mkono",
+  'pathway.solutions.back': "Unga mkono suluhisho hili",
   'pathway.solutions.youBack': "Unaliunga mkono",
   'pathway.solutions.withdrawn': "Limeondolewa na mwandishi wake",
   'pathway.solutions.combinedInto': "Limeunganishwa na hili: “{text}”, la {name}",
@@ -69,7 +69,6 @@ const sw: Dictionary = {
   'pathway.solutions.missingCause': "sababu linayojibu",
   'pathway.solutions.missingText': "suluhisho lako",
   'pathway.solutions.missingSteps': "angalau hatua moja",
-  'pathway.solutions.submit': "Ongeza suluhisho",
   'pathway.solutions.effectsTitle': "Pima matokeo yake",
   'pathway.solutions.effectsLead': "Majibu yote yanahitajika. Majibu mafupi yanatosha.",
   'pathway.solutions.effectsTarget': "Linajaribu kubadilisha nini?",
@@ -90,6 +89,10 @@ const sw: Dictionary = {
   'pathway.solutions.effectsRowWrong': "Kinachoweza kwenda vibaya",
   'pathway.solutions.effectsRowGiveUp': "Tungeacha nini",
   'pathway.solutions.effectsRowWhen': "Baada ya muda gani, na kwa muda gani",
+  'pathway.solutions.post': 'Tuma suluhisho',
+  'pathway.solutions.chosenCause': 'Sababu inayojibiwa',
+  'pathway.solutions.changeCause': 'Badilisha',
+  'pathway.solutions.aboutSolution': 'Suluhisho unalolitathmini',
 };
 
 export default sw;

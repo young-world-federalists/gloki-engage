@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n';
 import { moments, rules, saveRoundSettings } from '../../../services/pilot';
+import { voteNow } from '../../../services/pathway/voteClock';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { Banner, Button, useToast } from '../../shared';
 import { Section, whenText } from '../shared';
@@ -16,10 +17,11 @@ const Facts: React.FC = () => {
   const { t, locale } = useI18n();
   const { round: { settings }, round } = useRound();
   const facts: [string, string][] = [
-    [t('pilot.organize.dates.joinBy', 'Joining and writing end'), whenBoth(t, settings.joinBy, locale)],
+    // Voting may have been opened before the announced end of writing, so once it is open that date says nothing.
+    ...(round.ballot ? [] : [[t('pilot.organize.dates.joinBy', 'Joining and writing end'), whenBoth(t, settings.joinBy, locale)] as [string, string]]),
     [t('pilot.organize.dates.voteCloses', 'Voting closes'), whenBoth(t, settings.voteCloses, locale)],
     [t('pilot.organize.method.title', 'Which ballot decides'), methodName(t, settings.decides)],
-    ...moments.momentsOf(round).map((m): [string, string] => [
+    ...moments.stillToCome(round, moments.momentsOf(round)).map((m): [string, string] => [
       (LIVE_MOMENTS as readonly string[]).includes(m.key) ? momentName(t, m.key as LiveMoment) : m.key,
       whenText(m.at, locale),
     ]),
@@ -46,7 +48,7 @@ const EditForm: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   // The button that opened the form has gone, so focus goes on to the form.
   useEffect(() => { formRef.current?.focus(); }, []);
   const [form, setForm] = useState(() => formFrom(round.settings));
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(voteNow);
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +57,7 @@ const EditForm: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
     if (saving) return;
-    const at = Date.now();
+    const at = voteNow();
     setNow(at);
     setTried(true);
     setError(null);
@@ -73,7 +75,8 @@ const EditForm: React.FC<{ onClose: () => void }> = ({ onClose }) => {
     setSaving(true);
     try {
       await saveRoundSettings(ref, settings);
-      await reload();
+      // If the read fails, the page and the next edit still go by what was saved, not by the old dates.
+      await reload({ settings });
       toast.show({ message: t('pilot.organize.settings.saved', 'Saved. Everyone sees the new dates and rules.'), tone: 'success' });
       onClose();
     } catch (err) {

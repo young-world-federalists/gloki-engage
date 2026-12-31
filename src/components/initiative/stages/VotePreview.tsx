@@ -7,7 +7,7 @@ import { getComments, getCommentVotes } from '../../collaboration/flows/discussi
 import { rankCauses, type CauseRank } from '../../../utils/causes';
 import { useAppSelector } from '../../../store/hooks';
 import { useT } from '../../../i18n';
-import { UserIdentity } from '../../shared';
+import { Button, FactList, UserIdentity } from '../../shared';
 import { displayNameFor } from '../../../utils/displayName';
 import CauseLine from '../CauseLine';
 import ImpactAssessmentCard from '../ImpactAssessmentCard';
@@ -16,9 +16,10 @@ import { useLoadWhenReady } from '../../../hooks/useLoadWhenReady';
 import { useContractSync } from '../../collaboration/flows/shared/useContractSync';
 import { isDemoDataMode } from '../../../services/dataMode';
 import { secretVoteLinkOf } from '../../../services/secretVote';
-import { secretDisclosure } from '../../../utils/secretDisclosure';
+import { secretDisclosureLines } from '../../../utils/secretDisclosure';
 import { useVoters } from '../../../hooks/useVoters';
 import { tallyOnBallot, type Allocations } from '../../../services/pathway/ballotRule';
+import { plainSigns, solutionCount } from '../../../services/pathway/solutionFields';
 import { usePast, usePlanCheck, useVotePlan } from '../../collaboration/flows/voting/QVFlow.plan';
 
 interface QvProposal { id: string; text: string; author: string; timestamp: string | number }
@@ -60,6 +61,8 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId, communityId }) 
   const publicKey = useAppSelector((s) => s.user.publicKey);
   const profiles = useAppSelector((s) => s.communities.profiles);
 
+  // The first read failed: said as that, never as nothing to show.
+  const [unread, setUnread] = useState(false);
   const [qv, setQv] = useState<Record<string, QvProposal>>({});
   const [approval, setApproval] = useState<Record<string, ApprovalProposal>>({});
   const [results, setResults] = useState<Record<string, number>>({});
@@ -107,6 +110,7 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId, communityId }) 
         ofMembers ? getAllocations(serverUrl, publicKey, voteRef.contractId) : Promise.resolve(null),
       ]);
       setAllocations((ballots as Allocations | null) ?? null);
+      setUnread(false);
       setQv((p as Record<string, QvProposal>) || {});
       setResults((r as Record<string, number>) || {});
       if (ap) setApproval(ap as Record<string, ApprovalProposal>);
@@ -115,7 +119,7 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId, communityId }) 
         setCauses(rankCauses(comments, votes));
       }
       setAssessments((ia as ImpactAssessment[]) || []);
-    } catch (err) { console.error('VotePreview fetch failed:', err); }
+    } catch (err) { console.error('VotePreview fetch failed:', err); setUnread(true); }
   }, [serverUrl, publicKey, initiativeId, readSecretLink, ofMembers]);
 
   useLoadWhenReady(fetchData);
@@ -127,7 +131,7 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId, communityId }) 
     const reviews = twin?.expertReviews ?? [];
     const found = twin?.causeId ? causes.find((c) => c.comment.id === twin.causeId) : undefined;
     // Task 14 — author-proposed indicators + expert-validated metrics, deduped.
-    const metrics = Array.from(new Set([...(twin?.metrics ?? []), ...reviews.flatMap((rv) => rv.metrics)]));
+    const metrics = Array.from(new Set([...plainSigns(twin?.metrics), ...reviews.flatMap((rv) => rv.metrics)]));
     return {
       id: q.id,
       text: twin?.text ?? q.text,
@@ -135,6 +139,7 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId, communityId }) 
       reviewed: reviews.length > 0,
       commitments: twin?.commitments ?? [],
       metrics,
+      now: solutionCount(twin?.metrics).now,
       causeId: twin?.causeId,
       causeText: found?.comment.text,
       causeRank: found?.rank,
@@ -165,16 +170,22 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId, communityId }) 
       </div>
     );
   }
+  if (unread && list.length === 0) {
+    return (
+      <div className={styles.preview}>
+        <p className={styles.previewHead}>{t('pathway.vote.readFailed', 'We could not read this just now. Check your connection and try again.')}</p>
+        <div><Button variant="secondary" size="sm" onClick={() => void fetchData()}>{t('common.retry', 'Try again')}</Button></div>
+      </div>
+    );
+  }
   if (ballot.length === 0) return null;
 
   return (
     <div className={styles.preview}>
       <p className={styles.previewHead}>{t('pathway.vote.previewHead', 'This is the ballot, for reading only.')}</p>
-      <p className={styles.disclosure}>
-        {isSecret
-          ? secretDisclosure(t)
-          : t('mechanisms.qv.disclosure', 'This vote is not secret. Your hearts are recorded under your account, and anyone who can read this issue can look them up.')}
-      </p>
+      {isSecret
+        ? <FactList lines={secretDisclosureLines(t)} />
+        : <FactList lines={[t('pathway.vote.factOpen', 'Not secret: anyone who can read this issue can see who gave hearts to what.')]} />}
       {missed.length > 0 && (
         <p className={styles.disclosure}>{t('pathway.vote.planMismatch', 'This ballot leaves out a solution that met the rule.')}</p>
       )}
@@ -203,19 +214,19 @@ const VotePreview: React.FC<VotePreviewProps> = ({ initiativeId, communityId }) 
           {s.commitments.length > 0 && (
             <details className={styles.dcard}>
               <summary className={styles.dsummary}>
-                <span>{t('mechanisms.qv.measuresN', 'Implementation measures ({n})', { n: s.commitments.length })}</span>
+                <span>{votePlan.short ? t('pathway.solutions.whoDoesWhat', 'Who does what') : t('mechanisms.qv.measuresN', 'Who does what ({n})', { n: s.commitments.length })}</span>
                 <ChevronDown size={16} className={styles.chev} aria-hidden />
               </summary>
               <div className={styles.dinner}><ul>{s.commitments.map((x, k) => <li key={k}>{x}</li>)}</ul></div>
             </details>
           )}
-          {s.metrics.length > 0 && (
+          {(s.metrics.length > 0 || !!s.now) && (
             <details className={styles.dcard}>
               <summary className={styles.dsummary}>
-                <span>{t('mechanisms.qv.metricsN', 'Metrics ({n})', { n: s.metrics.length })}</span>
+                <span>{s.now ? t('council.s.countHeading', 'What we will count') : t('mechanisms.qv.metricsN', 'Metrics ({n})', { n: s.metrics.length })}</span>
                 <ChevronDown size={16} className={styles.chev} aria-hidden />
               </summary>
-              <div className={styles.dinner}><ul>{s.metrics.map((x, k) => <li key={k}>{x}</li>)}</ul></div>
+              <div className={styles.dinner}><ul>{s.metrics.map((x, k) => <li key={k}>{x}</li>)}{!!s.now && <li>{t('council.s.whenAdded', 'When it was added: {now}', { now: s.now })}</li>}</ul></div>
             </details>
           )}
           {s.assessments.length > 0 && (

@@ -13,19 +13,28 @@
 // asks the community for (issuePass: only for an issue the community lists).
 // There a member also enters once, with the pass, before their first act.
 // Issues deployed before reads took a pass are remembered and read without.
-import { NO_PASS, addInitiative, communityAccess, expectIssue, issuePass } from './glokiEngageCommunity';
+import { NO_PASS, addInitiative, communityAccess, expectIssue, getInitiativeRefs, issuePass, listedHost } from './glokiEngageCommunity';
 import { registerHostedContract } from '../contractHosts';
 import { isDemoContract } from '../demo/demoRegistry';
 import { currentAgent, deploy, read, write, writesSeen, type ContractHost, type ContractSource } from '../ibc';
 import { unchangedBy } from './issueWrites';
+import { afterIssueWrite } from '../push/onWrite';
 import { INITIATIVE } from '../contractSources';
+import { isFirstHome, type IssueHomes } from './issueListing';
+import { errorCode } from '../errorText';
+import { settleWrite, writeOutcome, type Settled } from '../lostAnswer';
+import { forgetStarted, keepStarted, readStarted, sameDetails, type StartKey, type StartedIssue } from './startedIssue';
 import type { IMethod } from '../interfaces';
-import { plannedSecret } from '../pathway/plan';
+import { plannedSecret, resultDueAt, resultIsOut, shownStage } from '../pathway/plan';
+import { ballotMissed } from '../pathway/secretCount';
+import { voteClockReady, voteNow } from '../pathway/voteClock';
+import { coded } from '../errorText';
 import {
   SECRET_BALLOT_PROPERTY,
   SECRET_VOTE_NOT_COUNTED,
   issueBallotLink,
   issuePoll,
+  myBallot,
   myChoices,
   rememberIssueBallot,
   readSecretBallot,
@@ -33,6 +42,7 @@ import {
   secretVoteAvailable,
   wentUncounted,
   type BallotLink,
+  type SecretBallotState,
   type SecretPoll,
 } from './secretBallot';
 
@@ -207,6 +217,10 @@ const takesNoPass = (err: unknown): boolean => /unexpected argument "?pass/i.tes
 // The reads that take no pass in any issue: what its parts ask each other, and whether it is members-only.
 const PASSLESS = new Set(['get_stage', 'is_members_only']);
 
+/** A counted poll's hearts by solution. No ballot counted is no result: every choice at zero would name the first one the winner. */
+const secretTotals = (poll: SecretPoll): Record<string, number> =>
+  poll.counted > 0 ? Object.fromEntries(poll.labels.map((label, i) => [label, poll.totals[i]])) : {};
+
 function initiativeAdapter(
   contractId: string,
   host: ContractHost,
@@ -315,22 +329,24 @@ function initiativeAdapter(
   // Any value in that property means the issue votes in secret. When this app
   // cannot use what it points to (a build without ballot boxes, a link or a
   // poll it cannot read, a ballot about something else, a node that does not
-  // answer) the vote reads as closed and empty: never as an open vote.
+  // answer) the vote reads as closed and empty: never as an open vote. `get_config` says which it was
+  // (`count`): 'unread' when the node did not answer, 'unusable' when asking again would not help.
   async function ballotLink(): Promise<BallotLink | 'open' | 'unusable'> {
     const value = ((await readers.get_properties()) as Record<string, string>)[SECRET_BALLOT_PROPERTY];
     return issueBallotLink(contractId, value, secretVoteAvailable());
   }
-  async function secretVote(): Promise<{ link: BallotLink; poll: SecretPoll } | 'unusable' | null> {
+  async function secretVote(): Promise<{ link: BallotLink; poll: SecretPoll; state: SecretBallotState } | 'unusable' | 'unread' | null> {
     const link = await ballotLink();
     if (link === 'open') return null;
     if (link === 'unusable') return 'unusable';
     try {
-      const poll = issuePoll(await readSecretBallot(link), contractId);
+      const state = await readSecretBallot(link);
+      const poll = issuePoll(state, contractId);
       if (poll) rememberIssueBallot(contractId, link);
-      return poll ? { link, poll } : 'unusable';
+      return poll ? { link, poll, state } : 'unusable';
     } catch (err) {
       console.error('Failed to read the issue\'s secret ballot:', err);
-      return 'unusable';
+      return 'unread';
     }
   }
 
@@ -339,7 +355,14 @@ function initiativeAdapter(
       const d = ((await combined('get_overview'))?.details ?? (await call('get_details'))) as Row;
       return { ...d, createdAt: ms(d.createdAt) };
     },
-    get_stage: async () => (await combined('get_overview'))?.stage ?? call('get_stage'),
+    // The stage every screen shows: a vote whose kept closing time has passed shows its Result, though
+    // nobody moved the ledger on (services/pathway/plan.ts `resultIsOut`).
+    get_stage: async () => {
+      const stage = (await combined('get_overview'))?.stage ?? (await call('get_stage'));
+      if (stage !== 'vote') return stage;
+      await voteClockReady();
+      return shownStage(stage, (await readers.get_properties()) as Record<string, string>);
+    },
     // The Python contract's reader. This one has no such function: asking the node only spends a read.
     get_initiative: async () => {
       throw new Error('unknown method "get_initiative"');
@@ -396,14 +419,35 @@ function initiativeAdapter(
       }])),
     get_config: async () => {
       const secret = await secretVote();
-      if (secret === 'unusable') return { credits_per_voter: 0, status: 'closed' };
-      if (secret) return { credits_per_voter: secret.poll.credits, status: Date.now() / 1000 < secret.poll.closesAt ? 'open' : 'closed' };
+      if (typeof secret === 'string') return { credits_per_voter: 0, status: 'closed', count: secret };
+      if (secret) {
+        const { poll, state } = secret;
+        await voteClockReady();
+        const now = voteNow() / 1000;
+        // Where the count stands, for a result that shows by itself at the close (services/pathway/secretCount.ts):
+        // the roll, who could vote, is the ballot's own, and every number comes from this one reading.
+        const count = resultsAreOut(poll, now) ? 'out' : wentUncounted(poll, now) ? 'failed' : 'counting';
+        // From this device's own receipt and the list every reader fetches: nothing is asked for it.
+        return {
+          credits_per_voter: poll.credits,
+          status: now < poll.closesAt ? 'open' : 'closed',
+          count,
+          roll: state.commitments.length,
+          cast: poll.cast,
+          counted: poll.counted,
+          spoiled: poll.spoiled,
+          results: count === 'out' ? secretTotals(poll) : {},
+          missed: ballotMissed(myBallot(state, me()), poll.closesAt, now),
+        };
+      }
       const [credits, status] = (await call('get_config')) as [string, string];
-      return { credits_per_voter: Number(credits), status };
+      // A vote past its kept closing time is closed, though the ledger still says "vote" (`by_itself`: nobody ended it).
+      const byItself = status === 'open' && (await readers.get_stage()) === 'mandate';
+      return { credits_per_voter: Number(credits), status: byItself ? 'closed' : status, by_itself: byItself };
     },
     get_allocations: async () => {
       const secret = await secretVote();
-      if (secret === 'unusable') return {};
+      if (typeof secret === 'string') return {};
       // A secret ballot names no voter and shows no choices: one empty entry per ballot cast, for the turnout.
       if (secret) return Object.fromEntries(Array.from({ length: secret.poll.cast }, (_, i) => [`ballot-${i + 1}`, {}]));
       const out: Record<string, Record<string, number>> = {};
@@ -412,7 +456,7 @@ function initiativeAdapter(
     },
     get_my_allocation: async () => {
       const secret = await secretVote();
-      if (secret === 'unusable') return {};
+      if (typeof secret === 'string') return {};
       if (secret) {
         // Known to this device only: the ballot it made, as credits (votes squared), like an open ballot.
         return Object.fromEntries((myChoices(secret.link, me()) ?? []).map((votes, i) => [secret.poll.labels[i], votes * votes]).filter(([, credits]) => Number(credits) > 0));
@@ -421,9 +465,8 @@ function initiativeAdapter(
     },
     get_results: async () => {
       const secret = await secretVote();
-      if (secret === 'unusable') return {};
-      // No ballot counted is no result: every choice at zero would name the first one the winner.
-      if (secret) return resultsAreOut(secret.poll) && secret.poll.counted > 0 ? Object.fromEntries(secret.poll.labels.map((label, i) => [label, secret.poll.totals[i]])) : {};
+      if (typeof secret === 'string') return {};
+      if (secret) return resultsAreOut(secret.poll, voteNow() / 1000) ? secretTotals(secret.poll) : {};
       const totals: Record<string, number> = {};
       for (const b of rows(await call('get_allocations'))) {
         for (const [id, credits] of Object.entries(ballot(b))) totals[id] = (totals[id] ?? 0) + Math.sqrt(credits);
@@ -459,7 +502,9 @@ function initiativeAdapter(
       // So would one sent while a vote planned as secret is being set up, before its ballot's link is stored
       // (`vote_plan`, services/pathway/plan.ts; read leniently, so a plan this app cannot read in full still counts;
       // a stale plan, left by a move that failed while the issue reached the Vote another way, does not).
+      let timeLeft: (() => number) | undefined;
       if (method.name === 'allocate') {
+        await voteClockReady();
         const properties = (await readers.get_properties()) as Record<string, string>;
         const link = issueBallotLink(contractId, properties[SECRET_BALLOT_PROPERTY], secretVoteAvailable());
         if (link !== 'open' || plannedSecret(properties)) {
@@ -467,6 +512,12 @@ function initiativeAdapter(
           err.name = SECRET_BALLOT_REQUIRED;
           throw err;
         }
+        // The contract takes a ballot for as long as the ledger's stage is "vote", so also after a kept
+        // close, and a ballot carries no time: one sent late would count, unseen. So none is sent late,
+        // and the node's page closes when the vote does (services/approvalDeadline.ts).
+        if (resultIsOut(properties, 'vote')) throw coded('Voting has closed', 'too-late');
+        const due = resultDueAt(properties, 'vote');
+        if (due) timeLeft = () => Date.parse(due) - voteNow();
       }
       // Once an issue points to its ballot, this app does not move or remove that link: ballots cast there would be set aside.
       if (method.name === 'set_property' && method.values?.key === SECRET_BALLOT_PROPERTY && (await ballotLink()) !== 'open') {
@@ -492,10 +543,12 @@ function initiativeAdapter(
         result = await write(contractId, method.name, toValues(method.name, method.values ?? {}, commentExtras), {
           at: await at(partOf(method.name)),
           guest,
+          ...(timeLeft ? { timeLeft } : {}),
         });
       } finally {
         together.clear();
       }
+      afterIssueWrite({ issueId: contractId, host, communityId, method: method.name, values: method.values, result });
       // New comments and proposals are known to the flows by string ids.
       return method.name === 'add_comment' || method.name === 'add_proposal' ? String(result) : result;
     },
@@ -510,19 +563,74 @@ function ballot(b: Row | undefined): Record<string, number> {
 
 // One adapter per issue, node, agent and community: it keeps what it learned
 // (the issue's parts, its pass), and pages register an issue on every render.
-const registered = new Map<string, string>();
+// `page`: a page or an act went by it, not only a list read in the background.
+const registered = new Map<string, { as: string; communityId: string; listed: boolean; reader: string | null; page: boolean }>();
+
+const lower = (text: string | undefined): string => (text ?? '').toLowerCase();
+
+// Which of the reader's communities listed each issue first, of the lists read so far.
+let firstHomes: { reader: string | null; homes: IssueHomes } = { reader: null, homes: new Map() };
+function homesOfReader(): IssueHomes {
+  if (firstHomes.reader !== currentAgent()) firstHomes = { reader: currentAgent(), homes: new Map() };
+  return firstHomes.homes;
+}
+
+function registerHost(contractId: string, address: string, agent: string, communityId: string | undefined, page: boolean): void {
+  if (isDemoContract(contractId) || !/^https?:\/\//.test(address) || !agent) return;
+  const as = [address, agent, communityId ?? ''].join(' ');
+  const host = communityId ? listedHost(communityId, contractId) : null;
+  const listed = !!host && host.server === address && lower(host.agent) === lower(agent);
+  const known = registered.get(contractId)?.as === as;
+  registered.set(contractId, { as, communityId: lower(communityId), listed, reader: currentAgent(), page });
+  if (known) return;
+  registerHostedContract(contractId, initiativeAdapter(contractId, { server: address, agent }, INITIATIVE, () => ({}), communityId));
+}
 
 /**
  * Records where an initiative lives, so the flows' calls reach it, and which
  * community it is said to belong to: the community its reader pass would come
- * from, if that community lists it.
+ * from, if that community lists it. For the page or the act that is about this
+ * issue in this community: it replaces what another community said.
  */
 export function registerInitiativeHost(contractId: string, address: string, agent: string, communityId?: string): void {
-  if (isDemoContract(contractId) || !/^https?:\/\//.test(address) || !agent) return;
-  const as = [address, agent, communityId ?? ''].join(' ');
-  if (registered.get(contractId) === as) return;
-  registered.set(contractId, as);
-  registerHostedContract(contractId, initiativeAdapter(contractId, { server: address, agent }, INITIATIVE, () => ({}), communityId));
+  registerHost(contractId, address, agent, communityId, true);
+}
+
+/**
+ * The same for every issue of a community's list, as lists read them in the background. Two communities
+ * can list one issue at different nodes: the listing a page went by stays, so another community's list
+ * never moves an issue under an open page. With no page on it, the community that listed it first says
+ * where it is kept, whichever list is read first: a later listing may name a node that does not hold it.
+ */
+export function registerListedInitiatives(communityId: string, refs: { address: string; agent: string; contract: string; at?: number }[]): void {
+  for (const ref of refs) {
+    const first = isFirstHome(homesOfReader(), lower(communityId), ref);
+    const there = registered.get(ref.contract);
+    const own = there?.communityId === lower(communityId);
+    if (there?.listed && !own && there.reader === currentAgent() && (there.page || !first)) continue;
+    registerHost(ref.contract, ref.address, ref.agent, communityId, own && !!there?.page);
+  }
+}
+
+/** The page that went by this community's listing is gone: the lists read the issue where it was listed first again. */
+export function releaseInitiativeHost(contractId: string, communityId: string): void {
+  const there = registered.get(contractId);
+  if (!there?.page || there.communityId !== lower(communityId)) return;
+  there.page = false;
+  const home = homesOfReader().get(lower(contractId))?.community;
+  const host = home && home !== there.communityId ? listedHost(home, contractId) : null;
+  if (host) registerHost(contractId, host.server, host.agent, home, false);
+}
+
+/** Whether calls to the issue go where this community, and no other, says it is kept. */
+export const isHostedFrom = (communityId: string, contractId: string): boolean =>
+  registered.get(contractId)?.communityId === lower(communityId);
+
+/** Sends calls to the issue where this community's list, as last read, says it is kept. False when that list does not have it. */
+export function hostFromCommunity(communityId: string, contractId: string): boolean {
+  const host = listedHost(communityId, contractId);
+  if (host) registerInitiativeHost(contractId, host.server, host.agent, communityId);
+  return !!host;
 }
 
 /**
@@ -543,38 +651,158 @@ export function registerDiscussionHost(
 const MEMBERS_ONLY_ISSUE_NAME = 'Issue';
 
 /**
+ * The issue is not known to be posted. `settled` says whether it certainly is not (`notSaved`) or
+ * nobody knows (`unknown`). Trying again is safe either way: it goes on with the same contract.
+ */
+export class IssueNotStarted extends Error {
+  readonly settled: Exclude<Settled<unknown>, { state: 'saved' }>;
+  constructor(settled: Exclude<Settled<unknown>, { state: 'saved' }>, cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+    this.name = 'IssueNotStarted';
+    this.settled = settled;
+  }
+}
+
+/**
+ * An earlier try did post the issue, with the words it had then, and the text has changed since.
+ * Nothing was sent: members may have answered those words, and the new text may be another issue's.
+ */
+export class IssueStartedBefore extends Error {
+  readonly issueId: string;
+  constructor(issueId: string) {
+    super('An earlier try posted this issue with other words');
+    this.name = 'IssueStartedBefore';
+    this.issueId = issueId;
+  }
+}
+
+const SET_UP_TRIES = 3;
+const SET_UP_PAUSE_MS = 1500;
+
+/** A members-only issue's words and pass. Tried again after a lost answer, as a community's are. */
+async function setUpIssue(contractId: string, pass: string, details: InitiativeDetails): Promise<void> {
+  for (let tries = 1; ; tries++) {
+    try {
+      await write(contractId, 'set_up', { reader_pass: pass, ...details });
+      return;
+    } catch (err) {
+      // An answer that was lost: an earlier try did get through.
+      if (/already set up/i.test(errorText(err))) return;
+      // A "no" (the person's or the node's) is an answer: only a lost one is worth another try.
+      if (tries === SET_UP_TRIES || writeOutcome(err) === 'notWritten') throw err;
+      await new Promise((resolve) => setTimeout(resolve, SET_UP_PAUSE_MS));
+    }
+  }
+}
+
+/**
  * Deploys a fresh initiative on the creator's own node (silently under their
  * trust, and made public), then records a reference to it on the
  * community. The creator becomes its author.
+ *
+ * Each step's lost answer is settled by itself. What is not finished is kept
+ * (startedIssue.ts), so calling again for the same `form` goes on with the
+ * contract that is there and never makes a second issue while the first may be
+ * listed. Throws IssueNotStarted or IssueStartedBefore.
  */
 export async function createInitiativeOnChain({
   serverUrl,
   publicKey,
   communityId,
   details,
+  form = 'issue',
 }: {
   serverUrl: string;
   publicKey: string;
   communityId: string;
   details: InitiativeDetails;
+  form?: string;
 }): Promise<string> {
   // A community that does not answer gets no issue: created open by mistake,
   // a members-only community's issue would be readable by anyone.
   const { membersOnly, pass } = await communityAccess(communityId);
-  // A node sends an issue's deploy (its name and what it was created with) to
-  // every guest, and an issue cannot choose its guests. So a members-only
-  // issue is deployed with no title and no text, and gets its text and the
-  // community's pass in its first transaction, which guests are not sent.
-  const contractId = membersOnly
-    ? await deploy({
-      ...INITIATIVE,
-      name: MEMBERS_ONLY_ISSUE_NAME,
-      args: { description: '', explanation: '', links: [], countries: [], members_only: true },
-    })
-    : await deploy({ ...INITIATIVE, name: details.description, args: { ...details, members_only: false } });
-  if (membersOnly) await write(contractId, 'set_up', { reader_pass: pass, ...details });
-  expectIssue(communityId, contractId, { server: serverUrl, agent: publicKey });
-  registerInitiativeHost(contractId, serverUrl, publicKey, communityId);
-  await addInitiative(communityId, serverUrl, contractId);
+  const key: StartKey = { person: publicKey, communityId, form };
+  const lookFor = (contractId: string) => async (): Promise<boolean> =>
+    (await getInitiativeRefs(communityId)).some(
+      (r) => r.contract.toLowerCase() === contractId.toLowerCase() && r.agent.toLowerCase() === publicKey.toLowerCase(),
+    );
+  /** The issue is where its readers' calls reach it, and its pass reaches it before the community lists it. */
+  const known = (contractId: string) => {
+    expectIssue(communityId, contractId, { server: serverUrl, agent: publicKey });
+    registerInitiativeHost(contractId, serverUrl, publicKey, communityId);
+  };
+
+  let started = readStarted(key);
+  if (started?.maybeListed) {
+    // An earlier press may have posted it: look, once, before anything is sent.
+    const lost = new Error('no result for request: an earlier try');
+    const earlier = await settleWrite(lost, lookFor(started.contractId), { pausesMs: [] });
+    if (earlier.state === 'unknown') throw new IssueNotStarted(earlier, lost);
+    if (earlier.state === 'saved') {
+      known(started.contractId);
+      forgetStarted(key);
+      if (!sameDetails(started.details, details)) throw new IssueStartedBefore(started.contractId);
+      return started.contractId;
+    }
+  } else if (started && !sameDetails(started.details, details)) {
+    // Never listed, so nobody can come across it: the new words get a contract of their own.
+    started = null;
+  }
+
+  if (!started) {
+    // A node sends an issue's deploy (its name and what it was created with) to
+    // every guest, and an issue cannot choose its guests. So a members-only
+    // issue is deployed with no title and no text, and gets its text and the
+    // community's pass in its first transaction, which guests are not sent.
+    let contractId: string;
+    try {
+      contractId = membersOnly
+        ? await deploy({
+          ...INITIATIVE,
+          name: MEMBERS_ONLY_ISSUE_NAME,
+          args: { description: '', explanation: '', links: [], countries: [], members_only: true },
+        })
+        : await deploy({ ...INITIATIVE, name: details.description, args: { ...details, members_only: false } });
+    } catch (err) {
+      // Whatever became of the contract, the community was never asked to list it: nothing is posted.
+      throw new IssueNotStarted({ state: 'notSaved' }, err);
+    }
+    started = { contractId, details, maybeListed: false };
+    keepStarted(key, started);
+  }
+  const { contractId } = started;
+  const keep = (change: Partial<StartedIssue>) => {
+    started = { ...started!, ...change };
+    keepStarted(key, started);
+  };
+
+  try {
+    // Also on a contract an earlier press set up: it answers "already set up".
+    if (membersOnly && !started.maybeListed) await setUpIssue(contractId, pass, details);
+    if (!sameDetails(started.details, details)) {
+      // Asked to be listed and not on the list, and the text has changed since: the same contract gets
+      // the new words, because a slow node may list it yet and a second issue could not be removed.
+      keep({ details: null });
+      await write(contractId, 'set_details', { ...details });
+      keep({ details });
+    }
+  } catch (err) {
+    // A contract that is not there, or takes no words, would refuse every later press too.
+    if (!started.maybeListed && ['refused', 'not-found'].includes(errorCode(err) ?? '')) forgetStarted(key);
+    throw new IssueNotStarted({ state: 'notSaved' }, err);
+  }
+  known(contractId);
+
+  const before = started.maybeListed;
+  // Noted before it is sent: the page may be closed while the answer is awaited.
+  keep({ maybeListed: true });
+  try {
+    await addInitiative(communityId, serverUrl, contractId);
+  } catch (err) {
+    if (!before && writeOutcome(err) === 'notWritten') keep({ maybeListed: false });
+    const settled = await settleWrite(err, lookFor(contractId));
+    if (settled.state !== 'saved') throw new IssueNotStarted(settled, err);
+  }
+  forgetStarted(key);
   return contractId;
 }

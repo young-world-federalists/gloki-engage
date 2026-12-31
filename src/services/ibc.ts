@@ -12,6 +12,7 @@
 // A contract is read from the user's own copy when they hold it (as a partner
 // or a guest); otherwise from its host's public copy. A write needs a copy, so
 // writing to a contract the user doesn't hold joins it as a guest first.
+import * as ibcClient from '@ouripoupko/ibc';
 import {
   Ibc,
   IbcApp,
@@ -29,9 +30,14 @@ import {
   type StreamStatus,
 } from '@ouripoupko/ibc';
 import { TRUSTED_SOURCES } from './contractSources';
-import { coded, errorCode } from './errorText';
+import { getStoredLocale, translate } from '../i18n';
+import { isDemoDataMode } from './dataMode';
+import { coded, errorCode, isUnreachable, isWrongTime } from './errorText';
 import { CLIENT_FIRST_DELAY_MS, reconnectPacer, visibilityCatchUp } from './liveSync';
 import { readGates } from './readGate';
+import { withTimeLimit } from '../utils/timeLimit';
+import { writeEnded, writeStarted } from './appUpdate';
+import { approveInTime, checkTimeLeft } from './approvalDeadline';
 
 /** Where a contract lives: a node, and the agent there whose copy is read. */
 export interface ContractHost {
@@ -54,7 +60,21 @@ export interface ContractSource {
 /** The name the node's page shows the user, next to the app's site. */
 const APP_NAME = 'Gloki';
 
+/** How long a session's first questions to the node may take: one that hangs must end in words, not in a spinner. */
+const NODE_ANSWERS_WITHIN_MS = 20_000;
+const LIST_ANSWERS_WITHIN_MS = 30_000;
+/** The same for a read of the person's own copy, unless the caller sets less: as long as a public read may take (readGate.ts). */
+const READ_ANSWERS_WITHIN_MS = 60_000;
+
 let app: IbcApp | null = null;
+/**
+ * The agent this page is signed in as, from the moment signIn or resume names
+ * it; null otherwise. `app` alone does not say it: it may be prepared for the
+ * agent this browser last acted for while someone else signs in.
+ */
+let sessionAgent: string | null = null;
+/** Counts signIn, resume and endSession, so that a slow resume never starts a session that is no longer wanted. */
+let sessionTurn = 0;
 let held: Map<string, ContractSummary> | null = null;
 let heldLoading: Promise<Map<string, ContractSummary>> | null = null;
 
@@ -63,6 +83,14 @@ let detach: (() => void) | null = null;
 
 const sameAgent = (a: string | null | undefined, b: string | null | undefined): boolean =>
   !!a && !!b && a.toLowerCase() === b.toLowerCase();
+
+/** Whether a quiet call was refused because the user's node would have to ask them first. */
+export function needsTrust(err: unknown): boolean {
+  for (let at = err, depth = 0; at instanceof Error && depth < 4; at = at.cause, depth++) {
+    if (needsApproval(at)) return true;
+  }
+  return false;
+}
 
 /**
  * The client's error, as the app shows it: a revert reads as the contract
@@ -79,10 +107,30 @@ function contractError(err: unknown): Error {
   const out = new Error(message.replace(/^execution reverted: /, ''), { cause: err }) as Error & { code?: string };
   const code = errorCode(err)
     ?? (/^execution reverted/.test(message) ? 'refused'
-      : err instanceof TypeError || /Failed to fetch|NetworkError|Load failed|timed out/i.test(message) ? 'unreachable'
+      : isWrongTime(err) ? 'clock'
+      : isUnreachable(err) ? 'unreachable'
         : undefined);
   if (code) out.code = code;
   return out;
+}
+
+/** The node takes a signed request within a minute of its signing: one turned away after about that long was late on its way. */
+const LATE_AFTER_MS = 55_000;
+
+/**
+ * A signed request. When the node turns it away for its time (nothing was done), a request that was long
+ * on its way reads as a node that could not be reached; one answered sooner means that this device's
+ * clock is wrong ('clock').
+ */
+async function signedNow<T>(sent: Promise<T>): Promise<T> {
+  const since = Date.now();
+  try {
+    return await sent;
+  } catch (err) {
+    if (!isWrongTime(err)) throw err;
+    if (Date.now() - since >= LATE_AFTER_MS) throw coded('The request reached the node too late: timed out', 'unreachable', err);
+    throw coded(err instanceof Error ? err.message : String(err), 'clock', err);
+  }
 }
 
 // ─── Approvals ──────────────────────────────────────────────────────────────
@@ -117,7 +165,7 @@ if (typeof document !== 'undefined') {
  * closing it calls `dismiss`. `purpose` names a step the app starts by itself,
  * so the dialog can say why it opened.
  */
-export type ApprovalPurpose = 'finishVerification';
+export type ApprovalPurpose = 'finishVerification' | 'renewTrust';
 type ApprovalPrompter = (again: boolean, proceed: () => void, dismiss: () => void, purpose?: ApprovalPurpose) => void;
 let prompter: ApprovalPrompter | null = null;
 
@@ -144,16 +192,222 @@ function approval<T>(open: () => Promise<T>, purpose?: ApprovalPurpose): Promise
   });
 }
 
+/** The app, only while its connection acts for the agent this page is signed in as: no call goes out as anyone else. */
+function acting(): IbcApp | null {
+  return app?.ibc && sameAgent(app.ibc.agent, sessionAgent) ? app : null;
+}
+
 function connected(): IbcApp {
-  if (!app?.ibc || !app.agent) throw coded('Not signed in to a node', 'signed-out');
-  return app;
+  const a = acting();
+  if (!a) throw coded('Not signed in to a node', 'signed-out');
+  return a;
+}
+
+/** Stops a call that waited (for the stream, or for the person) while its session ended: it is not sent. */
+function stillActing(a: IbcApp): void {
+  if (acting() !== a) throw coded('Not signed in to a node', 'signed-out');
 }
 
 const appKeyOf = (a: IbcApp): string => toHex(a.ibc!.appKey!.publicKey);
 
-/** Opens the node's approval page for `request`, from a click (see Approvals). */
-function askNode(a: IbcApp, request: ApprovalRequest, purpose?: ApprovalPurpose): Promise<ApprovalResult> {
-  return approval(() => approve(a.node, { ...request, appKey: appKeyOf(a), appName: APP_NAME }), purpose);
+// ─── Trust after an update ──────────────────────────────────────────────────
+//
+// The node keeps the user's trust per contract source, as it was when they
+// approved it. When this app ships a changed source (a contract's new version,
+// or a new contract), nothing of it is trusted yet: every read, write, join or
+// deploy on it would open the node's page, one passkey each. So the first
+// such action asks once to trust the app's sources as they are now, and then
+// carries on silently. The node's page shows what the user approved before as
+// it was, so a source or function they left out stays out. It asks at most
+// once per set of sources (TRUSTED_SOURCES), per agent, in this browser.
+
+const RENEWED_KEY = 'gloki.trustRenewed';
+// The functions the node asks about each time, whatever the user trusts:
+// needing the passkey for these says nothing about an update.
+const ASKED_ANYWAY = new Set(TRUSTED_SOURCES.flatMap((s) => s.exclude ?? []));
+let sourcesStampCache: string | null = null;
+// Asked on this page already (or being asked: `renewing`).
+let trustAskedThisPage = false;
+let renewing: Promise<boolean> | null = null;
+
+function sourcesStamp(): string {
+  sourcesStampCache ??= TRUSTED_SOURCES.map((s) => sourceHashOf(s.source)).join(',');
+  return sourcesStampCache;
+}
+
+function renewedMark(a: IbcApp): string {
+  return `${(a.agent ?? '').toLowerCase()}|${sourcesStamp()}`;
+}
+
+function markTrustCurrent(a: IbcApp): void {
+  try {
+    localStorage.setItem(RENEWED_KEY, renewedMark(a));
+  } catch {
+    /* without storage it may ask once more, after a reload */
+  }
+  trustAskedThisPage = true;
+}
+
+function trustRenewalDue(a: IbcApp): boolean {
+  if (trustAskedThisPage) return false;
+  try {
+    return localStorage.getItem(RENEWED_KEY) !== renewedMark(a);
+  } catch {
+    return true;
+  }
+}
+
+function trustRequest(sources: readonly ContractSource[]): Parameters<IbcApp['trust']>[0] {
+  return sources.map(({ source, contractName, isPublic, exclude }) => ({
+    source,
+    contract: contractName,
+    ...(isPublic ? { public: true } : {}),
+    ...(exclude ? { exclude } : {}),
+  }));
+}
+
+/**
+ * Asks the signed-in person to trust the app with these sources. Not through
+ * the client's own `trust`: that would make this browser act for whichever
+ * passkey was picked on the node's page.
+ */
+async function askTrust(a: IbcApp, sources: readonly ContractSource[], purpose?: ApprovalPurpose): Promise<void> {
+  const request = { type: 'trust', sources: trustRequest(sources), appKey: appKeyOf(a), appName: APP_NAME, ...pageHints(a) };
+  sameApprover(a, await approval(() => approve(a.node, request as Parameters<typeof approve>[1]), purpose));
+}
+
+/** The answer of the node's page, if the person approved there as the agent this page is signed in as. */
+function sameApprover(a: IbcApp, result: ApprovalResult): ApprovalResult {
+  if (result.agent && !sameAgent(result.agent, a.ibc!.agent)) throw coded('approved with another account', 'other-account');
+  return result;
+}
+
+/**
+ * After a silent action needed the user's approval: if that may be because
+ * this app's sources changed since the user trusted it, asks them once to
+ * trust the current ones. Resolves true when they did (try the action
+ * silently again), false when it should go to the node's page as before.
+ * Throws when the user dismissed the one-more-click dialog: nothing was sent.
+ */
+async function renewTrust(a: IbcApp, method?: string): Promise<boolean> {
+  if (method && ASKED_ANYWAY.has(method)) return false;
+  // Actions that need it at the same moment (a page's reads) wait for the one ask.
+  if (renewing) return renewing;
+  if (!trustRenewalDue(a)) return false;
+  // Asked once per page whatever the outcome: a user who says no here is
+  // asked for this one action on the node's page, and not again for trust.
+  trustAskedThisPage = true;
+  renewing = (async () => {
+    try {
+      await askTrust(a, TRUSTED_SOURCES, 'renewTrust');
+    } catch (err) {
+      // Nothing was opened, or it was approved as someone else: this person has not answered yet.
+      if (['dismissed', 'other-account'].includes(errorCode(err) ?? '')) {
+        trustAskedThisPage = false;
+        throw err;
+      }
+      return false;
+    }
+    markTrustCurrent(a);
+    trustRenewals += 1;
+    refusalsForgiven = readRefusals;
+    return true;
+  })().finally(() => {
+    renewing = null;
+  });
+  return renewing;
+}
+
+/**
+ * What the node's page may use to ask less, and which a node that does not
+ * know them ignores (see GDI-Private notes/2026-12-26-passkey-prompts.md):
+ * the agent the app acts for, so a page that has to sign the browser in again
+ * asks for that passkey at once (one prompt instead of two: on a phone, a
+ * Home Screen app opens the node's page in a browser of its own that keeps
+ * nothing); and the theme the person chose in Gloki, if not Auto.
+ */
+function pageHints(a: IbcApp): { agent?: string; theme?: 'light' | 'dark' } {
+  const theme = typeof document === 'undefined' ? null : document.documentElement.getAttribute('data-theme');
+  return {
+    ...(a.agent ? { agent: a.agent } : {}),
+    ...(theme === 'light' || theme === 'dark' ? { theme } : {}),
+  };
+}
+
+// ─── The node's page, opened in the tap ─────────────────────────────────────
+//
+// A step the node always asks about (a stage move, a vouch, letting someone
+// in) usually reaches the node only after the app asked the network
+// something, too late for the browser to open a window: the person then
+// taps "Continue" in a dialog first. A client that has `openApproval`
+// (ibc-go, GDI-Private notes/2026-12-26-passkey-prompts.md) lets the app open
+// the node's page in the tap itself, before it knows the request; the page
+// then asks for the passkey by itself. With today's client nothing changes.
+
+type OpenApproval = (node: string, options?: { theme?: 'light' | 'dark' }) => Window | null;
+type ApproveWith = (node: string, request: unknown, options?: { popup?: Window | null }) => Promise<ApprovalResult>;
+const openApprovalWindow = (ibcClient as unknown as { openApproval?: OpenApproval }).openApproval;
+
+let openedInTap: Window | null = null;
+
+/**
+ * Call first thing in the click handler of a step the node always asks
+ * about: opens the node's page now, if the client can, for the step's
+ * approval. Returns a function to call when the step is over, which closes
+ * the page if nothing used it.
+ */
+export function openNodeInTap(): () => void {
+  const a = acting();
+  if (!openApprovalWindow || !clickTask || !a || isDemoDataMode()) return () => {};
+  openedInTap?.close();
+  const { theme } = pageHints(a);
+  const popup = openApprovalWindow(a.node, theme ? { theme } : {});
+  openedInTap = popup;
+  return () => {
+    if (openedInTap === popup) {
+      openedInTap = null;
+      popup?.close();
+    }
+  };
+}
+
+/** Runs a click's step with the node's page opened in the tap (openNodeInTap). Call it straight from onClick. */
+export async function inTap<T>(step: () => Promise<T>): Promise<T> {
+  const close = openNodeInTap();
+  try {
+    return await step();
+  } finally {
+    close();
+  }
+}
+
+/** Takes the page opened in the tap, if it is still there. */
+function takeOpenedPage(): Window | null {
+  const popup = openedInTap && !openedInTap.closed ? openedInTap : null;
+  openedInTap = null;
+  return popup;
+}
+
+/**
+ * The app's own words for a call, which the node's page shows as Gloki's,
+ * above its own account of the call (a node that does not know them ignores
+ * them). Only for the steps the node always asks about.
+ */
+function sayFor(request: ApprovalRequest): string | undefined {
+  if (request.type !== 'call' || !ASKED_ANYWAY.has(request.method)) return undefined;
+  const words = translate(getStoredLocale(), `approval.say.${request.method}`, '');
+  return words && words !== `approval.say.${request.method}` ? words.slice(0, 140) : undefined;
+}
+
+/** Opens the node's approval page for `request`: in the page opened in the tap, or from a click (see Approvals). */
+async function askNode(a: IbcApp, request: ApprovalRequest, purpose?: ApprovalPurpose, timeLeft?: () => number): Promise<ApprovalResult> {
+  stillActing(a);
+  const say = sayFor(request);
+  const sent = { ...request, appKey: appKeyOf(a), appName: APP_NAME, ...pageHints(a), ...(say ? { say } : {}) };
+  const popup = takeOpenedPage();
+  return sameApprover(a, popup
+    ? await approveInTime(() => (approve as unknown as ApproveWith)(a.node, sent, { popup }), timeLeft, popup)
+    : await approval(() => approveInTime(() => approve(a.node, sent as Parameters<typeof approve>[1]), timeLeft), purpose));
 }
 
 // How many writes to each contract the stream has told of. A read that others
@@ -257,6 +511,22 @@ function watchStreamStatus(a: IbcApp): void {
 
 // ─── Session ────────────────────────────────────────────────────────────────
 
+/** Closes the connection and forgets what was read through it. This browser keeps the app's key and agent. */
+function closeApp(): void {
+  detach?.();
+  detach = null;
+  app?.ibc?.close();
+  app = null;
+  held = null;
+  heldLoading = null;
+  forgetSharedReads();
+}
+
+// The node being opened. A later choice of node takes its place; the same node
+// is not opened twice at once, unless the first try has waited a while.
+const REOPEN_AFTER_MS = 10_000;
+let opening: { origin: string; since: number; done: Promise<void> } | null = null;
+
 /**
  * Prepares the app's key for a node (made the first time, kept by the
  * browser). Call it before the sign-in click, so the click opens the node's
@@ -264,13 +534,57 @@ function watchStreamStatus(a: IbcApp): void {
  */
 export async function openNode(node: string): Promise<void> {
   const origin = new URL(node).origin;
-  if (app?.node === origin) return;
-  detach?.();
-  detach = null;
-  app?.ibc?.close();
-  held = null;
-  forgetSharedReads();
-  app = await IbcApp.open(origin, { name: APP_NAME });
+  if (opening ? opening.origin === origin && Date.now() - opening.since < REOPEN_AFTER_MS : app?.node === origin) {
+    return opening?.done;
+  }
+  closeApp();
+  const mine = { origin, since: Date.now(), done: Promise.resolve() };
+  opening = mine;
+  // One that opens after the limit is not used: its connection is closed.
+  mine.done = withTimeLimit(IbcApp.open(origin, { name: APP_NAME }), NODE_ANSWERS_WITHIN_MS, (late) => late.ibc?.close())
+    .then((opened) => {
+      if (opening === mine) app = opened;
+      else opened.ibc?.close();
+    })
+    .finally(() => {
+      if (opening === mine) opening = null;
+    });
+  return mine.done;
+}
+
+/** The app for `node`, prepared. Throws when another node was chosen meanwhile. */
+async function openedApp(node: string): Promise<IbcApp> {
+  await openNode(node);
+  if (app?.node !== new URL(node).origin) throw new Error('another node was chosen');
+  return app;
+}
+
+/**
+ * `trusting`, with a limit on its last step only: once the person has approved
+ * on an app that acted for no one yet (`agent` is set then), the client asks the
+ * node one more question. The time the person takes is theirs. When the limit
+ * passes, this app is given up, so that the late answer never lands in the next try.
+ */
+async function connectedInTime<T>(a: IbcApp, trusting: Promise<T>): Promise<T> {
+  if (a.agent) return trusting;
+  let settled = false;
+  const note = () => { settled = true; };
+  trusting.then(note, note);
+  let look: ReturnType<typeof setInterval> | undefined;
+  const approved = new Promise<void>((resolve) => {
+    look = setInterval(() => { if (a.agent) resolve(); }, 500);
+  });
+  try {
+    await Promise.race([trusting, approved]);
+  } finally {
+    clearInterval(look);
+  }
+  try {
+    return await withTimeLimit(trusting, NODE_ANSWERS_WITHIN_MS, () => a.ibc?.close());
+  } catch (err) {
+    if (!settled && app === a) closeApp();
+    throw err;
+  }
 }
 
 /**
@@ -280,44 +594,66 @@ export async function openNode(node: string): Promise<void> {
  * for each action on them.
  */
 export async function signIn(node: string): Promise<string> {
-  await openNode(node);
-  const a = app!;
-  await approval(() =>
-    a.trust(TRUSTED_SOURCES.map(({ source, contractName, isPublic, exclude }) => ({
-      source,
-      contract: contractName,
-      ...(isPublic ? { public: true } : {}),
-      ...(exclude ? { exclude } : {}),
-    }))),
-  ).catch((err) => {
+  sessionTurn += 1;
+  sessionAgent = null;
+  let a = await openedApp(node);
+  await approval(() => connectedInTime(a, a.trust(trustRequest(TRUSTED_SOURCES)))).catch((err) => {
     throw contractError(err);
   });
-  if (!a.agent) throw coded('Your node did not sign you in', 'signed-out');
+  const agent = a.agent;
+  if (!agent) throw coded('Your node did not sign you in', 'signed-out');
+  if (!sameAgent(a.ibc?.agent, agent)) {
+    // This browser still acted for someone else (a session that was dropped, not
+    // signed out), and the client keeps that connection: open one for this person.
+    closeApp();
+    a = await openedApp(node);
+    if (!sameAgent(a.ibc?.agent, agent)) throw coded('Your node did not sign you in', 'signed-out');
+  }
+  sessionAgent = agent;
+  markTrustCurrent(a);
   attachStream(a);
-  return checksum(a.agent);
+  return checksum(agent);
+}
+
+/** From a click: the user trusts the app with these sources too, in one approval on their node. */
+export async function trustSources(sources: readonly ContractSource[]): Promise<void> {
+  await askTrust(connected(), sources).catch((err) => {
+    throw contractError(err);
+  });
 }
 
 /** Restores a session without asking: true if this browser's app still acts for `agent` on `node`. */
 export async function resume(node: string, agent: string): Promise<boolean> {
-  await openNode(node);
-  if (!app?.ibc || !sameAgent(app.agent, agent)) return false;
-  attachStream(app);
+  sessionTurn += 1;
+  const turn = sessionTurn;
+  const a = await openedApp(node);
+  if (turn !== sessionTurn || !sameAgent(a.agent, agent) || !sameAgent(a.ibc?.agent, agent)) return false;
+  sessionAgent = agent;
+  attachStream(a);
   return true;
+}
+
+/**
+ * Ends this page's session, for one whose account could not be loaded: nothing
+ * goes out for that person any more. The browser keeps the app's key and
+ * agent, so a reload can resume.
+ */
+export function endSession(): void {
+  sessionTurn += 1;
+  sessionAgent = null;
+  opening = null;
+  closeApp();
 }
 
 /** The signed-in agent's id, or null. */
 export function currentAgent(): string | null {
-  return app?.agent ? checksum(app.agent) : null;
+  const a = acting();
+  return a ? checksum(a.ibc!.agent) : null;
 }
 
 /** Forgets the session in this browser: the app's key and the agent it acted for. */
 export async function signOut(): Promise<void> {
-  detach?.();
-  detach = null;
-  app?.ibc?.close();
-  app = null;
-  held = null;
-  forgetSharedReads();
+  endSession();
   await new Promise<void>((resolve) => {
     const req = indexedDB.deleteDatabase('ibc-app');
     req.onsuccess = req.onerror = req.onblocked = () => resolve();
@@ -334,14 +670,17 @@ export async function myContracts(refresh = false): Promise<ContractSummary[]> {
 async function holdings(refresh = false): Promise<Map<string, ContractSummary>> {
   if (held && !refresh) return held;
   if (!heldLoading) {
-    heldLoading = connected().ibc!.contracts()
+    // A list asked for before the session changed is not kept for the next one.
+    const loading: Promise<Map<string, ContractSummary>> = withTimeLimit(signedNow(connected().ibc!.contracts()), LIST_ANSWERS_WITHIN_MS)
       .then((list) => {
-        held = new Map(list.map((c) => [c.id, c]));
-        return held;
+        const found = new Map(list.map((c) => [c.id, c]));
+        if (heldLoading === loading) held = found;
+        return found;
       })
       .finally(() => {
-        heldLoading = null;
+        if (heldLoading === loading) heldLoading = null;
       });
+    heldLoading = loading;
   }
   return heldLoading;
 }
@@ -356,7 +695,7 @@ async function holds(contract: string): Promise<boolean> {
  * node cannot be asked. Never joins anything.
  */
 export async function holdsContract(contract: string): Promise<boolean> {
-  if (!app?.ibc || !app.agent) return false;
+  if (!acting()) return false;
   return holds(contract);
 }
 
@@ -367,10 +706,15 @@ export async function read(
   contract: string,
   method: string,
   values: Record<string, unknown> = {},
-  { at, host, unchangedBy }: CallOptions & { host?: ContractHost; unchangedBy?: ReadonlySet<string> } = {},
+  { at, host, unchangedBy, limitMs }: CallOptions & {
+    host?: ContractHost;
+    unchangedBy?: ReadonlySet<string>;
+    /** How long the user's own node may take for its silent answer (READ_ANSWERS_WITHIN_MS if not set); the person's own time on its page is not counted. */
+    limitMs?: number;
+  } = {},
 ): Promise<unknown> {
   try {
-    if (await holds(contract)) return await sharedOwnRead(contract, method, values, { at }, unchangedBy);
+    if (await holds(contract)) return await sharedOwnRead(contract, method, values, { at, limitMs }, unchangedBy);
     if (host) return await politePublicRead(host, contract, method, values, { at });
   } catch (err) {
     throw contractError(err);
@@ -378,15 +722,63 @@ export async function read(
   throw coded('no such contract', 'not-found');
 }
 
+// Reads that need the node's page ask one after another. Once the person says
+// no (closes the dialog or the window, or refuses), the reads already waiting
+// fail with it, and later ones ask again only when a click started them:
+// otherwise every read of a page would bring the dialog straight back.
+let readRefusals = 0;
+/** The refusals from before the person last trusted the app's sources: these no longer count. */
+let refusalsForgiven = 0;
+/** How often the person trusted the app's changed sources on this page. */
+let trustRenewals = 0;
+let readAsking: Promise<unknown> = Promise.resolve();
+
+function askForRead<T>(pressed: boolean, refusalsBefore: number, ask: () => Promise<T>): Promise<T> {
+  const mine = readAsking.then(async () => {
+    if (readRefusals !== refusalsBefore || (readRefusals !== refusalsForgiven && !pressed)) {
+      throw coded('the approval window was closed', 'dismissed');
+    }
+    try {
+      return await ask();
+    } catch (err) {
+      readRefusals += 1;
+      throw err;
+    }
+  });
+  readAsking = mine.catch(() => undefined);
+  return mine;
+}
+
+type OwnReadOptions = CallOptions & { limitMs?: number };
+
 /** A read of the user's copy: silent if they allowed it, otherwise approved on their node's page. */
-async function ownRead(contract: string, method: string, values: Record<string, unknown>, { at }: CallOptions): Promise<unknown> {
+async function ownRead(contract: string, method: string, values: Record<string, unknown>, { at, limitMs = READ_ANSWERS_WITHIN_MS }: OwnReadOptions): Promise<unknown> {
   const a = connected();
+  const silently = () => withTimeLimit(signedNow(a.ibc!.read(contract, method, values, { at })), limitMs);
+  const pressed = clickTask;
+  const refusals = readRefusals;
+  const renewals = trustRenewals;
   try {
-    return await a.ibc!.read(contract, method, values, { at });
+    return await silently();
   } catch (err) {
     if (!needsApproval(err)) throw err;
   }
-  const { value } = await askNode(a, { type: 'read', contract, method, values, ...(at ? { at } : {}) });
+  const renewed = await askForRead(pressed, refusals, async () => {
+    if (trustRenewals !== renewals) return true; // for the read before this one
+    const due = !!renewing || trustRenewalDue(a);
+    const trusted = await renewTrust(a);
+    if (due && !trusted) throw coded('the approval window was closed', 'dismissed');
+    return trusted;
+  });
+  if (renewed) {
+    stillActing(a);
+    try {
+      return await silently();
+    } catch (err) {
+      if (!needsApproval(err)) throw err;
+    }
+  }
+  const { value } = await askForRead(pressed, refusals, () => askNode(a, { type: 'read', contract, method, values, ...(at ? { at } : {}) }));
   if (value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 1 && 'error' in value) {
     throw new Error(String(value.error));
   }
@@ -432,10 +824,10 @@ function sharedOwnRead(
   contract: string,
   method: string,
   values: Record<string, unknown>,
-  { at }: CallOptions,
+  { at, limitMs }: OwnReadOptions,
   unchangedBy?: ReadonlySet<string>,
 ): Promise<unknown> {
-  if (unsettled(contract)) return ownRead(contract, method, values, { at });
+  if (unsettled(contract)) return ownRead(contract, method, values, { at, limitMs });
   const key = JSON.stringify([contract, at ?? '', method, values]);
   const recent = recentOwnReads.get(key);
   const writes = writesThatMatter(contract, unchangedBy);
@@ -447,7 +839,7 @@ function sharedOwnRead(
   if (recentOwnReads.size > 500) {
     for (const [k, r] of recentOwnReads) if (now - r.at >= UNCHANGED_KEEP_MS) recentOwnReads.delete(k);
   }
-  const value = ownRead(contract, method, values, { at });
+  const value = ownRead(contract, method, values, { at, limitMs });
   recentOwnReads.set(key, { at: now, writes, breaks: streamBreaks, keepable: streamStatus === 'open', value });
   value.catch(() => {
     if (recentOwnReads.get(key)?.value === value) recentOwnReads.delete(key);
@@ -510,6 +902,48 @@ export async function publicRead(
   }
 }
 
+// ─── Sending ────────────────────────────────────────────────────────────────
+//
+// The client sends once the event stream is open, however long that takes, and
+// hears the outcome on it. So a request first waits a little for the stream,
+// and is given up unsent when that is too long; once sent, no answer means that
+// nobody knows whether it went through. It is never sent again by itself.
+
+/** How long a request waits for the stream before it is given up, unsent. */
+const SEND_WAIT_MS = 15_000;
+/** How long a sent request waits for its outcome: longer than the client's own minute, which starts once the node took it. */
+const ANSWER_WAIT_MS = 150_000;
+
+/** `work`, or `late()` as its failure after `ms`. */
+async function within<T>(work: Promise<T>, ms: number, late: () => Error): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([work, new Promise<never>((_, reject) => { timer = setTimeout(() => reject(late()), ms); })]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Waits for the event stream, before anything is sent. */
+async function streamOpen(a: IbcApp): Promise<void> {
+  stillActing(a);
+  if (a.streamStatus === 'open') return;
+  await within(a.ibc!.connect(), SEND_WAIT_MS, () => coded('The node could not be reached in time; nothing was sent', 'unreachable'));
+  stillActing(a);
+}
+
+/** The outcome of a request that was sent. An answer that never came gets a code of its own: it may have gone through. */
+async function answered<T>(sent: Promise<T>): Promise<T> {
+  const lost = (cause?: unknown) => coded('no answer from the node', 'no-answer', cause);
+  try {
+    return await within(signedNow(sent), ANSWER_WAIT_MS, lost);
+  } catch (err) {
+    // The connection broke, the answer was not the node's, or its event never came.
+    if (err instanceof TypeError || err instanceof SyntaxError || /^no result for request/.test(err instanceof Error ? err.message : '')) throw lost(err);
+    throw err;
+  }
+}
+
 /**
  * A transaction, signed silently by the user's node if they allowed it, or
  * approved on their node's page. Resolves with the function's result. When
@@ -519,35 +953,56 @@ export async function write(
   contract: string,
   method: string,
   values: Record<string, unknown> = {},
-  { at, guest, purpose, ask = false }: CallOptions & {
+  { at, guest, purpose, ask = false, quiet = false, timeLeft }: CallOptions & {
     guest?: { host: ContractHost } & ContractSource;
     purpose?: ApprovalPurpose;
     /** The node is known to ask about this function: open its page at once, inside the click that called this. */
     ask?: boolean;
+    /** Never open the node's page: throw instead, for a write with no click behind it. */
+    quiet?: boolean;
+    /** The ms left in which this may be sent (approvalDeadline.ts). */
+    timeLeft?: () => number;
   } = {},
 ): Promise<unknown> {
   const a = connected();
-  if (guest && !(await holds(contract))) await join(contract, guest.host, guest, { guest: true });
+  if (guest && !(await holds(contract))) await join(contract, guest.host, guest, { guest: true, quiet });
+  checkTimeLeft(timeLeft);
   // A silent write resolves once its event came, so it is counted (writesSeen);
   // after the node's page, it may come later (see unsettled).
   const before = writesSeen(contract);
   let counted = false;
+  const silently = async () => {
+    await streamOpen(a);
+    return answered(a.ibc!.writeSilently(contract, method, values, { at }));
+  };
+  writeStarted(); // until it ends, a new version of the site does not reload the page by itself (appUpdate.ts)
   try {
     if (!ask) {
       try {
-        const reply = await a.ibc!.writeSilently(contract, method, values, { at });
+        const reply = await silently();
         counted = true;
         return reply;
       } catch (err) {
         if (!needsApproval(err)) throw err;
+        if (quiet) throw new Error('The call needs the user', { cause: err });
+      }
+      if (await renewTrust(a, method)) {
+        try {
+          const reply = await silently();
+          counted = true;
+          return reply;
+        } catch (err) {
+          if (!needsApproval(err)) throw err;
+        }
       }
     }
-    const { reply, error } = await askNode(a, { type: 'call', contract, method, values, ...(at ? { at } : {}) }, purpose);
+    const { reply, error } = await askNode(a, { type: 'call', contract, method, values, ...(at ? { at } : {}) }, purpose, timeLeft);
     if (typeof error === 'string' && error) throw new Error(error);
     return reply;
   } catch (err) {
     throw contractError(err);
   } finally {
+    writeEnded();
     forgetSharedReads(contract);
     if (!counted && writesSeen(contract) === before) {
       unsettledWrites.set(contract, { writes: before, breaks: streamBreaks, until: Date.now() + SETTLE_MS });
@@ -570,15 +1025,27 @@ export async function deploy({
   exclude,
   quiet = false,
 }: ContractSource & { name: string; args: Record<string, unknown>; quiet?: boolean }): Promise<string> {
+  writeStarted();
   try {
     const a = connected();
     const request = { source, contract: contractName, name, constructor: args };
+    const silently = async () => {
+      await streamOpen(a);
+      return answered(a.ibc!.deploySilently({ ...request, ...(isPublic ? { public: true } : {}) }));
+    };
     try {
-      return await a.ibc!.deploySilently({ ...request, ...(isPublic ? { public: true } : {}) });
+      return await silently();
     } catch (err) {
       if (!needsApproval(err)) throw err;
       // `quiet`: never open the node's page, for a deploy with no click behind it.
       if (quiet) throw new Error('The deploy needs the user', { cause: err });
+    }
+    if (await renewTrust(a)) {
+      try {
+        return await silently();
+      } catch (err) {
+        if (!needsApproval(err)) throw err;
+      }
     }
     const { contract } = await askNode(a, { type: 'deploy', ...request, public: isPublic, ...(exclude ? { exclude } : {}) });
     if (!contract) throw coded('Your node did not deploy the contract', 'refused');
@@ -586,6 +1053,7 @@ export async function deploy({
   } catch (err) {
     throw contractError(err);
   } finally {
+    writeEnded();
     held = null;
   }
 }
@@ -599,11 +1067,25 @@ async function sendJoin(
   guest: boolean,
   quiet = false,
 ): Promise<string | null> {
+  const silently = async () => {
+    await streamOpen(a);
+    // A node that takes the request and says nothing. A second join does no harm, so this is no "we do not know".
+    return within(
+      signedNow(a.ibc!.joinSilently(contract, host.server, host.agent, { sourceHash: sourceHashOf(source), guest })),
+      quiet ? QUIET_JOIN_WAIT_MS : JOIN_WAIT_MS,
+      () => coded('The join did not complete in time', 'unreachable'),
+    );
+  };
   try {
-    return await a.ibc!.joinSilently(contract, host.server, host.agent, { sourceHash: sourceHashOf(source), guest });
+    return await silently();
   } catch (err) {
     if (!needsApproval(err)) throw contractError(err);
     if (quiet) throw new Error('The join needs the user', { cause: err });
+  }
+  try {
+    if (await renewTrust(a)) return await silently();
+  } catch (err) {
+    if (!needsApproval(err)) throw contractError(err);
   }
   const { request } = await askNode(a, {
     type: 'join', contract, source, contractName, memberNode: host.server, memberAgent: host.agent, guest,
@@ -616,8 +1098,10 @@ async function sendJoin(
 }
 
 const JOIN_LOOK_MS = 2500;
+const LATE_LOOK_MS = 10_000;
 // A join nobody clicked for holds up the reads behind it, so it gives up sooner.
 const QUIET_JOIN_WAIT_MS = 20_000;
+const JOIN_WAIT_MS = 120_000;
 
 /**
  * Joins a contract through a member's node, as a partner or as a guest:
@@ -634,17 +1118,26 @@ export async function join(
   const a = connected();
   const outcomes = new Map<string, IbcEvent>();
   let waiting: { id: string; resolve: (event: IbcEvent) => void } | null = null;
+  // A partner's join whose event was lost: the node lists a contract it runs for
+  // the user as a partner only once it holds the members' checked history.
+  const lateLook = async (): Promise<null> => {
+    const late = () => coded('The join did not complete in time', 'unreachable');
+    const list = await within(a.ibc!.contracts(), LATE_LOOK_MS, late).catch(() => []);
+    if (!guest && list.some((c) => c.id === contract && c.role === 'partner' && c.evm_address)) return null;
+    throw late();
+  };
   const off = a.onEvent((event) => {
     if (event.action !== 'join_contract') return;
     if (waiting && event.request === waiting.id) waiting.resolve(event);
     else outcomes.set(event.request, event);
   });
+  writeStarted();
   try {
     const id = await sendJoin(a, contract, host, { source, contractName, exclude }, guest, quiet);
     if (id === null) return; // the user's node holds it already
     const outcome = outcomes.get(id) ?? (await new Promise<IbcEvent | null>((resolve, reject) => {
       const done = (event: IbcEvent | null) => { clearTimeout(timer); clearInterval(looking); resolve(event); };
-      const timer = setTimeout(() => { clearInterval(looking); reject(coded('The join did not complete in time', 'unreachable')); }, quiet ? QUIET_JOIN_WAIT_MS : 120_000);
+      const timer = setTimeout(() => { clearInterval(looking); void lateLook().then(done, reject); }, quiet ? QUIET_JOIN_WAIT_MS : JOIN_WAIT_MS);
       // The outcome's event can be missed: a page that reloads while its
       // node is joining asks again, and the answer then names the first
       // request. A guest holds the contract only once the host let them in,
@@ -657,6 +1150,7 @@ export async function join(
     }));
     if (outcome && outcome.reply !== true) throw coded(outcome.reason || 'The join was refused', 'refused');
   } finally {
+    writeEnded();
     off();
     held = null;
   }
@@ -673,9 +1167,11 @@ const LEAVE_LOOK_MS = 700;
  */
 export async function leave(contract: string, { quiet = false }: { quiet?: boolean } = {}): Promise<void> {
   const a = connected();
+  writeStarted();
   try {
     let looking: ReturnType<typeof setInterval> | undefined;
     try {
+      await streamOpen(a);
       const gone = new Promise<void>((resolve) => {
         looking = setInterval(() => {
           void a.ibc!.contracts().then((list) => { if (!list.some((c) => c.id === contract)) resolve(); }, () => {});
@@ -683,7 +1179,7 @@ export async function leave(contract: string, { quiet = false }: { quiet?: boole
       });
       const told = a.ibc!.leaveSilently(contract);
       told.catch(() => undefined); // answered by the list first: its own wait then ends unheard
-      await Promise.race([told, gone]);
+      await answered(Promise.race([told, gone]));
       return;
     } catch (err) {
       if (!needsApproval(err)) throw err;
@@ -695,6 +1191,7 @@ export async function leave(contract: string, { quiet = false }: { quiet?: boole
   } catch (err) {
     throw contractError(err);
   } finally {
+    writeEnded();
     held = null;
   }
 }
@@ -722,7 +1219,7 @@ export async function holdsOrJoinsQuietly(contract: string, host: ContractHost, 
  */
 export async function closeToVisitorsQuietly(contract: string): Promise<boolean> {
   try {
-    return (await connected().ibc!.setPublicSilently(contract, false)) === false;
+    return (await withTimeLimit(connected().ibc!.setPublicSilently(contract, false), NODE_ANSWERS_WITHIN_MS)) === false;
   } catch {
     return false;
   }
@@ -758,10 +1255,11 @@ export function onStreamStatus(listener: (status: StreamStatus) => void): () => 
  * node refuses it. Its state is told through onStreamStatus.
  */
 export function reconnectStream(): Promise<void> {
-  const a = app;
-  if (!a?.ibc || !a.agent) return Promise.reject(coded('Not signed in to a node', 'signed-out'));
+  const a = acting();
+  if (!a) return Promise.reject(coded('Not signed in to a node', 'signed-out'));
   watchStreamStatus(a);
-  return a.ibc.connect().catch((err: unknown) => {
+  // Given up, the client goes on trying by itself; the person is told and can press again.
+  return within(a.ibc!.connect(), SEND_WAIT_MS, () => coded('The event stream did not open in time', 'unreachable')).catch((err: unknown) => {
     throw contractError(err);
   });
 }

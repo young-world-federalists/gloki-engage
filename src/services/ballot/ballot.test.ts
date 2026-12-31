@@ -65,6 +65,25 @@ test('a ballot proves membership without naming the member, and is bound to its 
   for (const voter of voters) assert.equal(text.includes(commitmentOf(voter).toString()), false);
 });
 
+test('making a ballot asks for no large memory: a vote makes three proofs, and Chrome on Linux ends a tab at 8 GB', async () => {
+  const Real = WebAssembly.Memory;
+  let largest = 0;
+  WebAssembly.Memory = class extends Real {
+    constructor(descriptor: WebAssembly.MemoryDescriptor) {
+      largest = Math.max(largest, descriptor.initial);
+      super(descriptor);
+    }
+  };
+  try {
+    const { ballot } = await make(1, [0n, 1n, 0n]);
+    assert.equal(await check(ballot), true);
+  } finally {
+    WebAssembly.Memory = Real;
+  }
+  // Pages of 64 KB. Left alone, snarkjs asks for 32767 of them (2 GB) for each proof.
+  assert.ok(largest <= 1024, `a proof asked for ${largest} pages of memory at once`);
+});
+
 test('one voter has one nullifier per poll: the same in a second ballot, different in another poll', async () => {
   const first = await make(0, [1n, 1n, 1n]);
   const second = await make(0, [0n, 0n, 0n]);

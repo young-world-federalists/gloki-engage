@@ -2,12 +2,14 @@ import React, { createContext, useCallback, useContext, useEffect, useId, useRef
 import { useNavigate } from 'react-router-dom';
 import { Button, Card } from '../../shared';
 import { Countdown, LoadState, useLoad, type Loaded } from '../shared';
+import { fromIcon } from '../join/fromIcon';
 import PublishedAs from '../reflect/PublishedAs';
 import { useT } from '../../../i18n';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { listCredits, paths, rules, unsentChoices, type Draft } from '../../../services/pilot';
 import { hasSeenResult, noteSeenResult } from './lastVisit';
 import { unreadDrafts } from './news';
+import { boxesSaidClosed } from '../vote/visit';
 import styles from './RoundHome.module.scss';
 
 interface NextStepProps {
@@ -88,7 +90,7 @@ const NextStep: React.FC<NextStepProps> = (props) => {
 const Step: React.FC<NextStepProps> = (props) => {
   const { phase } = useRound();
   if (phase === 'writing') return <WritingStep {...props} />;
-  if (phase === 'voting') return <VotingStep noPaper={props.noPaper} />;
+  if (phase === 'voting') return <VotingStep me={props.me} demo={props.demo} noPaper={props.noPaper} />;
   if (phase === 'counting') return <CountingStep />;
   return <ResultStep me={props.me} demo={props.demo} />;
 };
@@ -185,7 +187,7 @@ const WritingChoice: React.FC<Pick<NextStepProps, 'me' | 'opened' | 'onOpenDraft
   );
 };
 
-const VotingStep: React.FC<{ noPaper: boolean }> = ({ noPaper }) => {
+const VotingStep: React.FC<Pick<NextStepProps, 'me' | 'demo' | 'noPaper'>> = ({ me, demo, noPaper }) => {
   const t = useT();
   const { ref, round, ballots, reload, reloadBallots } = useRound();
   const closes = ballots?.approval?.closesAt ?? round.settings.voteCloses;
@@ -215,7 +217,18 @@ const VotingStep: React.FC<{ noPaper: boolean }> = ({ noPaper }) => {
       </StepCard>
     );
   }
-  if (unsent.approval || unsent.quadratic) {
+  const waits = !!(unsent.approval || unsent.quadratic);
+  // The boxes take it no more, though this page still reads the vote as open. Like SentStep, this card reads and offers nothing of its own.
+  const tooLate = waits && boxesSaidClosed(demo, me, ref.round);
+  if (tooLate && sent === 0) {
+    return (
+      <StepCard waiting title={t('pilot.vote.closed.title', 'Voting has closed')} label={t('pilot.home.next.ready.go', 'Open the discussion')} section="talk">
+        <p>{t('pilot.vote.closed.begun', 'What you had chosen here did not arrive in time, as far as this device knows, so it is not counted.')}</p>
+        <p><Countdown to={closes} prefix={t('pilot.home.opens', 'The result opens')} onDone={recheck} className={styles.strong} /></p>
+      </StepCard>
+    );
+  }
+  if (waits && !tooLate) {
     return (
       <StepCard title={t('pilot.home.next.unsent.title', 'Finish sending your vote')} label={t('pilot.home.next.unsent.go', 'Send again')} section="vote">
         <p>{t('pilot.home.next.unsent.body', 'A ballot you made did not reach the ballot box. It is still on this device.')}</p>
@@ -225,9 +238,11 @@ const VotingStep: React.FC<{ noPaper: boolean }> = ({ noPaper }) => {
   }
   if (sent > 0) return <SentStep both={sent === 2} closes={closes} onClosed={recheck} />;
   if (ballots?.onRoll === false || (noPaper && ballots?.onRoll !== true)) {
+    const iconWords = fromIcon(t);
     return (
       <StepCard waiting title={t('pilot.home.next.offRoll.title', 'You cannot vote from here')} label={t('pilot.home.next.soon.go', 'Read the drafts')} section="write">
         <p>{t('pilot.home.next.offRoll.body', 'This device is not on the list for this vote. If you joined on another phone or in another browser, vote from there. People who joined after writing ended are not on the list.')}</p>
+        {iconWords && <p>{iconWords}</p>}
       </StepCard>
     );
   }

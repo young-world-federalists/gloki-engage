@@ -6,6 +6,8 @@ import { resolveInitiativeStageContract } from '../../services/contracts/initiat
 import { getComments, getCommentVotes, type Comment, type CommentVote } from '../collaboration/flows/discussion/discussionApi';
 import { useContractSync } from '../collaboration/flows/shared/useContractSync';
 import { causeCounts, TOP_CAUSES_ALIGN, rankCauses, type CauseRank } from '../../utils/causes';
+import { readOrder } from '../../services/pathway/readOrder';
+import { sameCause } from '../../services/pathway/solutionFields';
 import styles from './TopCausesPanel.module.scss';
 
 interface MainCausesProps {
@@ -25,9 +27,17 @@ interface MainCausesProps {
   onCauses?: (ranks: CauseRank[]) => void;
   /**
    * The comments and agreements behind those ranks (Task 14), after each read;
-   * with empty lists when the first read fails, so a caller waiting for it goes on.
+   * with empty lists and `failed` when none has worked yet, so a caller waiting for it goes on.
    */
-  onDiscussionData?: (d: { comments: Comment[]; votes: CommentVote[] }) => void;
+  onDiscussionData?: (d: { comments: Comment[]; votes: CommentVote[]; failed?: true }) => void;
+  /** Raise it to look the causes up and read them again ("Try again"). What is shown stays meanwhile. */
+  retry?: number;
+  /**
+   * A solution must say what it answers (a short-pathway issue): the panel then never says that it
+   * need not, and shows nothing when the causes did not load, because the board says so. Null while
+   * the board does not know which issue this is: with no causes, nothing is said yet.
+   */
+  needCauses?: boolean | null;
 }
 
 /** Whether the window is a desktop one (the main causes open there when they are few). */
@@ -45,7 +55,7 @@ const wideWindow = (): boolean =>
  * to the causes and catches up after a gap (`catchUp`), keeping what it shows
  * while it reads. Shows nothing until the first read has answered.
  */
-const TopCausesPanel: React.FC<MainCausesProps> = ({ initiativeId, solutions, onCauses, onDiscussionData }) => {
+const TopCausesPanel: React.FC<MainCausesProps> = ({ initiativeId, solutions, onCauses, onDiscussionData, retry, needCauses = false }) => {
   const { t, tn } = useI18n();
   const serverUrl = useAppSelector((s) => s.user.serverUrl);
   const publicKey = useAppSelector((s) => s.user.publicKey);
@@ -54,13 +64,28 @@ const TopCausesPanel: React.FC<MainCausesProps> = ({ initiativeId, solutions, on
   const [ranks, setRanks] = useState<CauseRank[]>([]);
   const [total, setTotal] = useState(0);
   const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState(false);
   const decided = useRef(false);
-  const loadedRef = useRef(false);
+  /** A read has worked: a later one that fails keeps what is shown. */
+  const readOnce = useRef(false);
+  const [reads] = useState(readOrder);
   const panelId = useId();
+
+  // The causes could not be read, or not even looked up. Until a read has worked, the caller gets
+  // empty lists marked `failed` (Task 14 F1), or its wait for the causes would never end.
+  const sayFailed = useCallback(() => {
+    if (readOnce.current) return;
+    setRanks([]);
+    setTotal(0);
+    setLoaded(true);
+    setFailed(true);
+    onDiscussionData?.({ comments: [], votes: [], failed: true });
+  }, [onDiscussionData]);
 
   const read = useCallback(async (contractId: string | null) => {
     if (!serverUrl || !publicKey) return;
+    const turn = reads.start();
     try {
       const [comments, votes] = contractId
         ? await Promise.all([
@@ -68,6 +93,7 @@ const TopCausesPanel: React.FC<MainCausesProps> = ({ initiativeId, solutions, on
             getCommentVotes(serverUrl, publicKey, contractId),
           ])
         : [[], []];
+      if (!reads.lands(turn)) return;
       const computed = rankCauses(comments, votes);
       setRanks(computed);
       setTotal(causeCounts(comments).causes);
@@ -75,21 +101,15 @@ const TopCausesPanel: React.FC<MainCausesProps> = ({ initiativeId, solutions, on
         decided.current = true;
         setOpen(wideWindow() && Math.min(computed.length, TOP_CAUSES_ALIGN) <= 3);
       }
-      loadedRef.current = true;
+      readOnce.current = true;
       setLoaded(true);
+      setFailed(false);
       onCauses?.(computed);
       onDiscussionData?.({ comments, votes });
     } catch {
-      // A later read that fails keeps what is shown. The first one says "nothing"
-      // to the board (Task 14 F1), or its wait for the causes would never end.
-      if (loadedRef.current) return;
-      setRanks([]);
-      setTotal(0);
-      loadedRef.current = true;
-      setLoaded(true);
-      onDiscussionData?.({ comments: [], votes: [] });
+      sayFailed();
     }
-  }, [serverUrl, publicKey, onCauses, onDiscussionData]);
+  }, [serverUrl, publicKey, onCauses, onDiscussionData, sayFailed, reads]);
 
   useEffect(() => {
     if (!serverUrl || !publicKey || !initiativeId) return;
@@ -102,25 +122,28 @@ const TopCausesPanel: React.FC<MainCausesProps> = ({ initiativeId, solutions, on
         return read(id);
       })
       .catch(() => {
-        if (!cancelled) void read(null);
+        if (!cancelled) sayFailed();
       });
     return () => { cancelled = true; };
-  }, [serverUrl, publicKey, initiativeId, read]);
+  }, [serverUrl, publicKey, initiativeId, read, sayFailed, retry]);
 
   useContractSync(causesId, () => { void read(causesId); }, { catchUp: true });
 
-  if (!loaded) return null;
+  if (!loaded || (needCauses && failed)) return null;
 
   if (ranks.length === 0) {
+    if (needCauses === null) return null;
     return (
       <p className={styles.none}>
-        {t('pathway.causes.noneNamed', 'No causes were named. Solutions do not have to answer one.')}
+        {needCauses
+          ? t('council.s.noCauses', 'No causes have been named yet.')
+          : t('pathway.causes.noneNamed', 'No causes were named. Solutions do not have to answer one.')}
       </p>
     );
   }
 
   const rows = ranks.slice(0, TOP_CAUSES_ALIGN);
-  const answering = (causeId: string) => solutions?.filter((s) => s.causeId === causeId).length ?? null;
+  const answering = (causeId: string) => solutions?.filter((s) => sameCause(s.causeId, causeId)).length ?? null;
 
   return (
     <div className={styles.panel}>

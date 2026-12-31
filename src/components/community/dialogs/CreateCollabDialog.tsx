@@ -56,6 +56,7 @@ const CreateCollabForm: React.FC<CreateCollabDialogProps> = ({
     <Modal
       isOpen={isVisible}
       onClose={handleClose}
+      closeOnBackdrop={false}
       title={t('collab.create.title', 'Start a workspace')}
       closeLabel={t('common.close', 'Close')}
       footer={

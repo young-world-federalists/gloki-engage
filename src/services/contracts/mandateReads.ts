@@ -1,19 +1,24 @@
 // What a mandate's record and its backing are read from and written to (PLAN.md
-// 5.2 W1-G). Read-only resolves only: nothing here deploys or joins a contract,
+// 5.2 W1-G). Read-only resolves only: no read here deploys or joins a contract,
 // so opening a mandate never writes. Works on both data layers (api.ts): a real
 // issue holds every part itself; a demo issue keeps its vote, solutions and
 // causes in sub-contracts, and its backing in another.
 //
-// Nothing read here names a voter to the screen: an open vote's ballots are
-// counted (services/pathway/mandateRecord.ts), never listed.
+// Nothing read here names a voter to the screen: an open vote's ballots, and the
+// people who agreed that the problem matters, are counted
+// (services/pathway/mandateRecord.ts), never listed.
 import { contractRead, contractWrite } from '../api';
 import type { IMethod } from '../interfaces';
 import { resolveInitiativeStageContract } from './initiative';
+import { ensureStagePart } from './stagePart';
 import { getImpactAssessments, type ImpactAssessment } from '../../components/collaboration/flows/voting/approvalApi';
 import { getRatification } from '../mandateRatification';
 import type { MandateRatification } from '../demo/fixtures/mandate';
 import type { Allocations } from '../pathway/ballotRule';
 import type { RecordSolution } from '../pathway/mandateRecord';
+import { secretCountOf, type SecretCount } from '../pathway/secretCount';
+import { SECRET_BALLOT_PROPERTY } from './secretBallot';
+import { issueCommentsOf, type IssueComment } from '../pathway/pledges';
 import type { Step } from '../../types/pathway';
 
 const STEPS: readonly string[] = ['problem', 'discussion', 'proposals', 'vote', 'mandate'];
@@ -26,13 +31,6 @@ function read(serverUrl: string, publicKey: string, contractId: string, name: st
   return contractRead({ serverUrl, publicKey, contractId, method: { name, values: {} } as IMethod });
 }
 
-/** A cause, as the mandate needs it: its words, or that its writer deleted it. */
-export interface MandateCause {
-  id: string;
-  text: string;
-  deleted: boolean;
-}
-
 export interface MandateSources {
   /** The issue's step, or null when it says none this app knows. */
   stage: Step | null;
@@ -43,8 +41,14 @@ export interface MandateSources {
   allocations: Allocations;
   /** Points each voter had; null when not read. */
   credits: number | null;
-  /** The issue's causes; null when they could not be read. */
-  causes: MandateCause[] | null;
+  /** A secret vote: where its count stands ('unread' when its ballot did not answer). Null for an open vote. */
+  secretCount: SecretCount | null;
+  /** An open vote that ended at its kept closing time, with nobody ending it; null when that is not known. */
+  byItself: boolean | null;
+  /** Every comment of the issue, causes and pledges alike; null when they could not be read, [] when there is no discussion. */
+  comments: IssueComment[] | null;
+  /** Who agreed that the problem matters ('up'), to be counted and never listed; null when it could not be read. */
+  seconders: string[] | null;
   assessments: ImpactAssessment[];
   ratification: MandateRatification | null;
 }
@@ -80,7 +84,7 @@ function allocationsOf(v: unknown): Allocations {
 
 /**
  * Everything the mandate's record is made from, read now. Throws when the issue, its vote or
- * its solutions cannot be read; the causes, the assessments, the points and the targets are
+ * its solutions cannot be read; the comments, the seconders, the assessments, the points and the targets are
  * read leniently (the record says less without them).
  */
 export async function readMandateSources(serverUrl: string, publicKey: string, issueId: string): Promise<MandateSources> {
@@ -101,8 +105,9 @@ export async function readMandateSources(serverUrl: string, publicKey: string, i
     vote ? read(serverUrl, publicKey, vote, 'get_allocations') : nothing,
     vote ? read(serverUrl, publicKey, vote, 'get_config').catch(() => null) : nothing,
   ]);
-  const [causes, assessments, ratification] = await Promise.all([
-    readCauses(serverUrl, publicKey, issueId),
+  const [comments, seconders, assessments, ratification] = await Promise.all([
+    readComments(serverUrl, publicKey, issueId),
+    readSeconders(serverUrl, publicKey, issueId),
     board ? getImpactAssessments(serverUrl, publicKey, board).catch(() => [] as ImpactAssessment[]) : Promise.resolve([] as ImpactAssessment[]),
     getRatification(serverUrl, publicKey, issueId),
   ]);
@@ -115,54 +120,75 @@ export async function readMandateSources(serverUrl: string, publicKey: string, i
     ? Object.fromEntries(Object.entries(rawProps).filter(([, v]) => typeof v === 'string')) as Record<string, string>
     : {};
   const credits = isObj(config) && typeof config.credits_per_voter === 'number' ? config.credits_per_voter : null;
+  const secretCount = secretCountOf(config, !!properties[SECRET_BALLOT_PROPERTY]?.trim());
   return {
     stage: typeof rawStage === 'string' && STEPS.includes(rawStage) ? (rawStage as Step) : null,
     properties,
     solutions,
-    results: numbers(rawResults),
-    allocations: allocationsOf(rawAllocations),
+    // A secret vote's hearts and ballots come with its standing, from the same reading: a second read that
+    // failed on its own would otherwise leave a counted vote with no ballots.
+    results: secretCount ? secretCount.results : numbers(rawResults),
+    allocations: secretCount
+      ? Object.fromEntries(Array.from({ length: secretCount.cast ?? 0 }, (_, i) => [`ballot-${i + 1}`, {}]))
+      : allocationsOf(rawAllocations),
     credits,
-    causes,
+    secretCount,
+    byItself: isObj(config) && typeof config.by_itself === 'boolean' ? config.by_itself : null,
+    comments,
+    seconders,
     assessments: Array.isArray(assessments) ? assessments : [],
     ratification,
   };
 }
 
-async function readCauses(serverUrl: string, publicKey: string, issueId: string): Promise<MandateCause[] | null> {
+async function readComments(serverUrl: string, publicKey: string, issueId: string): Promise<IssueComment[] | null> {
   try {
     const ref = await resolveInitiativeStageContract(serverUrl, publicKey, issueId, 'discussionContractId');
-    if (!ref?.contractId) return [];
-    const raw = await read(serverUrl, publicKey, ref.contractId, 'get_comments');
-    if (!isObj(raw)) return [];
-    return Object.values(raw).filter(isObj).map((c) => ({
-      id: String(c.id ?? ''),
-      text: c.deleted ? '' : typeof c.text === 'string' ? c.text : '',
-      deleted: !!c.deleted,
-    }));
+    if (!ref) return [];
+    return issueCommentsOf(await read(serverUrl, publicKey, ref.contractId, 'get_comments'));
   } catch {
     return null;
   }
 }
 
-// ─── Backing ───────────────────────────────────────────────────────────────
-// A plain count of people (PLAN.md 2.3): each person backs once, and every
-// backing counts the same. The write keeps the contract's shape: `stake(1,
-// '1y', country)`. Nothing here shows a duration or a strength.
+async function readSeconders(serverUrl: string, publicKey: string, issueId: string): Promise<string[] | null> {
+  try {
+    const ref = await resolveInitiativeStageContract(serverUrl, publicKey, issueId, 'problemVoteContractId');
+    // A demo issue whose problem nobody has answered has no such part.
+    if (!ref) return [];
+    const votes = await read(serverUrl, publicKey, ref.contractId, 'get_votes');
+    return isObj(votes) ? Object.entries(votes).filter(([, vote]) => vote === 'up').map(([id]) => id) : null;
+  } catch {
+    return null;
+  }
+}
+
+// ─── Agreeing with the result ──────────────────────────────────────────────
+// A plain count of people (PLAN.md 2.3): each person agrees once, and everyone
+// counts the same. The contract calls it a stake, and the write keeps its
+// shape: `stake(1, '1y', country)`. Nothing here shows a duration or a strength.
 
 export interface Backing {
-  /** The reader backs this mandate. */
+  /** The reader agrees with the result. */
   mine: boolean;
-  /** How many people back it. */
+  /** How many people agree. */
   count: number;
   /** People per country (a country code, or 'OTHER'). */
   byCountry: Record<string, number>;
 }
 
-/** Who backs a mandate, read from its backing contract (the issue itself on a real issue). */
-export async function readBacking(serverUrl: string, publicKey: string, contractId: string): Promise<Backing> {
+/** The part that holds an issue's backing: the issue itself on a real one, null on a demo one that has none yet. */
+async function backingPart(serverUrl: string, publicKey: string, issueId: string): Promise<string | null> {
+  return (await resolveInitiativeStageContract(serverUrl, publicKey, issueId, 'convictionContractId'))?.contractId ?? null;
+}
+
+/** Who agrees with an issue's result. A demo issue with no backing part yet: nobody, and reading never makes one. */
+export async function readBacking(serverUrl: string, publicKey: string, issueId: string): Promise<Backing> {
+  const part = await backingPart(serverUrl, publicKey, issueId);
+  if (!part) return { mine: false, count: 0, byCountry: {} };
   const [mine, stakes] = await Promise.all([
-    read(serverUrl, publicKey, contractId, 'get_my_stake'),
-    read(serverUrl, publicKey, contractId, 'get_stakes'),
+    read(serverUrl, publicKey, part, 'get_my_stake'),
+    read(serverUrl, publicKey, part, 'get_stakes'),
   ]);
   const list = isObj(stakes) ? Object.values(stakes).filter(isObj) : [];
   const byCountry: Record<string, number> = {};
@@ -178,16 +204,20 @@ function refusedOrDone(result: unknown): void {
   if (isObj(result) && typeof result.error === 'string') throw new Error(result.error);
 }
 
-/** Backs a mandate: one backing per person, the same for everyone. */
-export async function backMandate(serverUrl: string, publicKey: string, contractId: string, country: string): Promise<void> {
+/** Agrees with an issue's result: once per person, the same for everyone. */
+export async function backMandate(serverUrl: string, publicKey: string, issueId: string, country: string): Promise<void> {
+  const contractId = await ensureStagePart(serverUrl, publicKey, issueId, 'convictionContractId');
   refusedOrDone(await contractWrite({
     serverUrl, publicKey, contractId,
     method: { name: 'stake', values: { amount: 1, duration: '1y', country } } as IMethod,
   }));
 }
 
-/** Takes the reader's backing away. */
-export async function stopBackingMandate(serverUrl: string, publicKey: string, contractId: string): Promise<void> {
+/** Takes the reader's agreement away. */
+export async function stopBackingMandate(serverUrl: string, publicKey: string, issueId: string): Promise<void> {
+  const contractId = await backingPart(serverUrl, publicKey, issueId);
+  // No part: nobody agrees, so there is nothing to take away.
+  if (!contractId) return;
   refusedOrDone(await contractWrite({
     serverUrl, publicKey, contractId,
     method: { name: 'withdraw_stake', values: {} } as IMethod,

@@ -70,11 +70,13 @@ jobs:
           SITE_URL: ${{ vars.VITE_SITE_URL }}
           BALLOT_NETWORK: ${{ vars.VITE_BALLOT_NETWORK }}
           BALLOT_CHECK: ${{ vars.VITE_BALLOT_CHECK }}
+          PUSH_RELAY: ${{ vars.VITE_PUSH_RELAY }}
+          PUSH_RELAY_KEY: ${{ vars.VITE_PUSH_RELAY_KEY }}
         run: |
           for name in APPLICATION_SERVER_URL APPLICATION_AGENT APPLICATION_SETTINGS_CONTRACT SITE_URL; do
             if [ -z "${!name}" ]; then echo "::error::VITE_$name is not set among this repository's variables."; exit 1; fi
           done
-          for name in APPLICATION_SERVER_URL APPLICATION_AGENT APPLICATION_SETTINGS_CONTRACT SITE_URL BALLOT_NETWORK BALLOT_CHECK; do
+          for name in APPLICATION_SERVER_URL APPLICATION_AGENT APPLICATION_SETTINGS_CONTRACT SITE_URL BALLOT_NETWORK BALLOT_CHECK PUSH_RELAY PUSH_RELAY_KEY; do
             if [ -n "${!name}" ]; then export "VITE_$name=${!name}"; else echo "::warning::VITE_$name is not set."; fi
           done
           # The site is at the root of a domain of its own.

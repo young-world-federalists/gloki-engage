@@ -13,6 +13,7 @@ import { mockDeployDirect } from '../../services/demo/mockApi';
 import { initInitiative, initiativeWrite } from '../../services/demo/demoContracts/initiative';
 import { initProblemVote } from '../../services/demo/demoContracts/problemVote';
 import { communityWrite } from '../../services/demo/demoContracts/community';
+import { answerNewIssue } from '../../services/demo/demoNeighbours';
 
 export interface ProposeIssueInput {
   publicKey: string;
@@ -108,6 +109,8 @@ export function proposeCandidateIssue(input: ProposeIssueInput): string {
     } as IMethod,
     publicKey,
   );
+  // These writes do not go through the demo router, which answers the issues posted there.
+  answerNewIssue(communityId, initiativeId, publicKey);
 
   return initiativeId;
 }

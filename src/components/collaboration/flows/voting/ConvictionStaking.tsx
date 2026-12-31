@@ -25,7 +25,7 @@ import { useFailure } from '../../../../hooks/useFailure';
 import { useMandateBacking } from '../../../../hooks/useMandateBacking';
 import { useOrganization } from '../../../../hooks/useOrganization';
 import { Button } from '../../../shared';
-import { BACKERS, BACKING_RULE } from '../../../../services/pathway/mandateRecord';
+import { AGREES, AGREE_RULE } from '../../../../services/pathway/mandateRecord';
 import { msgText } from '../../../../services/pathway/progressMessages';
 
 const convictionCode = '';
@@ -86,8 +86,8 @@ const PlainBacking: React.FC<ConvictionStakingProps> = ({ parentContractId, summ
     <div className={styles.plain}>
       {summary && (
         <>
-          <p className={styles.plainCount}>{msgText(t, tn, BACKERS(backing.count))}</p>
-          <p className={styles.plainRule}>{msgText(t, tn, BACKING_RULE())}</p>
+          <p className={styles.plainCount}>{msgText(t, tn, AGREES(backing.count))}</p>
+          <p className={styles.plainRule}>{msgText(t, tn, AGREE_RULE())}</p>
         </>
       )}
       {!isOrganization && (

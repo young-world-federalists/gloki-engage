@@ -1,6 +1,14 @@
 import { agent, deploy, guestJoin, partnerJoin, ok, refused, eq, finish, NODE } from './lib.mjs';
 const C = 'GlokiEngageCommunity';
 console.log('GlokiEngageCommunity');
+// Another member's copy may be a write behind the one who just wrote: the list is given a few seconds to have `most` entries.
+const caughtUp = async (reader, method, most) => {
+  for (let i = 0; ; i++) {
+    const list = await reader.read(id, method);
+    if (list.length >= most || i === 20) return list;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+};
 const a = await agent();
 const id = await deploy(a, C, { name: 'Climate', description: 'd', node: NODE, profile: 'pa', members_only: false });
 await ok('details', async () => { const d = await a.read(id, 'get_details'); eq(d.name, 'Climate'); eq(d.createdBy, a.agent); });
@@ -13,7 +21,7 @@ await ok('c joins as a guest', async () => eq((await guestJoin(c, a, id, C)).rep
 await refused('c cannot add an initiative before enrolling', 'Only members', () => c.write(id, 'add_initiative', { node: NODE, contract_id: '0x1' }));
 await ok('c enrolls (a guest member)', () => c.write(id, 'enroll', { node: NODE, profile: 'pc' }));
 await ok('members', async () => eq((await a.read(id, 'get_members')).map((m) => m.profile), ['pa', 'pb', 'pc']));
-await ok('c adds an initiative, as itself', async () => { await c.write(id, 'add_initiative', { node: NODE, contract_id: '0xabc' }); const list = await b.read(id, 'get_initiatives'); eq(list[0].agent, c.agent); eq(list[0].contract_id, '0xabc'); });
+await ok('c adds an initiative, as itself', async () => { await c.write(id, 'add_initiative', { node: NODE, contract_id: '0xabc' }); const list = await caughtUp(b, 'get_initiatives', 1); eq(list[0].agent, c.agent); eq(list[0].contract_id, '0xabc'); });
 await refused('only the founder edits', 'Only the founder', () => b.write(id, 'set_details', { name: 'x', description: 'y' }));
 await ok('founder edits', () => a.write(id, 'set_details', { name: 'Climate 2', description: 'y' }));
 // A partner reads its own copy, which takes a moment to receive the founder's change.
@@ -42,7 +50,7 @@ await refused('nothing to replace before the first', 'no ballot paper to replace
 await ok('a partner and a guest member take theirs', async () => { await b.write(id, 'take_ballot_paper', B.keyValues(ib)); await c.write(id, 'take_ballot_paper', B.keyValues(ic)); });
 await ok('a member replaces theirs: the earlier one stays listed, the last one is theirs', () => b.write(id, 'replace_ballot_paper', B.keyValues(ib2)));
 await ok('the papers read back in order, and each key hashes to its identity\'s commitment', async () => {
-  const papers = await c.read(id, 'get_ballot_papers');
+  const papers = await caughtUp(c, 'get_ballot_papers', 4);
   eq(papers.map((p) => p.agent), [a.agent, b.agent, c.agent, b.agent]);
   eq(papers.map((p) => B.commitmentOfKey(BigInt(p.key_x), BigInt(p.key_y)).toString()), [ia, ib, ic, ib2].map((i) => B.commitmentOf(i).toString()));
 });
@@ -55,6 +63,6 @@ await ok('one secret makes a different key for each paper it takes in a communit
   eq(new Set(turns).size, 3);
   eq(turns[0], B.keyValues(B.voterIdentityFor(secret, id)).key_x);
 });
-await ok('a member replaces their paper up to ten papers in all', async () => { for (let i = 0; i < 8; i++) await b.write(id, 'replace_ballot_paper', B.keyValues(idOf())); eq((await c.read(id, 'get_ballot_papers')).filter((p) => p.agent === b.agent).length, 10); });
+await ok('a member replaces their paper up to ten papers in all', async () => { for (let i = 0; i < 8; i++) await b.write(id, 'replace_ballot_paper', B.keyValues(idOf())); eq((await caughtUp(c, 'get_ballot_papers', 12)).filter((p) => p.agent === b.agent).length, 10); });
 await refused('and no more: the list every device reads stays small', 'as often as you can', () => b.write(id, 'replace_ballot_paper', B.keyValues(idOf())));
 finish(a, b, c, d);

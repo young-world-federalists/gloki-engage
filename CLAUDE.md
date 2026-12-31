@@ -47,14 +47,15 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
 > `joinContract()`. The `?raw` imports now load `.sol` source.
 
 - **No test framework** — verify via `npm run dev` and browser DevTools
-- **Content-encryption prototype** (`src/services/crypto/`, README there): standalone, nothing in the app
-  imports it yet. It has the repo's only automated tests: `npm run test:crypto` (Node's built-in runner).
+- **Content-encryption prototype** (`src/services/crypto/`, README there): not audited. Only messages
+  (`src/services/messages/crypto.ts`) use it. `npm run test:crypto` (Node's built-in runner).
 - **Secret ballot** (`src/services/ballot/`, README there; contract in
   `src/assets/contracts/sol/ballot/`, box app in `tools/ballot-box/`): an issue's authors can make its
   vote secret on the Vote stage (`services/contracts/secretBallot.ts`, `hooks/useSecretVote.ts`,
   `flows/voting/SecretVote*.tsx`). Real layer only, and only in a build that names ballot boxes
   (`VITE_BALLOT_NETWORK`). Not audited. `npm run test:ballot`; on a node,
-  `tools/ibc-check/ballot.mjs` and `ballot-box.mjs`. Privacy rule for this code: no request to the
+  `tools/ibc-check/ballot.mjs` and `ballot-box.mjs`
+  (`node tools/ibc-check/all.mjs` runs every contract check and reports each). Privacy rule for this code: no request to the
   organizer's node may carry anything that tells one member's reading from another's. With two boxes
   that have hand-in keys a ballot goes sealed to one box through the other, and the boxes put ballots
   on the ledger in groups (`services/ballot/handin.ts` holds the rules for device and box alike).
@@ -74,6 +75,31 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   ticket per box, naming only the text that box carries, `ticketsFor`: a ticket naming both let one box
   tie a ballot to an address); ballots keep
   their proofs and each device counts a finished vote again (`recount`). Keep all four.
+  Since 26 Dec 2026 (Eston's choice) every secret vote goes sealed between two boxes or waits, as the
+  pilot did: no ballot goes to one box unsealed where the build names two boxes with hand-in keys, and the
+  page names a box that does not carry the vote yet. Boxes are installed once from releases and update
+  themselves (`tools/ballot-box/release/`, README there): a release installs only with two signatures, 48
+  hours after it came out, one box of a pair at a time, never while a vote runs, and rolls back by itself.
+  Never let a release change who signs or how many, and keep the box's own `release/package.json` apart
+  from the app's.
+  (29 Dec 2026) A secret vote's poll is opened, and its link stored, only when every ballot box has agreed to
+  carry it (where two or more seal ballots between them). The app never links a poll whose close differs from
+  the plan's, and never writes the vote plan of an issue that is at the Vote without reading the issue again
+  first (`saveVotePlan`, `storedPlan` in `services/contracts/issuePlan.ts`; `startSecretVote`). One set-up at
+  a time per issue and browser (`services/setupRuns.ts`). `castSecretVote` uses the answer the page already
+  has and sends the boxes the ballot alone; the page's `reread()` after a ballot asks no node, the member's
+  own included (`src/hooks/useSecretVote.council.test.ts`). One Send at a time per person and poll, over all
+  tabs; "sent" means every sealing box took its part. The recount shows under the result
+  (`components/mandate/SecretCount.tsx`), with "Count the ballots" while the count is not out; its reads are
+  the same for every reader. It says "differs" only when the totals cannot be what the ballots hold: a ballot
+  only its voter could open (`byHand`) and ballots nobody opened in time (`left`) have words of their own.
+  Public reads of ballots stay at 50 a page (the node's gas limit). `VITE_BALLOT_NETWORK` may not name one
+  box twice. A box handles each organizer's node in a lane of its own, and hands in apart from reading and
+  counting: never put the two back in one loop. `busy` and `check` write nothing to `box.json` or anything
+  else a running box owns; only `serve` writes `ends.json`. `box.mjs busy` answers 0 (quiet), 3 (a vote
+  runs), anything else (cannot tell); only 0 lets an update or `install.sh` go on. A release's 48 hours run
+  from when the box first saw its signed manifest. Never loosen a rule by a setting that is not a number:
+  `configTrouble` refuses it. Put the signers in `allowed_signers` before tagging a release.
 - **Members-only communities** (2026-12-13; `docs/FOR_OURI_seam.md` has the contract changes and the
   limits): a community is created "Members only" or "Anyone", for good. A members-only community is
   not public and joins only people a member has let in (`let_in`); its issues take the community's
@@ -138,27 +164,59 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   > node; there's no `agent` argument.
   - **Resilience**: 30s deploy timeout, stale deploying recovery on mount, cancellation-safe. Diagnostic logs prefixed `[FlowContract]`.
 - `flowContractsSlice` (`flows/shared/flowContractsSlice.ts`): localStorage-backed contract ID cache
-- `preferencesSlice` (`store/slices/preferencesSlice.ts`): localStorage-backed starred/hidden community IDs
+- `preferencesSlice` (`store/slices/preferencesSlice.ts`): localStorage-backed starred/hidden community IDs, kept per agent id
 - Profiles at `state.communities.profiles[publicKey]`; fields: `firstName`, `lastName`, `userPhoto`, `userBio`, `country?`
 - Auth at `state.user.serverUrl`/`publicKey`
   > **IBC-GO (2026-11-19):** `publicKey` now holds the user's agent id (a checksummed `0x…` address), and
   > `serverUrl` holds their node. The profile map is keyed by the same id.
-- **Issue pathway** (22 Dec 2026): an issue has one page (`pages/collaboration/IssuePage.tsx`) with five
-  steps (Problem, Causes, Solutions, Vote, Mandate; the Issues page browses four of them) and a box saying what a person
-  can do now, what comes next and who moves it on; feed cards only link to it. Eston's two answers, both A,
+- **Issue pathway** (22 Dec 2026): an issue has one page (`pages/collaboration/IssuePage.tsx`) and a box saying what a
+  person can do now, what comes next and who moves it on; feed cards only link to it. Issues from before 26 Dec 2026 have
+  five steps (Problem, Causes, Solutions, Vote, Mandate; the Issues page browses four of them); new ones are short (next bullet). Eston's two answers, both A,
   are in `services/pathway/decisions.ts`: a solution needs a backer besides its writer, voting closes at a
   set time (later only, early only if all have voted) with results after you vote; and the starter may name
   co-authors who can move it on (passkey, cannot be undone). A vote records its rules and frozen ballot in the
   issue property `vote_plan`; **an issue without `vote_plan` keeps today's ballot**. Code:
   `services/pathway/` (rules and words), `services/contracts/issuePlan.ts`, `components/initiative/`,
   `hooks/useIssueSnapshot.ts`, `i18n/pathway/`. See `ARCHITECTURE.md` and `docs/FOR_OURI_seam.md`.
+  (29 Dec 2026) **Is this vote over** has one answer: `resultIsOut` / `resultDueAt` / `hasClosed` in
+  `services/pathway/plan.ts`, on the clock `voteNow()` (`voteClock.ts`: the device's, corrected with the date
+  of the app's own site). Never compare a closing time with `Date.now()`. A secret plan with no linked ballot
+  is never over: no vote was held, and an author can still set it up. A ballot that could not be read is
+  `'unread'`, never "nobody voted" (`secretCount.ts`); a counted result comes from one reading. Lists watch
+  the close with `hooks/useCloseWatch.ts`, the same reads for every reader. An open ballot is never sent
+  after a kept close: the adapter's `allocate` checks it by `voteNow()` and passes `timeLeft` to `ibc.ts`,
+  which closes the node's page when the time runs out (`services/approvalDeadline.ts`). A ballot carries no
+  time, so a late one cannot be told afterwards. An open vote reads again after its ballot; a secret vote
+  never does.
+- **Result page: pledges, aim, review** (26 Dec 2026): a pledge, its updates and its changes are comments of the
+  issue with categories of their own; every cause count and list skips them (`getComments`, `withoutPledges`). The
+  reducer in `services/pathway/pledges.ts` says whose reply counts, because the contract takes any. No request per
+  pledge: they come with the comments `useMandate` reads. A pledger is named only through `usePledges().nameOf`
+  (they chose how), and never on paper or in the JSON. The aim and the review day are issue properties, one per
+  change (`services/pathway/resultDates.ts`); the review day may move earlier or later, and every change shows. Only the
+  pledger closes a pledge. Pledges of non-members stand in a fold and count nowhere (`usePledges().outside`). One `AgreeWithResult` per screen. See `ARCHITECTURE.md`.
+- **Short pathway** (26 Dec 2026, [docs/SHORT_PATHWAY.md](./docs/SHORT_PATHWAY.md)): an issue with a `timetable` property is
+  short: Problem (causes are named there), Solutions, Vote, then its Result. Never change an older issue's steps or add a
+  timetable to one. The contract's five stages stay; use `pathStage`, `shortFormat` and `stageLabel` to name one. Pledges,
+  their updates and changes are comments: every reader of causes must skip them (`getComments` or `withoutPledges`), and the
+  reducer in `services/pathway/pledges.ts` alone decides what counts. A pledger shown as `member` or `first` is never named
+  further on the page. `solutionFields.ts` is the only reader of `other:` and `now: `. All of it is an app rule, no contract
+  change. Publish it to staging and main in one sitting and never roll either back past it: an older build lists a pledge as a
+  cause, with its writer's name. Code: `services/pathway/` (`shortPath.ts`, `solutionFields.ts`, `pledges.ts`, `resultDates.ts`),
+  `services/contracts/timetable.ts`, `components/initiative/`, `components/mandate/`; words `council.p|s|r.*`.
 - **Who votes** (25 Dec 2026): in a members-only community, an issue raised from `MEMBERS_VOTE_FROM` on is
   voted on by every member on the list when the vote starts, recorded as a `v: 2` plan whose voters are the
   leading `listed` people of the community's own member list, in its order. Never sort that list on the way.
   A `v: 1` plan or none keeps verified members, for good; so do open communities and pilot rounds.
   `services/pathway/voters.ts` and `hooks/useVoters.ts` are the only place that says who may vote: never ask
   `ruleFor('vote')` on a real page. A result says how far it reaches (`components/mandate/ResultReach.tsx`):
-  who could vote, who did, not audited, not binding. Never write that a community or the voters "decided".
+  who could vote, how many of them are verified (as this device reads the list), who did, not binding; that
+  the software is not audited stands once, at the result's foot. Never write that a community or the voters "decided".
+- **A result shows by itself** (27 Dec 2026, Eston): a vote that closes at a kept time (secret, or open with a
+  fixed close) is at its Result for every reader once that time has passed; nobody publishes it. The ledger's
+  stage stays `vote` (`set_stage` always asks for a passkey); the issue adapter and the demo layer answer
+  `get_stage` with `shownStage` (`services/pathway/plan.ts`). A secret vote shows "counting" until its boxes
+  have opened the ballots. Votes without a kept closing time still end by a mover's hand.
 - **Joining never files a vouch request.** While fewer than four people are verified a request takes the
   network's one place, so only the person asks, on "Get verified". The steward sees a dot when the place has
   been held for a day (`services/stewardWatch.ts`); there is no automatic reset.
@@ -178,12 +236,41 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   reader's turns, what changed since their last visit (`services/homeSeen.ts`, kept per person in this browser,
   never sent) and open votes with one calendar file. It asks no more than the cards would. Under a result,
   authors post "What happened next" notes (`followup_*` issue properties, `services/pathway/followUps.ts`);
-  the starter may add a co-author at the Mandate for that. Gloki still sends nothing itself.
+  the starter may add a co-author at the Mandate for that. Gloki sends no email or chat message; its only notices are push
+  notifications, below.
+- **Home screen and passkeys** (26 Dec 2026, `utils/homeScreen.ts`): on an iPhone or iPad the home screen icon
+  keeps storage of its own, apart from Safari or Chrome (sign-in, waiting invitation, ballot papers). So the sign-in page
+  and the pilot's invite page suggest the icon before this browser has had an account (`HomeScreenFirst.tsx`), the
+  invitation goes along by copy and paste (`PasteLink.tsx` in the icon only ever loads this site: a link to it, or an
+  invitation read out of a link with any host, which is never contacted), and "Stay in
+  Safari" puts it away for good. Never make it a gate. On Android the icon shares the browser's storage: offered at the
+  end of the welcome steps (`AddToHomeScreen.tsx`, `services/installPrompt.ts`). The manifest says `standalone` and has
+  square 192 and 512 pixel icons; an icon already saved on an iPhone keeps its old picture until removed, and removing it
+  deletes what it keeps. The sign-in page names where the passkey is kept and warns a phone with no screen lock (`PasskeyCheck.tsx`).
+- **Push notifications** (26 Dec 2026, `docs/PUSH.md`; not audited): only in a build with `VITE_PUSH_RELAY` and
+  `VITE_PUSH_RELAY_KEY`, never the pilot or beta. One mailbox per members-only community, keys from its pass
+  (`services/push/`, `public/push-sw.js`, `tools/push-relay`; screens `components/push/`). A member's act sends
+  one sealed code, no text; names show only if the person chose them. **Never send, ask or change anything
+  because someone seconded, backed, approved or voted.** Message codes are append only. The relay is to run on node1
+  beside a ballot box (Eston's choice): three sentences in the app say so and are true only there (`docs/PUSH.md`). `npm run test:push`.
+- **Public pages and messages** (26 Dec 2026, `docs/MESSAGES.md`; not audited): behind `profiles` and `messages` in
+  `src/features.ts`, off on the main site, the beta and the pilot. Both are opt-in per person. Contracts
+  `PersonCard`, `Inbox`, `Conversation`, `Backup`; code `src/services/people/`, `src/services/messages/` (screens import only its
+  `index.ts`), `src/components/messages/`, `src/i18n/people/`. Keep these rules: every guest of a contract is sent an
+  event for every record, so these contracts emit nothing, return nothing from a write and never revert in a way that
+  tells one guest about another. A first message shows only when both are in a members-only community. A changed key
+  stops sending until the person taps "Keep writing". A block is told to no one. Never say messages are "secure" or
+  that servers see nothing: they see who writes to whom and when. Two layers (27 Dec 2026): Matrix's Olm
+  (`tools/olm-wasm`, built file committed, `build.sh --check`) inside ours. One device at a time. A session, the words
+  and the place reached are stored in one transaction before anything is shown or sent; never put a device key
+  or a session in the copy. Checks: `npm run test:messages`,
+  `npm run check:people-i18n`; on nodes, `tools/ibc-check/messages.mjs` and `tools/messages-check/`.
 - **Dates:** home lists open votes at the top; an issue card names the closing time. A card of a secret vote never
   knows that its reader voted: same requests, same words. The calendar file (`services/calendar.ts`) of a
   members-only community names neither the issue nor the community.
 - Words added by the council plan have keys `council.<letter>.*` in `src/i18n/council/`
   (`npm run check:council-i18n`, `npm run test:council`). The app starts in the phone's language on every site.
+  `npm run check:i18n` checks every key in the app, those of `fr.ts` and `sw.ts` too; run it after any change of words.
 - Country utilities: `src/utils/countries.ts` — 197 countries (ISO 3166-1), `getCountryByCode()`, `getCountryColor()`, `getCountryName()`, `getCountryFlag()`
 - `SearchableSelect` (`components/shared/SearchableSelect.tsx`): reusable searchable dropdown
 
@@ -244,7 +331,12 @@ docs/DEMO_MODE.md).
   and a small script in `index.html` for the first load): a publish replaces every hashed file, so an open
   page asks for files that are gone. The page reloads once by itself, never when the person has typed text
   that is not sent, and never twice within five minutes; otherwise it shows a notice with a Reload button.
-  Keep both rules. It does not make publishing during a round safe: still never publish during one.
+  A failed part is not proof of a publish (29 Dec 2026): the app asks the site for its index.html first and
+  reloads by itself only if that names a newer build and the page on the screen is what did not load. While the
+  site does not answer, or answers with an error, the page is never reloaded, not even by the button, and the words
+  speak of the connection, not of an update. The first load alone, with nothing on the page yet, also reloads (once) when
+  the connection comes back. A small part the page works without ends in `.catch(orNothing)`; a dialog's part stands in
+  `<ErrorBoundary part>`. Keep these rules, in both places. It does not make publishing during a round safe: still never publish during one.
 - **Production build runs `tsc -b`** — fix all TS errors before pushing
 - Contracts are immutable after deploy — new methods only reach contracts deployed afterwards
 - The real contracts live in `src/assets/contracts/` (`gloki_engage_*`, `digital_agent_contract.py`,

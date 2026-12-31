@@ -40,6 +40,7 @@ const fr: Dictionary = {
   'council.f.invite.oneMore': "Créer un lien pour une autre personne",
   'council.f.invite.oneBusy': "Création du lien. Votre serveur demande votre clé d’accès (passkey).",
   'council.f.invite.oneDone': "Le lien est prêt. Il ne s’affiche qu’ici : copiez-le avant de quitter cette page.",
+  'council.f.issue.round': "Tour",
   'council.f.issue.isRound': "Ceci est un tour. Il a sa propre page.",
   'council.f.issue.openRound': "Ouvrir le tour",
 };

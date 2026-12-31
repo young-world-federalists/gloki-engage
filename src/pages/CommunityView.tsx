@@ -5,7 +5,7 @@ import { SlideOutMenu, Button, type SlideOutMenuItem } from '../components/share
 import AppHeader from '../components/AppHeader';
 import { useT } from '../i18n';
 import { isPilot } from '../appMode';
-import { hasCommunitySection } from '../features';
+import { DEMO_ONLY_SECTIONS, hasCommunitySection } from '../features';
 import { communitiesForMode, setDemoDataMode } from '../services/dataMode';
 import { useDemoMode } from '../hooks/useDemoMode';
 import { useInvitation } from '../hooks/useInvitation';
@@ -33,9 +33,10 @@ const CreateInitiativePage = lazy(() => import('./CreateInitiativePage'));
 const CommunitySettings = lazy(() => import('../components/community/CommunitySettings'));
 const WriteTogetherPage = lazy(() => import('../components/community/writeTogether/WriteTogetherPage'));
 import CommunityHome from '../components/community/CommunityHome';
+import UnfinishedCommunity from '../components/community/UnfinishedCommunity';
 import { inviteMessage } from '../utils/inviteMessage';
 import { INVITATION_DAYS, withdrawInvitation } from '../services/contracts/glokiEngageCommunity';
-import { errorKind, errorText, reportError } from '../services/errorText';
+import { errorKind, failureText, reportError } from '../services/errorText';
 
 // ─── Collab page wrapper ────────────────────
 const CollabPage: React.FC<{ communityId: string }> = ({ communityId }) => {
@@ -115,18 +116,14 @@ const SECTION_HEADS: Record<string, { title: [string, string]; subtitle?: [strin
   },
 };
 
-// Menu items whose pages exist only as demo variants (DemoOnlyPage below). A
-// real community's menu leaves them out: they would open "not yet implemented".
 // A section the main site does not show (src/features.ts): its address leads to the community's home there.
 function Section({ name, children }: { name: string; children: React.ReactElement }) {
   const { communityId } = useParams();
   return hasCommunitySection(name) ? children : <Navigate to={`/community/${communityId}`} replace />;
 }
 
-const DEMO_ONLY_MENU_KEYS = new Set(['write-together', 'collab', 'chat', 'currency', 'settings']);
-
-// Community sub-pages that exist only on the real network (RealOnlyPage).
-const REAL_ONLY_SUB_PAGES = new Set(['identity', 'create-initiative']);
+// Community sub-pages that exist only on the real network (RealOnlyPage). A demo community's menus leave them out.
+const REAL_ONLY_SUB_PAGES = new Set(['identity']);
 
 // ─── Main community view ─────────────────────
 const CommunityView: React.FC = () => {
@@ -254,22 +251,21 @@ const CommunityView: React.FC = () => {
   // Loading / not-found stay inside the page model: the AppHeader banner and
   // the `main#main` skip-link target render on EVERY branch (S16 audit: the
   // bare error card left the page with no banner, no main and no h1).
-  if (fetching) {
-    return (
-      <div className={styles.page}>
-        <AppHeader />
-        <main id="main" tabIndex={-1}>
-          <div className={styles.loadingState}>
-            <div className={styles.spinner} />
-            <p>{t('community.loading', 'Loading community…')}</p>
-          </div>
-        </main>
-      </div>
-    );
-  }
+  const loadingPage = (
+    <div className={styles.page}>
+      <AppHeader />
+      <main id="main" tabIndex={-1}>
+        <div className={styles.loadingState}>
+          <div className={styles.spinner} />
+          <p>{t('community.loading', 'Loading community…')}</p>
+        </div>
+      </main>
+    </div>
+  );
+  if (fetching) return loadingPage;
 
   if (!contract || !props || !props.name) {
-    return (
+    const notFoundPage = (
       <div className={styles.page}>
         <AppHeader title={t('community.notFound.title', 'We could not open this community')} />
         <main id="main" tabIndex={-1} className={styles.body}>
@@ -281,6 +277,16 @@ const CommunityView: React.FC = () => {
           </div>
         </main>
       </div>
+    );
+    if (!contract || isDemo) return notFoundPage;
+    return (
+      <UnfinishedCommunity
+        key={communityId}
+        communityId={communityId}
+        onFinished={() => setPropsTry((n) => n + 1)}
+        loading={loadingPage}
+        otherwise={notFoundPage}
+      />
     );
   }
 
@@ -303,6 +309,8 @@ const CommunityView: React.FC = () => {
   // joins through them) and the community contract id — the same credentials
   // the Share panel shows.
   const handleShareJoinCredentials = async () => {
+    // Nobody can join a demo community: what can be sent is the demo itself. The network is not asked about it.
+    if (isDemo) return handleShareDemoLink();
     setShowMenu(false);
     const credentials = {
       server: serverUrl || '',
@@ -319,7 +327,7 @@ const CommunityView: React.FC = () => {
         // Closing the node's window is a choice, not a failure.
         if (['declined', 'windowClosed'].includes(errorKind(err))) return;
         reportError('CommunityView.invite', err);
-        showAlert(t('community.inviteFailed', 'The invitation was not made. {error}', { error: errorText(err, t) }));
+        showAlert(failureText(err, t, (error) => t('community.inviteFailed', 'The invitation was not made. {error}', { error })));
         return;
       }
       if (extras.key || extras.edition === 1) {
@@ -338,16 +346,33 @@ const CommunityView: React.FC = () => {
         }
       }
     }
-    try {
-      await navigator.clipboard.writeText(inviteMessage(t, { ...credentials, name: props?.name ?? '', by: inviterName, ...extras }, INVITATION_DAYS));
-      showAlert(
-        t('community.joinLinkCopiedBody', 'Paste it in WhatsApp or an email to the person you want to invite. They open the link and press Join.'),
-        { title: t('community.joinCopiedTitle', 'Invitation copied') },
+    const message = inviteMessage(t, { ...credentials, name: props?.name ?? '', by: inviterName, ...extras }, INVITATION_DAYS);
+    // Not copied: this same invitation is shown to copy by hand, and tried again from there. It is
+    // kept nowhere but in this dialog, and pressing "Share" afterwards makes a new one.
+    for (;;) {
+      try {
+        await navigator.clipboard.writeText(message);
+        break;
+      } catch (err) {
+        console.error('[CommunityView] the invitation was not copied:', err instanceof Error ? err.name : 'unknown');
+      }
+      const again = await showConfirm(
+        <>
+          <p>{t('community.copyByHand', 'Select the text below and copy it yourself, or try again.')}</p>
+          <p className={styles.byHand} dir="auto">{message}</p>
+        </>,
+        {
+          title: t('community.copyFailedTitle', 'The invitation was not copied'),
+          confirmLabel: t('common.retry', 'Try again'),
+          cancelLabel: t('common.close', 'Close'),
+        },
       );
-    } catch (err) {
-      console.error('[CommunityView] Failed to copy join details:', err);
-      showAlert(t('community.copyFailed', 'The invitation was not copied. Try again.'));
+      if (!again) return;
     }
+    showAlert(
+      t('community.joinLinkCopiedBody', 'Paste it in WhatsApp or an email to the person you want to invite. They open the link and press Join.'),
+      { title: t('community.joinCopiedTitle', 'Invitation copied') },
+    );
   };
 
   const handleResetDemo = async () => {
@@ -375,10 +400,10 @@ const CommunityView: React.FC = () => {
     setShowMenu(false);
   };
 
-  // Pilot: only what works on the network and belongs to a round's community.
-  const PILOT_HIDDEN = new Set(['create-initiative', 'write-together', 'collab', 'chat', 'currency', 'settings', 'share-demo', 'reset-demo']);
+  // Pilot: only what works on the network and belongs to a round's community. People are invited from the round's own page.
+  const PILOT_HIDDEN = new Set(['create-initiative', 'write-together', 'collab', 'chat', 'currency', 'settings', 'share', 'invite', 'share-demo', 'reset-demo']);
   const menuItems = ([
-    { key: 'home', icon: Home, label: t('community.menu.home', 'Problems'), onClick: closeAfter(() => navigate('/')) },
+    { key: 'home', icon: Home, label: isPilot ? t('pilot.shared.menu.round', 'Your round') : t('community.menu.home', 'Problems'), onClick: closeAfter(() => navigate('/')) },
     { key: 'create-initiative', icon: PlusCircle, label: t('initiative.start', 'Start an issue'), onClick: closeAfter(() => navigate(`/community/${communityId}/create-initiative`)) },
     { key: 'write-together', icon: PenLine, label: t('community.menu.writeTogether', 'Write together'), onClick: closeAfter(() => navigate(`/community/${communityId}/write-together`)) },
     { key: 'collab', icon: Users2, label: t('community.menu.collab', 'Shared workspaces'), onClick: closeAfter(() => navigate(`/community/${communityId}/collab`)), dividerBefore: true },
@@ -396,7 +421,7 @@ const CommunityView: React.FC = () => {
         ]
       : []),
     { key: 'leave', icon: ArrowLeft, label: t('community.menu.leave', 'Back to my communities'), onClick: closeAfter(() => navigate('/identity/communities')) },
-  ] as SlideOutMenuItem[]).filter((item) => (isDemo || !DEMO_ONLY_MENU_KEYS.has(item.key)) && !(isPilot && PILOT_HIDDEN.has(item.key)) && hasCommunitySection(item.key));
+  ] as SlideOutMenuItem[]).filter((item) => (isDemo ? !REAL_ONLY_SUB_PAGES.has(item.key) : !DEMO_ONLY_SECTIONS.has(item.key)) && !(isPilot && PILOT_HIDDEN.has(item.key)) && hasCommunitySection(item.key));
 
   // S23 — universal back for the community area: pop in-app history when it
   // exists (matches the hardware back), else fall back one level up the hierarchy.
@@ -506,7 +531,7 @@ const CommunityView: React.FC = () => {
               <Route path="currency" element={<Section name="currency"><DemoOnlyPage><Currency communityId={communityId!} /></DemoOnlyPage></Section>} />
               <Route path="identity" element={<RealOnlyPage><IdentityTrust communityId={communityId!} onShareInvite={() => void handleShareJoinCredentials()} /></RealOnlyPage>} />
               <Route path="settings" element={<Section name="settings"><DemoOnlyPage><CommunitySettings communityId={communityId!} /></DemoOnlyPage></Section>} />
-              <Route path="create-initiative" element={<RealOnlyPage><CreateInitiativePage /></RealOnlyPage>} />
+              <Route path="create-initiative" element={<TwoStatePage><CreateInitiativePage /></TwoStatePage>} />
               <Route path="write-together" element={<Section name="write-together"><DemoOnlyPage><WriteTogetherPage communityId={communityId!} /></DemoOnlyPage></Section>} />
               <Route path="*" element={<TwoStatePage><CommunityHome communityId={communityId!} onOpenMenu={() => setShowMenu(true)} isDemo={isDemo} /></TwoStatePage>} />
             </Routes>

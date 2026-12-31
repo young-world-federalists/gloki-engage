@@ -3,7 +3,7 @@
 import type { Dictionary } from '../types';
 
 const sw: Dictionary = {
-  'pathway.mandate.recapNoWinner': 'Hakuna suluhisho lililoshinda, kwa hiyo hakuna agizo.',
+  'pathway.mandate.recapNoWinner': 'Hakuna suluhisho lililoshinda, kwa hiyo hakuna cha kutekeleza.',
   'pathway.mandate.noWinnerTitle': 'Kura iliisha bila mshindi',
   // The record (PLAN.md 5.2 W1-G, services/pathway/mandateRecord.ts).
   'pathway.mandate.eligibleUnrecorded': 'Idadi ya wanachama walioweza kupiga kura haikurekodiwa kura ilipoisha.',
@@ -41,8 +41,6 @@ const sw: Dictionary = {
   'pathway.mandate.problemHeading': "Tatizo",
   'pathway.mandate.countries': "Nchi zinazohusika: {countries}",
   'pathway.mandate.writtenBy': "Imeandikwa na {name}",
-  'pathway.mandate.answers': "Inajibu: {cause}",
-  'pathway.mandate.answersDeleted': "Inajibu sababu ambayo mwandishi wake aliifuta.",
   'pathway.mandate.stepsHeading': "Nani anafanya nini",
   'pathway.mandate.stepsNone': "Mwandishi wake hakuorodhesha hatua yoyote.",
   'pathway.mandate.signsHeading': "Tutajuaje kwamba imefanya kazi",
@@ -58,7 +56,6 @@ const sw: Dictionary = {
   'pathway.mandate.backersByCountry': "Watu wanaoliunga mkono, kwa nchi",
   'pathway.mandate.allResults': "Matokeo yote",
   'pathway.mandate.read': "Soma agizo",
-  'pathway.mandate.sectionFailed': "Matokeo hayakupakia. Pakia ukurasa upya ili ujaribu tena.",
 };
 
 export default sw;

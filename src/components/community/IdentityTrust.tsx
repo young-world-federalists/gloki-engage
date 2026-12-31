@@ -2,11 +2,14 @@ import React, { useState, Suspense, lazy } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { IdCard, QrCode, Share2 } from 'lucide-react';
 import { useAppSelector } from '../../store/hooks';
-import { Card, TrustBadge, Button, ProgressBar } from '../shared';
+import { Card, TrustBadge, Button, ErrorState, ProgressBar } from '../shared';
 import { useCommunityTrust } from '../../hooks/useCommunityTrust';
+import { useMemberList } from '../../hooks/useVoters';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
 import { VERIFIED_THRESHOLD } from '../../services/trust';
 import { useT } from '../../i18n';
+import ErrorBoundary from '../shared/ErrorBoundary';
+import { isPilot } from '../../appMode';
 import styles from './IdentityTrust.module.scss';
 
 const IdentityCardDialog = lazy(() => import('./dialogs/IdentityCardDialog'));
@@ -20,7 +23,7 @@ interface IdentityTrustProps {
 }
 
 const IdentityTrust: React.FC<IdentityTrustProps> = ({ communityId, onShareInvite }) => {
-  const { communityMembers, communityProperties } = useAppSelector((s) => s.communities);
+  const { communityProperties, membersLoading } = useAppSelector((s) => s.communities);
   const { publicKey } = useAppSelector((s) => s.user);
   const t = useT();
   const navigate = useNavigate();
@@ -31,8 +34,9 @@ const IdentityTrust: React.FC<IdentityTrustProps> = ({ communityId, onShareInvit
   const [showQRScanner, setShowQRScanner] = useState(false);
   const [showShare, setShowShare] = useState(false);
 
-  const allMembers: string[] = Array.isArray(communityMembers[communityId]) ? communityMembers[communityId] : [];
-  const isMember = publicKey && allMembers.includes(publicKey);
+  // null until the list was read: that does not say the person is no member.
+  const { members: listed, state: listState, reload } = useMemberList(communityId);
+  const isMember = publicKey && listed?.includes(publicKey);
   const communityName = communityProperties[communityId]?.name || 'Community';
 
   // Verification is app-wide; how many vouches count depends on its phase
@@ -44,6 +48,21 @@ const IdentityTrust: React.FC<IdentityTrustProps> = ({ communityId, onShareInvit
   const count = Math.min(trust.currentUserVouchCount, threshold);
 
   // The section title + web-of-trust intro render in the AppHeader title block (S23).
+  if (!listed) {
+    return (
+      <div className={styles.container}>
+        {listState === 'loading' || membersLoading[communityId] ? (
+          <p className={styles.stateMessage} role="status">{t('common.loading', 'Loading…')}</p>
+        ) : (
+          <ErrorState
+            message={t('members.loadFailed', 'The member list did not load. Check your connection and try again.')}
+            onRetry={() => void reload()}
+          />
+        )}
+      </div>
+    );
+  }
+
   if (!isMember) {
     return (
       <div className={styles.container}>
@@ -108,36 +127,41 @@ const IdentityTrust: React.FC<IdentityTrustProps> = ({ communityId, onShareInvit
           >
             {t('identityTrust.scanMember', 'Scan a member card')}
           </Button>
-          <Button
+          {!isPilot && <Button
             variant="secondary"
             size="md"
             leftIcon={<Share2 size={18} />}
             onClick={() => setShowShare((v) => !v)}
           >
             {t('common.share', 'Share')}
-          </Button>
+          </Button>}
         </div>
         {showShare && (
           <div className={styles.shareEmbed}>
-            <Suspense fallback={<p>{t('common.loading', 'Loading…')}</p>}>
-              <Share communityId={communityId} onCopy={onShareInvite} />
-            </Suspense>
+            <ErrorBoundary part>
+              <Suspense fallback={<p>{t('common.loading', 'Loading…')}</p>}>
+                <Share communityId={communityId} onCopy={onShareInvite} />
+              </Suspense>
+            </ErrorBoundary>
           </div>
         )}
       </div>
 
-      <Suspense fallback={null}>
-        <IdentityCardDialog
-          isOpen={showIdentityCard}
-          onClose={() => setShowIdentityCard(false)}
-          communityName={communityName}
-        />
-        <QRScannerDialog
-          isOpen={showQRScanner}
-          onClose={() => setShowQRScanner(false)}
-          communityId={communityId}
-        />
-      </Suspense>
+      <ErrorBoundary part>
+        <Suspense fallback={null}>
+          <IdentityCardDialog
+            isOpen={showIdentityCard}
+            onClose={() => setShowIdentityCard(false)}
+            communityId={communityId}
+            communityName={communityName}
+          />
+          <QRScannerDialog
+            isOpen={showQRScanner}
+            onClose={() => setShowQRScanner(false)}
+            communityId={communityId}
+          />
+        </Suspense>
+      </ErrorBoundary>
     </div>
   );
 };

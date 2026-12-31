@@ -3,7 +3,7 @@ import { useI18n } from '../../../i18n';
 import { openBallots, research, type PollState } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { Banner, Button } from '../../shared';
-import { Countdown, Section } from '../shared';
+import { Countdown, Section, errorCode, isUnsure } from '../shared';
 import Fold from './Fold';
 import { toStartOfPage } from '../shared/startOfPage';
 import { methodName, organizerErrorText } from './words';
@@ -87,7 +87,7 @@ export const VotingOpen: React.FC = () => {
       {polls.length > 0 ? (
         <Section level={3} title={t('pilot.organize.voting.in', 'Ballots in so far')}>
           <ul className={styles.list}>{polls.map((p) => <PollLine key={p.kind} poll={p} roll={ballots?.rollSize ?? 0} />)}</ul>
-          <p className={styles.note}>{t('pilot.organize.voting.late', 'Ballots arrive in groups, so this number can be behind. No name is attached to a ballot. Before the close, neither ballot box can open one alone. Only the two people who keep the boxes, acting together, could.')}</p>
+          <p className={styles.note}>{t('pilot.organize.voting.late', 'Ballots can arrive later, in groups, so this number can be behind. No name is attached to a ballot. Before the close, neither ballot box can open one alone. Only the two people who keep the boxes, acting together, could.')}</p>
           {few && (
             <p className={styles.note}>
               {t('pilot.organize.voting.few', 'With fewer than five ballots people can guess each other’s choices. Remind people to vote.')}
@@ -115,7 +115,7 @@ export const Counting: React.FC = () => {
   const mayHelp = usePassed(closesAt + BOXES_NEED_MS);
   const tooLate = usePassed(closesAt + OPENING_MS);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   // Once the ballots are counted this step goes, and the next one takes its place at the top.
   const pressed = useRef(false);
@@ -131,7 +131,7 @@ export const Counting: React.FC = () => {
       await reloadBallots();
     } catch (err) {
       console.error('[Pilot] could not open the ballots', err);
-      setError(organizerErrorText(t, err));
+      setError(err);
       pressed.current = false;
     } finally {
       setBusy(false);
@@ -155,7 +155,11 @@ export const Counting: React.FC = () => {
               {t('pilot.organize.count.deadline', 'Do this today. Ballots can be opened until about {when}. After that they stay closed for good.', { when: whenBoth(t, closesAt + OPENING_MS, locale) })}
             </Banner>
           ))}
-          {error && <Banner tone="error" title={error}>{t('pilot.organize.count.failed', 'If it fails again, call both people who run the ballot boxes. Both are needed to open the ballots.')}</Banner>}
+          {error !== null && (
+            <Banner tone="error" title={organizerErrorText(t, error)}>
+              {isUnsure(error) || ['other-account', 'clock'].includes(errorCode(error) ?? '') ? null : t('pilot.organize.count.failed', 'If it fails again, call both people who run the ballot boxes. Both are needed to open the ballots.')}
+            </Banner>
+          )}
           <div className={styles.actions}>
             {mayHelp && <Button loading={busy} onClick={() => void open()}>{t('pilot.organize.count.open', 'Open the ballots')}</Button>}
             <LookAgain />

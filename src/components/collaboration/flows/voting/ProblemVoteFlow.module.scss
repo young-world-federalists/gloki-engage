@@ -4,6 +4,11 @@
   margin-bottom: $spacing-xl;
 }
 
+// A short issue's causes follow in the next section, which brings its own space.
+.containerShort {
+  margin-bottom: 0;
+}
+
 .loading {
   @include type-note;
   text-align: center;
@@ -47,6 +52,12 @@
 
 .closed {
   @include type-note;
+  margin: 0 0 $spacing-md;
+}
+
+.sending {
+  @include type-note;
+  color: $text;
   margin: 0 0 $spacing-md;
 }
 
@@ -138,6 +149,11 @@
   margin: 0 0 $spacing-lg;
 }
 
+.recordedShort {
+  @include type-note;
+  margin: $spacing-sm 0 0;
+}
+
 .thresholdSection {
   margin-top: $spacing-lg;
 }
@@ -160,3 +176,8 @@
   margin: $spacing-sm 0 0;
 }
 
+
+// "Ask others to second it", under the count it would change (the text button keeps its 44 px).
+.askOthers {
+  margin-top: $spacing-xs;
+}

@@ -11,6 +11,8 @@
 //   once it had been open), when a tab comes back after 30 s or more hidden,
 //   and when the browser is `online` again. While it is down the stream is
 //   tried again at least every 3 s (reconnectPacer).
+// - An issue page reads once when it opens, whatever copy a list handed it
+//   (openingReadIn).
 // - A reader whose node holds nothing gets no events: the issue page on
 //   screen reads again every 60 s while it is visible.
 // - A page's own action of several writes (an author's move) holds the
@@ -25,6 +27,27 @@ export const READ_GAP_MS = 1000;
 export const HIDDEN_CATCH_UP_MS = 30_000;
 /** The issue page's re-read for a reader whose node holds nothing. */
 export const POLL_MS = 60_000;
+
+/**
+ * How long one answer serves every reader of the same public copy (services/ibc.ts,
+ * PUBLIC_READ_SHARE_MS): a read made sooner is given that answer again.
+ */
+export const ANSWER_SHARED_MS = 2000;
+/** A read started this short a time ago is the opening page's own first read, not a list's. */
+const OPENING_OWN_MS = 200;
+
+/**
+ * An issue page opens on a copy of the issue that a list may have read long
+ * ago, or a moment ago while the issue was still being written: it always
+ * reads again. Says how long to wait first, so that the read is not answered
+ * from the list's own (0: at once), or null when the last read, started at
+ * `lastReadAt`, is the page's own. The same for every reader.
+ */
+export function openingReadIn(lastReadAt: number, now: number): number | null {
+  const age = now - lastReadAt;
+  if (age < OPENING_OWN_MS) return null;
+  return Math.max(0, ANSWER_SHARED_MS + 100 - age);
+}
 
 /** The event stream's states, as `@ouripoupko/ibc` names them. */
 export type StreamState = 'connecting' | 'open' | 'reconnecting' | 'closed';

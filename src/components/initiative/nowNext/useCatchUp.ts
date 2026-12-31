@@ -9,6 +9,7 @@ import { useI18n } from '../../../i18n';
 import { catchUp, deviceStorage, readLastSeen, seenScope, writeLastSeen, type CatchUp, type LastSeen } from '../../../services/lastSeen';
 import { isDemoDataMode } from '../../../services/dataMode';
 import { useAppSelector } from '../../../store/hooks';
+import { heldBack } from './moving';
 import type { NowNextState } from './useProgressInput';
 
 export interface CatchUpNews {
@@ -47,15 +48,17 @@ export function useCatchUp(state: NowNextState, remember = true): CatchUpNews {
   const complete = !!now
     && (now.stage !== 'discussion' && now.stage !== 'proposals' || now.causes !== null)
     && (now.stage !== 'proposals' || now.solutions !== null);
-  const [frozen, setFrozen] = useState<{ id: string; news: CatchUp | null } | null>(null);
+  const [frozen, setFrozen] = useState<{ id: string; at: NowNextState['stage']; news: CatchUp | null } | null>(null);
   if (complete && nowKey && frozen?.id !== issueId) {
     // Set while rendering: React renders again at once with it, before anything shows.
-    setFrozen({ id: issueId, news: catchUp(record, JSON.parse(nowKey) as Omit<LastSeen, 'at'>, state.isStarter) });
+    setFrozen({ id: issueId, at: state.stage, news: catchUp(record, JSON.parse(nowKey) as Omit<LastSeen, 'at'>, state.isStarter) });
   }
 
-  // The step the reader is held on is not news yet: the live notice speaks for it.
-  const news = frozen?.id === issueId ? frozen.news : null;
-  if (!news || state.snapshot.liveStage !== state.snapshot.shownStage) return { text: null, addedYou: null };
+  // The step the reader is held on is not news yet: the live notice speaks for it. Once the page
+  // shows a later step than the one the news was worked out on (the issue moved, or its result showed
+  // by itself, during this visit), the news is old: "It moved to Vote" on the Result would mislead.
+  const news = frozen?.id === issueId && frozen.at === state.stage ? frozen.news : null;
+  if (!news || heldBack(state)) return { text: null, addedYou: null };
 
   const parts: string[] = [];
   if (news.movedTo) parts.push(t('pathway.nowNext.sinceMoved', 'It moved to {stage}.', { stage: state.format.stage(news.movedTo) }));

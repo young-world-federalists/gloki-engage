@@ -1,8 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { Code2, Copy, Check } from 'lucide-react';
-import { InfoDisclosure } from '../shared';
+import { ChevronDown, Code2, Copy, Check } from 'lucide-react';
+import { FactList, InfoDisclosure, WhyFold } from '../shared';
 import { useI18n } from '../../i18n';
 import { formatDateTime } from '../../utils/formatDateTime';
 import { getCountryName } from '../../utils/countries';
@@ -16,32 +16,44 @@ import {
   noWinnerLine,
   optionLines,
   optionText,
-  quoteLine,
+  quoteText,
+  tookPartLines,
+  tookPartMore,
   votedLines,
   type MandateRecord,
 } from '../../services/pathway/mandateRecord';
 import { msgText } from '../../services/pathway/progressMessages';
-import type { PublishedMandate } from '../../services/demo/fixtures/mandate';
-import ImpactAssessmentCard from '../initiative/ImpactAssessmentCard';
+import { dayOf, dayWords } from '../../services/pathway/pledges';
+import { aimOf, reviewOf, voteClosedAt } from '../../services/pathway/resultDates';
+import type { UsePledges } from '../../hooks/usePledges';
+import CauseLine from '../initiative/CauseLine';
+import AuthorNotes from './AuthorNotes';
+import CountSection from './CountSection';
+import FactText from './FactText';
+import FollowUps from './FollowUps';
+import PledgesSection from './PledgesSection';
+import RespondBlock from './RespondBlock';
 import ResultReach from './ResultReach';
+import ReviewSection from './ReviewSection';
+import parts from './result.module.scss';
 import styles from './MandateDocument.module.scss';
-
-type MandateView = 'plain' | 'spec';
-
-/** "2026-04-18" → a long date in the active locale (raw value on a bad date). */
-function formatRatifiedDate(iso: string, locale: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
-}
+import CommunityText from '../shared/CommunityText';
 
 /** Static, honest platform-level statement on verification (English in the data view;
  *  the on-screen copy is i18n'd, see mandate.verification.* keys). */
 const VERIFICATION_STATEMENT =
   'The aim is one person, one vote. A person is verified when people who know them vouch that they are real. Gloki asks for no ID papers and no face scan. Every voter gets the same number of voting points, and nobody can buy more. Where a community lets only verified people vote, the app checks this before it shows the ballot. The vote record itself does not check it yet.';
 
-/** The structured, machine-readable projection of the mandate: only what the record holds. */
-function buildSpec(mandate: PublishedMandate, record: MandateRecord) {
+/** When the vote closed, or null when that was not recorded. */
+const closedAt = (record: MandateRecord): string | null => voteClosedAt(record.closesAt, record.ending?.at ?? null);
+
+/**
+ * The structured, machine-readable projection of the result: only what the record holds. No
+ * pledge and no pledger's name: a copy of this leaves the group, and a pledge changes.
+ */
+function buildSpec({ mandate, count, oldTarget, properties }: UseMandateResult, record: MandateRecord) {
+  const aim = aimOf(properties);
+  const review = record.outcome === 'winner' ? reviewOf(properties, closedAt(record)) : null;
   return {
     id: mandate.id,
     title: mandate.title,
@@ -49,7 +61,7 @@ function buildSpec(mandate: PublishedMandate, record: MandateRecord) {
     status: mandate.status,
     ...(mandate.ratifiedOn ? { ratified_on: mandate.ratifiedOn } : {}),
     jurisdictions: mandate.countries,
-    chosen: mandate.provenance.voteWinner,
+    winning_solution: mandate.provenance.voteWinner,
     articles: mandate.articles.map((a) => ({ id: a.id, title: a.title, commitment: a.body })),
     indicators: mandate.indicators.map((i) => ({
       metric: i.label,
@@ -57,11 +69,20 @@ function buildSpec(mandate: PublishedMandate, record: MandateRecord) {
       baseline: i.baseline ?? '',
       cadence: i.cadence ?? '',
     })),
+    count: count.count,
+    start: count.now,
+    aim: aim?.now.aim ?? oldTarget,
+    aim_was: aim?.was?.aim ?? '',
+    review_on: review?.on ?? null,
     vote: {
       outcome: record.outcome,
       voters: record.voters,
+      // A secret vote: the ballots the result rests on; null for an open vote.
+      ballots_counted: record.counted,
       // Null when the app that ended the vote did not record it: never today's count in its place.
       could_vote: record.eligible,
+      // An open vote of verified members that ended by itself: how many could vote when it started.
+      could_vote_at_start: record.couldVoteAtStart,
       // 'verified': verified members; 'members': every member on the list when the vote started.
       who_could_vote: record.who,
       ...(record.who === 'members' ? {
@@ -72,7 +93,7 @@ function buildSpec(mandate: PublishedMandate, record: MandateRecord) {
       not_verified_ballots: record.nonVerifiedBallots,
       off_ballot_ballots: record.offBallotBallots,
       secret: record.secret,
-      ended: record.ending?.ended ?? null,
+      ended: record.ending?.ended ?? (record.byItself ? 'atClose' : null),
       closes_at: record.closesAt,
       options: record.options.map((o) => ({ text: o.text, hearts: o.hearts, people: o.people })),
       // As recorded by the app of the person who moved the issue on.
@@ -89,38 +110,58 @@ interface MandateDocumentProps {
   data: UseMandateResult;
   issueId: string;
   communityId: string;
-  /** On screen only, after the first lines: backing, sharing and printing. Never printed. */
-  actions?: React.ReactNode;
+  /** `usePledges(issueId, communityId, data)`, held by the page. */
+  pledges: UsePledges;
+  /** Sharing and printing, at the end, beside the line to quote it by. On screen only. */
+  share?: React.ReactNode;
   /** The reader moves this issue on: a vote with no winner offers them a new issue from it. */
   canStartFrom?: boolean;
 }
 
 /**
- * The record of a mandate, in its document and print order (PLAN.md 5.2 W1-G):
- * 1 the title, under it "Mandate of {community}"; 2 who voted, of how many, and how far the
- * result reaches (ResultReach); 3 the problem; 4 what the voters chose, with its writer and the
- * cause it answers; 5 who does what; 6 how we will know it worked; 7 how the vote went (method, every
- * option's hearts and people, dates, how voting ended, the closing time, the audit); 8 the line
- * to quote it by, and on paper where and when the copy was made.
+ * The result of an issue's vote, in the order a reader needs it: the title; the result (the winning
+ * solution, its writer, what it answers, and the problem behind a row); what the reader will do with
+ * it; what we will count; who took part, in four lines, and behind a row how the vote went; who needs
+ * to do what, with the pledges under each step; what happened next; the review; sharing, and the line to
+ * quote it by. Rows that are folded on screen are open on paper.
  *
- * It names the issue's movers and the winning solution's writer, nobody else, and never a
- * voter. A vote with no winner prints the line that says so and how the vote went, and no mandate.
+ * It names the issue's movers and the winning solution's writer, pledgers as they chose to be
+ * named, and never a voter. Of pledges, paper has only how many are open. A vote with no winner
+ * prints the line that says so and how the vote went, and nothing to answer, count or pledge.
  */
-const MandateDocument: React.FC<MandateDocumentProps> = ({ data, issueId, communityId, actions, canStartFrom = false }) => {
+const MandateDocument: React.FC<MandateDocumentProps> = ({ data, issueId, communityId, pledges, share, canStartFrom = false }) => {
   const { t, tn, locale } = useI18n();
   const words = useMandateWords(data, issueId, communityId);
   const { mandate, record, winner, winnerCause, credits } = data;
-  const [view, setView] = useState<MandateView>('plain');
+  const [asData, setAsData] = useState(false);
   const [copied, setCopied] = useState(false);
   // The moment named on the printed sheet: set as the print starts.
   const [printedAt, setPrintedAt] = useState(() => Date.now());
+  const sheet = useRef<HTMLElement>(null);
   useEffect(() => {
-    const stamp = () => flushSync(() => setPrintedAt(Date.now()));
-    window.addEventListener('beforeprint', stamp);
-    return () => window.removeEventListener('beforeprint', stamp);
+    // What is folded on screen is whole on paper, and folded again after.
+    let opened: HTMLDetailsElement[] = [];
+    const before = () => {
+      flushSync(() => setPrintedAt(Date.now()));
+      // A browser may say it twice for one print: what was opened the first time still closes after.
+      for (const fold of sheet.current?.querySelectorAll<HTMLDetailsElement>(`details.${styles.onPaper}:not([open])`) ?? []) {
+        fold.open = true;
+        opened.push(fold);
+      }
+    };
+    const after = () => {
+      for (const fold of opened) fold.open = false;
+      opened = [];
+    };
+    window.addEventListener('beforeprint', before);
+    window.addEventListener('afterprint', after);
+    return () => {
+      window.removeEventListener('beforeprint', before);
+      window.removeEventListener('afterprint', after);
+    };
   }, []);
 
-  const specJson = useMemo(() => (record ? JSON.stringify(buildSpec(mandate, record), null, 2) : ''), [mandate, record]);
+  const specJson = useMemo(() => (record ? JSON.stringify(buildSpec(data, record), null, 2) : ''), [data, record]);
 
   if (!record) return null;
   const say = (m: Parameters<typeof msgText>[2]) => msgText(t, tn, m);
@@ -138,36 +179,31 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ data, issueId, commun
     }
   };
 
-  const howVoted = (
-    <section className={styles.decided} aria-labelledby="mandate-how-decided">
-      <h2 id="mandate-how-decided" className={styles.sectionTitle}>{t('council.a.howHeading', 'How the vote went')}</h2>
-      <p className={styles.decidedNote}>{say(methodLine(credits))}</p>
-      {record.options.length > 0 && (
-        <ul className={styles.options}>
-          {optionLines(record).map((line) => (
-            <li key={line.id} className={styles.option}>{optionText(t, tn, line, words.fmt)}</li>
-          ))}
-        </ul>
-      )}
-      {record.secret && <p className={styles.decidedNote}>{say(SECRET_PEOPLE())}</p>}
+  const options = record.options.length > 0 && (
+    <ul className={styles.options}>
+      {optionLines(record).map((line) => (
+        <li key={line.id} className={styles.option}>{optionText(t, tn, line, words.fmt)}</li>
+      ))}
+    </ul>
+  );
+  const howItWent = (
+    <>
       <ul className={styles.dates}>
         {dateLines(record, words).map((m, i) => <li key={i}>{say(m)}</li>)}
       </ul>
-      {endingLines(record, words).map((m, i) => <p key={`e${i}`} className={styles.decidedNote}>{say(m)}</p>)}
-      {auditLines(record, words).map((m, i) => <p key={`a${i}`} className={styles.decidedNote}>{say(m)}</p>)}
+      {endingLines(record, words).map((m, i) => <p key={`e${i}`} className={styles.votedNote}>{say(m)}</p>)}
+      {auditLines(record, words).map((m, i) => <p key={`a${i}`} className={styles.votedNote}><CommunityText text={say(m)} name={words.community} communityId={communityId} /></p>)}
       <div className={styles.verifyRow}>
-        {/* A members vote does not ask whether anyone is verified. */}
-        {record.who !== 'members' && (
-          <InfoDisclosure label={t('mandate.verification.title', 'How people are verified')} className={styles.verifyInfo}>
-            <p>{t('mandate.verification.body', VERIFICATION_STATEMENT)}</p>
-          </InfoDisclosure>
-        )}
-        <p className={styles.decidedNote}>
+        {/* Every result says how many voters are verified (reachLines), so every result says what that means. */}
+        <InfoDisclosure label={t('mandate.verification.title', 'How people are verified')} className={styles.verifyInfo}>
+          <p>{t('mandate.verification.body', VERIFICATION_STATEMENT)}</p>
+        </InfoDisclosure>
+        <p className={styles.votedNote}>
           {t('council.a.earlyNote', 'Gloki is the app. The Global Democracy Initiative is the volunteer team that makes it, a project of Young World Federalists. This is an early version. The software has not been audited.')}{' '}
           <a href="https://globaldemocracyinitiative.org" target="_blank" rel="noopener noreferrer">globaldemocracyinitiative.org</a>
         </p>
       </div>
-    </section>
+    </>
   );
 
   const printedLine = (
@@ -179,7 +215,7 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ data, issueId, commun
     </p>
   );
 
-  // A vote with no winner: the decision row, who voted, and how it was decided. No mandate.
+  // A vote with no winner: the line that says so, who voted, and how the vote went.
   if (!won) {
     return (
       <article className={styles.document} aria-labelledby="mandate-title">
@@ -188,171 +224,136 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ data, issueId, commun
           <p className={styles.caption}>{t('pathway.mandate.noWinnerTitle', 'The vote ended with no winner')}</p>
         </header>
         <div className={styles.lead}>
-          {noWinner && <p className={styles.decision}>{say(noWinner)}</p>}
-          {votedLines(record, words).map((m, i) => <p key={i} className={styles.leadNote}>{say(m)}</p>)}
+          {noWinner && <p className={styles.outcome}>{say(noWinner)}</p>}
+          {votedLines(record, words).map((m, i) => <p key={i} className={styles.leadNote}><CommunityText text={say(m)} name={words.community} communityId={communityId} /></p>)}
           {canStartFrom && (
             <Link className={styles.newIssue} to={`/community/${communityId}/create-initiative?from=${encodeURIComponent(issueId)}`}>
               {t('pathway.mandate.newIssueFrom', 'Start a new issue from this one')}
             </Link>
           )}
         </div>
-        <ResultReach record={record} community={words.community} />
-        {howVoted}
+        <ResultReach record={record} community={words.community} communityId={communityId} verified={data.verifiedVoters} />
+        <section className={styles.howVoted} aria-labelledby="mandate-how-voted">
+          <h2 id="mandate-how-voted" className={styles.sectionTitle}>{t('council.a.howHeading', 'How the vote went')}</h2>
+          <p className={styles.votedNote}>{say(methodLine(credits))}</p>
+          {options}
+          {record.secret && <p className={styles.votedNote}>{say(SECRET_PEOPLE())}</p>}
+          {howItWent}
+        </section>
         {printedLine}
       </article>
     );
   }
 
-  const signsKnown = mandate.indicators.length > 0;
-  const ratified = mandate.status === 'ratified' && mandate.ratifiedOn ? formatRatifiedDate(mandate.ratifiedOn, locale) : '';
-
+  const steps = winner?.commitments ?? [];
+  const closed = closedAt(record);
   return (
-    <article className={styles.document} aria-labelledby="mandate-title">
-      {/* 1. The title, then whose mandate it is: a line under the title, never a label above it. */}
+    <article ref={sheet} className={`${styles.document} ${styles.result}`} aria-labelledby="mandate-title">
       <header className={styles.masthead}>
         <h1 id="mandate-title" className={styles.title}>{title}</h1>
         <p className={styles.caption}>
-          {data.communityName
-            ? t('mandate.card.of', 'Mandate of {community}', { community: data.communityName })
-            : t('mandate.card.brand', 'Mandate')}
+          <CommunityText
+            text={closed
+              ? t('council.r.result.captionClosed', 'The result of a vote in {community}. Voting closed on {date}.', {
+                community: words.community,
+                date: dayWords(dayOf(Date.parse(closed)), locale, pledges.now),
+              })
+              : t('council.r.result.caption', 'The result of a vote in {community}', { community: words.community })}
+            name={words.community}
+            communityId={communityId}
+          />
         </p>
       </header>
 
-      {/* 2. Who voted, of how many, then how far that reaches. */}
-      <div className={styles.lead}>
-        {votedLines(record, words).map((m, i) => <p key={i} className={i === 0 ? styles.leadFirst : styles.leadNote}>{say(m)}</p>)}
-      </div>
+      <AuthorNotes issueId={issueId} communityId={communityId} data={data} pledges={pledges} />
 
-      <ResultReach record={record} community={words.community} />
-
-      {actions && <div className={styles.actions}>{actions}</div>}
-
-      {view === 'plain' ? (
-        <>
-          {/* 3. The problem. */}
-          <section className={styles.section} aria-labelledby="mandate-problem">
-            <h2 id="mandate-problem" className={styles.sectionTitle}>{t('pathway.mandate.problemHeading', 'The problem')}</h2>
-            {mandate.problem && <p className={styles.bodyText}>{mandate.problem}</p>}
-            {mandate.countries.length > 0 && (
-              <p className={styles.sectionNote}>
-                {t('pathway.mandate.countries', 'Countries concerned: {countries}', {
-                  countries: words.fmt.list(mandate.countries.map((c) => getCountryName(c, locale))),
-                })}
-              </p>
-            )}
-          </section>
-
-          {/* 4. What the voters chose: the winning solution in full, its writer, the cause it answers. */}
-          <section className={styles.section} aria-labelledby="mandate-chosen">
-            <h2 id="mandate-chosen" className={styles.sectionTitle}>{t('council.a.chosenHeading', 'What the voters chose')}</h2>
-            <p className={styles.chosen}>{winner?.text}</p>
-            {winner?.author && (
-              <p className={styles.sectionNote}>{t('pathway.mandate.writtenBy', 'Written by {name}', { name: words.name(winner.author) })}</p>
-            )}
-            {winnerCause?.kind === 'text' && (
-              <p className={styles.sectionNote}>{t('pathway.mandate.answers', 'Answers: {cause}', { cause: words.fmt.quote(winnerCause.text) })}</p>
-            )}
-            {winnerCause?.kind === 'deleted' && (
-              <p className={styles.sectionNote}>{t('pathway.mandate.answersDeleted', 'Answers a cause its writer deleted.')}</p>
-            )}
-          </section>
-
-          {/* 5. Who does what. */}
-          <section className={styles.section} aria-labelledby="mandate-steps">
-            <h2 id="mandate-steps" className={styles.sectionTitle}>{t('pathway.mandate.stepsHeading', 'Who does what')}</h2>
-            {mandate.articles.length > 0 ? (
-              <ol className={styles.articles}>
-                {mandate.articles.map((a) => (
-                  <li key={a.id} className={styles.article}>
-                    {a.title && <h3 className={styles.articleTitle}>{a.title}</h3>}
-                    <p className={styles.articleBody}>{a.body}</p>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p className={styles.sectionNote}>{t('pathway.mandate.stepsNone', 'Its writer listed no steps.')}</p>
-            )}
-          </section>
-
-          {/* 6. How we will know it worked: the writer's own signs and any review's, with their targets. */}
-          <section className={styles.section} aria-labelledby="mandate-signs">
-            <h2 id="mandate-signs" className={styles.sectionTitle}>{t('pathway.mandate.signsHeading', 'How we will know it worked')}</h2>
-            {ratified && <p className={styles.sectionNote}>{t('mandate.ratifiedOn', 'Targets set on {date}', { date: ratified })}</p>}
-            {!signsKnown && <p className={styles.sectionNote}>{t('pathway.mandate.signsNone', 'Its writer named no signs, and no review added any.')}</p>}
-            {signsKnown && !mandate.indicators.some((ind) => ind.target) && (
-              <p className={styles.sectionNote}>
-                {t('mandate.indicatorsNoTargets', 'Measures named: {n}. No targets set yet.', { n: mandate.indicators.length })}
-              </p>
-            )}
-            {signsKnown && (
-              <dl className={styles.indicators}>
-                {mandate.indicators.map((ind) => (
-                  <div key={ind.label} className={styles.indicator}>
-                    <dt className={styles.indicatorLabel}>{ind.label}</dt>
-                    {/* Every <dt> has its <dd>: a pending line when there is no target. */}
-                    <dd className={styles.indicatorTarget}>
-                      {ind.target || t('mandate.indicatorPending', 'Target not yet set')}
-                      {(ind.baseline || ind.cadence) && (
-                        <span className={styles.indicatorMeta}>
-                          {ind.baseline && (
-                            <span className={styles.indicatorMetaItem}>
-                              {t('mandate.indicatorBaseline', 'From {baseline}', { baseline: ind.baseline })}
-                            </span>
-                          )}
-                          {ind.cadence && (
-                            <span className={styles.indicatorMetaItem}>
-                              {t('mandate.indicatorCadence', 'Measured {cadence}', { cadence: ind.cadence })}
-                            </span>
-                          )}
-                        </span>
-                      )}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-            {mandate.assessments != null && mandate.assessments.length > 0 && (
-              <div className={styles.assessments}>
-                <h3 className={styles.subTitle}>{t('impact.mandateHeading', 'Why we expected this to work')}</h3>
-                {mandate.assessments.map((a, i) => (
-                  <ImpactAssessmentCard key={a.author} assessment={a} index={i + 1} />
-                ))}
-              </div>
-            )}
-          </section>
-        </>
-      ) : (
-        <div className={styles.spec}>
-          <div className={styles.specBar}>
-            <span className={styles.specName}>
-              <Code2 size={14} aria-hidden /> mandate.spec.json · v{mandate.specVersion}
-            </span>
-            <button type="button" className={styles.copyBtn} onClick={handleCopy}>
-              {copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
-              {copied ? t('mandate.copied', 'Copied') : t('mandate.copyJson', 'Copy JSON')}
-            </button>
-          </div>
-          <pre className={styles.specCode} tabIndex={0} aria-label={t('mandate.specCodeLabel', 'Machine-readable mandate specification')}>
-            {specJson}
-          </pre>
-          <p className={styles.specNote}>
-            {t('mandate.specNote', 'A structured version institutions can ingest, validate, and track against.')}
-          </p>
-          <span className={styles.srStatus} role="status" aria-live="polite">
-            {copied ? t('mandate.copied', 'Copied') : ''}
-          </span>
+      <section className={styles.section} aria-labelledby="result-chosen">
+        <h2 id="result-chosen" className={styles.sectionTitle}>{t('council.a.resultHeading', 'The result')}</h2>
+        <p className={styles.chosen}>{winner?.text}</p>
+        <div className={parts.stack}>
+          {winner?.author && (
+            <p className={styles.sectionNote}>{t('pathway.mandate.writtenBy', 'Written by {name}', { name: words.name(winner.author) })}</p>
+          )}
+          {/* The same words as on its card and its ballot row. Nothing while what it answers is not known. */}
+          {winnerCause && (
+            <CauseLine full causeId={winner?.causeId} causeText={winnerCause.kind === 'text' ? winnerCause.text : undefined} />
+          )}
+          {(mandate.problem || mandate.countries.length > 0) && (
+            <WhyFold className={styles.onPaper} label={t('pathway.mandate.problemHeading', 'The problem')}>
+              {mandate.problem && <p className={styles.bodyText}>{mandate.problem}</p>}
+              {mandate.countries.length > 0 && (
+                <p className={styles.sectionNote}>
+                  {t('pathway.mandate.countries', 'Countries concerned: {countries}', {
+                    countries: words.fmt.list(mandate.countries.map((c) => getCountryName(c, locale))),
+                  })}
+                </p>
+              )}
+            </WhyFold>
+          )}
         </div>
-      )}
+      </section>
 
-      {/* 7. How the vote went. */}
-      {howVoted}
+      <RespondBlock issueId={issueId} communityId={communityId} pledges={pledges} steps={steps} />
 
-      {/* 8. The line to quote it by, then (on paper) where and when this copy was made. */}
-      <p className={styles.quote}>{say(quoteLine(record, words))}</p>
+      <CountSection issueId={issueId} communityId={communityId} data={data} pledges={pledges} />
 
-      <button type="button" className={styles.dataLink} onClick={() => setView(view === 'plain' ? 'spec' : 'plain')}>
-        {view === 'plain' ? t('mandate.showData', 'Show as data (JSON)') : t('mandate.showText', 'Show as text')}
-      </button>
+      <section className={styles.section} aria-labelledby="result-who">
+        <h2 id="result-who" className={styles.sectionTitle}>{t('council.r.who.heading', 'Who took part')}</h2>
+        <ul className={parts.facts}>
+          {tookPartLines(record, data.tookPart, data.verifiedVoters).map((m) => <li key={m.key}><FactText m={m} /></li>)}
+        </ul>
+        {/* Hearts, dates, the ending and the audit are for whoever wants to check. */}
+        <WhyFold className={styles.onPaper} label={t('council.a.howHeading', 'How the vote went')}>
+          <div className={styles.howVoted}>
+            {options}
+            {record.secret && <p className={styles.votedNote}>{say(SECRET_PEOPLE())}</p>}
+            <p className={styles.votedNote}>{say(methodLine(credits))}</p>
+            <FactList lines={tookPartMore(record, data.tookPart, words).map(say)} />
+            {howItWent}
+          </div>
+        </WhyFold>
+      </section>
+
+      <PledgesSection issueId={issueId} data={data} pledges={pledges} steps={steps} what={data.count.count} />
+
+      {/* What the authors posted after the vote. Off paper: the printed record is the vote's. */}
+      <div className={styles.slot}><FollowUps issueId={issueId} communityId={communityId} level={2} /></div>
+
+      <ReviewSection issueId={issueId} communityId={communityId} data={data} pledges={pledges} />
+
+      {/* To pass it on: the line to quote it by, then (on paper) where and when this copy was made. */}
+      <div className={styles.section}>
+        {share}
+        <WhyFold className={`${styles.onPaper} ${styles.quoteFold}`} label={t('council.r.quote.fold', 'Quote or copy this result')}>
+          <p className={styles.quote}>{quoteText(t, record, words, pledges.membersOnly)}</p>
+          <button type="button" className={styles.dataLink} aria-expanded={asData} onClick={() => setAsData((v) => !v)}>
+            {t('mandate.showData', 'Show as data (JSON)')}
+            <ChevronDown size={16} aria-hidden className={asData ? styles.chevronOpen : undefined} />
+          </button>
+          {asData && (
+            <div className={styles.spec}>
+              <div className={styles.specBar}>
+                <span className={styles.specName}>
+                  <Code2 size={14} aria-hidden /> mandate.spec.json · v{mandate.specVersion}
+                </span>
+                <button type="button" className={styles.copyBtn} onClick={handleCopy}>
+                  {copied ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}
+                  {copied ? t('mandate.copied', 'Copied') : t('mandate.copyJson', 'Copy JSON')}
+                </button>
+              </div>
+              <pre className={styles.specCode} tabIndex={0} aria-label={t('mandate.specCodeLabel', 'Machine-readable mandate specification')}>
+                {specJson}
+              </pre>
+              <p className={styles.specNote}>
+                {t('mandate.specNote', 'A structured version institutions can ingest, validate, and track against.')}
+              </p>
+              <span className={styles.srStatus} role="status" aria-live="polite">
+                {copied ? t('mandate.copied', 'Copied') : ''}
+              </span>
+            </div>
+          )}
+        </WhyFold>
+      </div>
 
       {printedLine}
     </article>

@@ -9,6 +9,9 @@ import { ballotName } from './words';
 import type { Failure } from './visit';
 import styles from './vote.module.scss';
 
+/** Every reason after which sending again can work. What met the close of voting has a screen of its own (ClosedStep). */
+type Reason = Exclude<Failure['reason'], 'closed' | 'closed-here'>;
+
 interface FailedStepProps {
   roundRef: RoundRef;
   /**
@@ -16,13 +19,13 @@ interface FailedStepProps {
    * reload: only that they wait here is known. `made`: the ballot itself
    * exists and is kept on the device; otherwise only the choices are, in this tab.
    */
-  missing: { kind: Failure['kind']; made: boolean; reason?: Failure['reason']; madeBefore?: boolean }[];
+  missing: { kind: Failure['kind']; made: boolean; reason?: Reason; madeBefore?: boolean }[];
   /** The ballots that did arrive. */
   arrived: BallotReceipt[];
   onAgain: () => void;
 }
 
-const why = (t: TFunction, reason: Failure['reason'] | undefined): string => {
+const why = (t: TFunction, reason: Reason | undefined): string => {
   switch (reason) {
     case 'network': return t('pilot.vote.failed.network', 'The connection was lost on the way. Check that you are online, then send again.');
     case 'box': return t('pilot.vote.failed.box', 'A ballot box did not answer, and a ballot needs both boxes. Wait a minute, then send again.');

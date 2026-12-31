@@ -20,7 +20,7 @@ const LiveMoments: React.FC<{ now: number }> = ({ now }) => {
   const toast = useToast();
   const { ref, round } = useRound();
   const demoLink = useDemoLink();
-  const ahead = moments.momentsOf(round).filter((m) => endOf(m) > now);
+  const ahead = moments.stillToCome(round, moments.momentsOf(round)).filter((m) => endOf(m) > now);
   if (ahead.length === 0) return null;
   const phrases = moments.PHRASES[locale];
 

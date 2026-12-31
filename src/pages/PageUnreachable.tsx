@@ -1,5 +1,4 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import AppHeader from '../components/AppHeader';
 import { ErrorState } from '../components/shared';
 import { useT } from '../i18n';
@@ -14,11 +13,10 @@ import styles from './PageUnreachable.module.scss';
  */
 const PageUnreachable: React.FC<{ error?: unknown; onRetry: () => void }> = ({ error, onRetry }) => {
   const t = useT();
-  const navigate = useNavigate();
   const title = t('error.pageUnreachable.title', 'We could not open this page');
   return (
     <div className={cs.container}>
-      <AppHeader showBack onBack={() => navigate(-1)} title={title} titleVisuallyHidden />
+      <AppHeader showBack title={title} titleVisuallyHidden />
       <main id="main" tabIndex={-1} className={cs.content}>
         <ErrorState
           className={styles.card}

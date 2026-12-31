@@ -11,11 +11,16 @@
 //    members-only community: then the page shows the members-only screen and
 //    reads nothing more. Otherwise they read it like anyone may read an open
 //    community's issue.
+// "Could not find out" is an answer of its own ('unreachable', with a way to try
+// again), never "not a member": a node that answered with an error page, a copy
+// still catching up after a join, a list that did not arrive or does not hold a
+// new issue yet. The pass is never sent on such a guess.
 // Nothing here joins or enters anything.
 import { contractRead } from '../../services/api';
-import { communityAccess, getCommunityDetails, getInitiativeRefs } from '../../services/contracts/glokiEngageCommunity';
+import { NO_PASS, communityAccess, getCommunityDetails, getInitiativeRefs, issuePass } from '../../services/contracts/glokiEngageCommunity';
 import { registerInitiativeHost } from '../../services/contracts/glokiEngageInitiative';
 import { errorKind } from '../../services/errorText';
+import { myContracts } from '../../services/ibc';
 import type { IMethod } from '../../services/interfaces';
 
 export interface IssueHost {
@@ -38,7 +43,7 @@ export type IssueAccess =
   | { kind: 'membersOnly' }
   /** Nowhere to read it: the link names no node and the community does not list it, or the node has no such issue. */
   | { kind: 'missing' }
-  /** A node did not answer: nobody knows yet. */
+  /** A node did not answer, or the person's own copy cannot say yet: nobody knows. */
   | { kind: 'unreachable'; error: unknown };
 
 /** The host a link names, when it names one (`_` stands for none). */
@@ -60,6 +65,10 @@ const resolved = new Map<string, Promise<IssueAccess>>();
 /** The answer may change while the app is open (membership, a node that did not answer): not kept. */
 const mayChange = (answer: IssueAccess): boolean => answer.kind !== 'open' || !answer.holdsCommunity;
 
+/** Whether a failed read says that the node has no such issue. */
+const isNotThere = (err: unknown): boolean =>
+  ['notFound', 'refused'].includes(errorKind(err)) || /no public contract/i.test(err instanceof Error ? err.message : '');
+
 /** Whether an issue says it belongs to a members-only community. Issues from before the choice do not say: open. */
 async function issueIsMembersOnly(issueId: string): Promise<boolean> {
   try {
@@ -76,15 +85,50 @@ async function issueIsMembersOnly(issueId: string): Promise<boolean> {
   }
 }
 
+/**
+ * An issue a members-only community does not list, at the node a link names:
+ * why the page cannot read it, or null when it can (the person has just made
+ * it, or it is open to anyone). It gets no pass on the link's word, so when it
+ * asks for one it is either new, and this copy of the list does not hold it
+ * yet, or another community's: nobody knows, and the page offers to try again.
+ */
+async function notListed(communityId: string, issueId: string, host: IssueHost): Promise<IssueAccess | null> {
+  if ((await issuePass(communityId, issueId, host)) !== NO_PASS) return null;
+  registerInitiativeHost(issueId, host.server, host.agent, communityId);
+  try {
+    return (await issueIsMembersOnly(issueId)) ? { kind: 'unreachable', error: undefined } : null;
+  } catch (err) {
+    return isNotThere(err) ? { kind: 'missing' } : { kind: 'unreachable', error: err };
+  }
+}
+
+/**
+ * Whether the person's node holds the community as a member's does (a partner),
+ * though it refused the read: their copy is still catching up with their join.
+ * A guest, who came with an invitation and is not in yet, is no member. Rejects
+ * when the node cannot say what it holds.
+ */
+async function joinedAlready(communityId: string): Promise<boolean> {
+  return (await myContracts()).some((c) => same(c.id, communityId) && c.role === 'partner');
+}
+
 async function resolve(communityId: string, issueId: string, link: IssueHost | null): Promise<IssueAccess> {
   let held: { membersOnly: boolean } | null = null;
   try {
     held = await communityAccess(communityId);
   } catch (err) {
-    // Not held, or a members-only community that does not answer this person: the link is all there is.
-    // Anything else (no answer, signed out) says nothing yet.
+    // Not held, or a members-only community that refuses this person: the link is all there is.
+    // Anything else (no answer, an error page in place of one, signed out) says nothing yet.
     const kind = errorKind(err);
-    if (kind !== 'notFound' && kind !== 'refused' && kind !== 'generic') return { kind: 'unreachable', error: err };
+    if (kind !== 'notFound' && kind !== 'refused') return { kind: 'unreachable', error: err };
+    if (kind === 'refused') {
+      try {
+        // No error is passed on: "refused" would read as the network's answer, and it is not one yet.
+        if (await joinedAlready(communityId)) return { kind: 'unreachable', error: undefined };
+      } catch (unread) {
+        return { kind: 'unreachable', error: unread };
+      }
+    }
   }
 
   if (held) {
@@ -93,10 +137,15 @@ async function resolve(communityId: string, issueId: string, link: IssueHost | n
       const ref = (await getInitiativeRefs(communityId)).find((r) => same(r.contract, issueId));
       if (ref) listed = { server: ref.address, agent: ref.agent };
     } catch (err) {
-      if (!link) return errorKind(err) === 'network' ? { kind: 'unreachable', error: err } : { kind: 'missing' };
+      // Without its list a members-only community's issue gets no pass, and would refuse this member.
+      if (held.membersOnly || !link) return { kind: 'unreachable', error: err };
     }
     const host = listed ?? link;
     if (!host) return { kind: 'missing' };
+    if (held.membersOnly && !listed) {
+      const refusal = await notListed(communityId, issueId, host);
+      if (refusal) return refusal;
+    }
     registerInitiativeHost(issueId, host.server, host.agent, communityId);
     return { kind: 'open', host, holdsCommunity: true, membersOnly: held.membersOnly };
   }
@@ -106,11 +155,7 @@ async function resolve(communityId: string, issueId: string, link: IssueHost | n
   try {
     if (await issueIsMembersOnly(issueId)) return { kind: 'membersOnly' };
   } catch (err) {
-    const kind = errorKind(err);
-    if (kind === 'notFound' || kind === 'refused' || /no public contract/i.test(err instanceof Error ? err.message : '')) {
-      return { kind: 'missing' };
-    }
-    return { kind: 'unreachable', error: err };
+    return isNotThere(err) ? { kind: 'missing' } : { kind: 'unreachable', error: err };
   }
   // An open community answers visitors: its name, from the same node. No name is no harm.
   const details = await getCommunityDetails({ contractId: communityId, host: link }).catch(() => null);

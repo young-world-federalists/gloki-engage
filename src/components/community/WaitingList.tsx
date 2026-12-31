@@ -8,6 +8,7 @@ import { errorKind, errorText, reportError } from '../../services/errorText';
 import { refreshKnocks, useDoorKnocks } from '../../hooks/useDoorKnocks';
 import { MAX_LET_IN, toggleTick } from '../../utils/waitingList';
 import styles from './GettingIn.module.scss';
+import { inTap } from '../../services/ibc';
 
 interface WaitingListProps {
   communityId: string;
@@ -65,7 +66,7 @@ const WaitingList: React.FC<WaitingListProps> = ({ communityId }) => {
         tone: 'error',
         text: kind === 'windowClosed'
           ? error
-          : kind === 'declined' || kind === 'refused'
+          : kind === 'declined' || kind === 'refused' || kind === 'clock'
             ? t('council.b.waiting.failed', 'Nobody was let in. {error}', { error })
             : t('council.b.waiting.unknown', 'We do not know if they were let in. {error}', { error }),
       });
@@ -112,8 +113,8 @@ const WaitingList: React.FC<WaitingListProps> = ({ communityId }) => {
           <p id="waitingWarning" className={styles.help}>
             {t('council.b.waiting.warning', 'Each person can read everything here. Nobody can be removed. Names are what people typed.')}
           </p>
-          <Button variant="primary" loading={busy} disabled={chosen.size === 0} aria-describedby="waitingWarning" onClick={() => void handleLetIn()}>
-            {tn('council.b.waiting.cta', chosen.size, { one: 'Let in the {n} I ticked', other: 'Let in the {n} I ticked' })}
+          <Button variant="primary" loading={busy} disabled={chosen.size === 0} aria-describedby="waitingWarning" onClick={() => void inTap(handleLetIn)}>
+            {tn('council.b.waiting.cta', chosen.size, { zero: 'Let in the ones I ticked', one: 'Let in the {n} I ticked', other: 'Let in the {n} I ticked' })}
           </Button>
         </>
       )}

@@ -1,12 +1,13 @@
 // The round's two polls in the demo layer (W3): no boxes, no proofs, no
 // network; the same states and the same waits in miniature. Implements
 // `TwoBallotsApi`.
+import { voteNow } from '../../pathway/voteClock.ts';
 import { quadraticProblem } from '../../pilot/rules.ts';
 import type { BallotKind, BallotLink, BallotReceipt, BoxCheck, PasteCode, PollState, PublicRecord, RecountVerdict, RoundRef, RoundResult, SendOptions, SendOutcome, SendProgress, TwoBallotChoices, TwoBallotSetup, TwoBallotState } from '../../pilot/types.ts';
 import { PEOPLE } from './people.ts';
 import {
   BALLOT_LINK, assertRound, ballotDrafts, ballotLabels, closesAtOf, countOf, isCounted, isOpen, landed, load, newCode, openVote,
-  resultOfState, update, wait,
+  resultOfState, signerOf, update, wait,
   type DemoState, type ViewerBallot,
 } from './state.ts';
 
@@ -15,16 +16,17 @@ import {
  * page of the app, before pressing Send:
  *   localStorage.setItem('gloki.pilot.demo.failOnce', '1')           both ballots fail to arrive
  *   localStorage.setItem('gloki.pilot.demo.failOnce', 'comparison')  only the comparison ballot fails
+ *   localStorage.setItem('gloki.pilot.demo.failOnce', 'closed')      the comparison ballot meets the close of voting
  * It works once: the send that fails takes it away, and trying again succeeds.
  */
 export const FAIL_ONCE_KEY = 'gloki.pilot.demo.failOnce';
 
-function takeFailure(): 'none' | 'both' | 'comparison' {
+function takeFailure(): 'none' | 'both' | 'comparison' | 'closed' {
   try {
     const value = localStorage.getItem(FAIL_ONCE_KEY);
     if (!value) return 'none';
     localStorage.removeItem(FAIL_ONCE_KEY);
-    return value === 'comparison' ? 'comparison' : 'both';
+    return value === 'comparison' || value === 'closed' ? value : 'both';
   } catch {
     return 'none';
   }
@@ -64,7 +66,7 @@ function receiptOf(s: DemoState, kind: BallotKind): BallotReceipt | null {
   const poll = kindsOf(s).indexOf(kind) + 1;
   // With the boxes first, so not known to be on the ledger, as on the real layer.
   const base = (ballot: ViewerBallot<unknown>) =>
-    ({ kind, poll, sentAt: Math.min(s.start + ballot.at, Date.now()), receiptCode: ballot.code, onLedger: landed(s, ballot) || null });
+    ({ kind, poll, sentAt: Math.min(s.start + ballot.at, voteNow()), receiptCode: ballot.code, onLedger: landed(s, ballot) || null });
   if (kind === 'approval') return s.mine.approval && { ...base(s.mine.approval), approval: s.mine.approval.choice };
   return s.mine.quadratic && { ...base(s.mine.quadratic), quadratic: s.mine.quadratic.choice };
 }
@@ -117,6 +119,7 @@ export async function readTwoBallots(ref: RoundRef): Promise<TwoBallotState> {
     rollSize: PEOPLE.length,
     onRoll: true,
     absent: 0,
+    voters: PEOPLE.map((p) => signerOf(p.key).agent),
     approval: pollOf(s, 'approval'),
     quadratic: pollOf(s, 'quadratic'),
   };
@@ -202,7 +205,7 @@ async function send(choices: TwoBallotChoices, onProgress: (progress: SendProgre
     const refused = !isOpen(before) || !todo.every((kind) => isValid(before, kind, choices));
     // Nothing is made without the boxes' answer, which the page asks for when it shows the vote; what is made already goes.
     const held = todo.filter((kind) => refused || (!made[kind] && checked !== 'agree'));
-    for (const kind of held) failed.push({ kind, reason: refused ? 'refused' : 'box' });
+    for (const kind of held) failed.push({ kind, reason: !isOpen(before) ? 'closed' : refused ? 'refused' : 'box' });
     todo = todo.filter((kind) => !held.includes(kind));
     if (todo.length === 0) return outcome();
 
@@ -223,11 +226,13 @@ async function send(choices: TwoBallotChoices, onProgress: (progress: SendProgre
     // Read again: the presenter may have moved the round on while this ran.
     update((s, now) => {
       for (const kind of todo) {
-        if (!isOpen(s) || s.mine[kind] || !isValid(s, kind, choices)) {
+        if (!isOpen(s)) {
+          failed.push({ kind, reason: 'closed' });
+        } else if (s.mine[kind] || !isValid(s, kind, choices)) {
           failed.push({ kind, reason: 'refused' });
-        } else if (failure === 'both' || (failure === 'comparison' && kind === comparison)) {
+        } else if (failure === 'both' || ((failure === 'comparison' || failure === 'closed') && kind === comparison)) {
           const code = made[kind]?.code ?? sampleCode(kind);
-          failed.push({ kind, reason: 'network', pasteCode: code });
+          failed.push(failure === 'closed' ? { kind, reason: 'closed' } : { kind, reason: 'network', pasteCode: code });
           if (kind === 'approval') made.approval = { choice: approvalOf(choices, s.ballot ?? []), code };
           else made.quadratic = { choice: quadraticOf(choices, s.ballot ?? []), code };
         } else {

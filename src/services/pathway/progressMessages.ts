@@ -82,16 +82,26 @@ function zoneName(date: Date, intlLocale: string, timeZone: string | undefined):
 
 /**
  * Names, dates and quotes in `locale` ('en', 'fr', 'sw'). Dates are in
- * `timeZone` (default: this device's), and a time always names its zone. Pure:
- * it reads no clock. Make one per locale and keep it (it holds its formatters).
+ * `timeZone` (default: this device's), and a time always names its zone. A date
+ * says its year when that is not the current one (`now`, by default the
+ * device's clock): a close a year too late must not look like next week. Make one per locale and keep it (it holds its formatters).
  */
 export function pathwayFormat(
   locale: string,
   stageName: (step: Step) => string = (s) => ENGLISH_STAGES[s],
   timeZone?: string,
+  now: () => number = Date.now,
 ): PathwayFormat {
   const intlLocale = locale === 'en' ? 'en-GB' : locale;
   const dayFormat = new Intl.DateTimeFormat(intlLocale, { weekday: 'short', day: 'numeric', month: 'short', timeZone });
+  const farDayFormat = new Intl.DateTimeFormat(intlLocale, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone });
+  const yearFormat = new Intl.DateTimeFormat('en-GB', { year: 'numeric', timeZone });
+  // English puts a comma after the weekday only when there is a year: left out, so both read alike.
+  const dayText = (d: Date): string => {
+    if (yearFormat.format(d) === yearFormat.format(now())) return dayFormat.format(d);
+    const text = farDayFormat.format(d);
+    return locale === 'en' ? text.replace(',', '') : text;
+  };
   const clockFormat = new Intl.DateTimeFormat(intlLocale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone });
   const listFormat = typeof Intl.ListFormat === 'function' ? new Intl.ListFormat(intlLocale, { type: 'conjunction' }) : null;
   // A zone's name can change with the date (summer time): one per moment read.
@@ -104,7 +114,7 @@ export function pathwayFormat(
     stage: stageName,
     day: (iso) => {
       const d = dateOf(iso);
-      return d ? dayFormat.format(d) : iso;
+      return d ? dayText(d) : iso;
     },
     time: (iso) => {
       const d = dateOf(iso);
@@ -114,11 +124,38 @@ export function pathwayFormat(
         zone = zoneName(d, intlLocale, timeZone);
         zones.set(d.getTime(), zone);
       }
-      return `${dayFormat.format(d)}, ${clockFormat.format(d)} ${zone}`;
+      return `${dayText(d)}, ${clockFormat.format(d)} ${zone}`;
     },
     quote: (text) => (locale === 'fr' ? `«\u00a0${text}\u00a0»` : `“${text}”`),
     list: (items) => (listFormat ? listFormat.format(items) : items.join(', ')),
   };
+}
+
+/**
+ * The same format for a short issue: its `discussion` is Solutions, and its last
+ * step is the Result.
+ */
+export function shortFormat(format: PathwayFormat, t: TFunction): PathwayFormat {
+  return {
+    ...format,
+    stage: (step) =>
+      step === 'mandate' ? t('council.p.step.result', 'Result') : format.stage(step === 'discussion' ? 'proposals' : step),
+  };
+}
+
+/**
+ * Planned dates for one line, in order: each its day, and its time too when another of them
+ * falls on the same day in the reader's zone.
+ */
+export function plannedDays(isos: readonly string[], format: Pick<PathwayFormat, 'day' | 'time'>): string[] {
+  const days = isos.map((iso) => format.day(iso));
+  return isos.map((iso, i) => (days.some((day, j) => j !== i && day === days[i]) ? format.time(iso) : days[i]));
+}
+
+/** "A or B" in the reader's language: any one of them can do it. */
+export function eitherOf(items: string[], locale: string): string {
+  if (typeof Intl.ListFormat !== 'function') return items.join(', ');
+  return new Intl.ListFormat(locale === 'en' ? 'en-GB' : locale, { type: 'disjunction' }).format(items);
 }
 
 let english: PathwayFormat | null = null;
@@ -155,7 +192,9 @@ export const BOX = {
   voteYouVoted: () => msg('pathway.box.voteYouVoted', 'You voted.'),
   voteYouVotedResults: () => msg('pathway.box.voteYouVotedResults', 'You voted. See the results so far.'),
   voteYouVotedSecret: (date: string) => msg('pathway.box.voteYouVotedSecret', 'You voted. Results after {date}.', { date }),
-  mandateYou: () => msg('pathway.box.mandateYou', 'Back it to show you still agree with it. It does not use your points.'),
+  /** At the Mandate, for someone who agreed already. */
+  mandateAgreed: () => msg('council.r.box.agreed', 'You agree with the result.'),
+  mandateYou: () => msg('pathway.box.mandateYou', 'You can say you agree with the result. It does not use your points.'),
 
   // "You", for people who cannot act.
   join: (community: string) => msg('pathway.box.join', 'To take part, join {community}.', { community }),
@@ -172,10 +211,10 @@ export const BOX = {
     msg('pathway.box.verifyVoteNoCount', 'Only verified members can vote. If you are verified before voting closes, you can still vote.'),
   verifyMandate: (r: number, n: number) =>
     msgN('pathway.box.verifyMandate', r, {
-      one: 'Only verified members can back the mandate. You need 1 vouch; you have {n}.',
-      other: 'Only verified members can back the mandate. You need {r} vouches; you have {n}.',
+      one: 'Only verified members can say they agree with the result. You need 1 vouch; you have {n}.',
+      other: 'Only verified members can say they agree with the result. You need {r} vouches; you have {n}.',
     }, { r, n }),
-  verifyMandateNoCount: () => msg('pathway.box.verifyMandateNoCount', 'Only verified members can back the mandate.'),
+  verifyMandateNoCount: () => msg('pathway.box.verifyMandateNoCount', 'Only verified members can say they agree with the result.'),
   notOnList: () =>
     msg('pathway.box.notOnList', "You are not on this vote's voter list. It was fixed when the secret vote was set up. You can follow the result."),
   notOnListUnverified: () =>
@@ -219,7 +258,7 @@ export const BOX = {
       other: 'Voted: {n} of the {r} people on the voter list.',
     }, { n, r }),
   mandateStatus: () => msg('pathway.box.mandateStatus', 'Not binding: it says what the voters want done. This is the last step.'),
-  mandateStatusNone: () => msg('pathway.box.mandateStatusNone', 'There is no mandate. This is the last step.'),
+  mandateStatusNone: () => msg('pathway.box.mandateStatusNone', 'There is nothing to act on. This is the last step.'),
   lastStep: () => msg('pathway.box.lastStep', 'This is the last step.'),
 
   // Status: what comes next, and who starts it (people who cannot move it on).
@@ -232,12 +271,23 @@ export const BOX = {
     msg('pathway.box.voteNoClose', 'Only {mover} can end the vote. No closing time was set.', { mover }),
   voteAdvisory: (date: string, mover: string) =>
     msg('pathway.box.voteAdvisory', 'Planned to close {date}. Only {mover} can end the vote, at any time.', { date, mover }),
-  voteFixed: (date: string, mover: string) =>
-    msg('pathway.box.voteFixed', 'Voting closes {date}. Then only {mover} can publish the result.', { date, mover }),
-  voteFixedPast: (date: string, mover: string) =>
-    msg('pathway.box.voteFixedPast', 'Voting closed {date}. Only {mover} can publish the result.', { date, mover }),
-  voteAfterCount: (mover: string) =>
-    msg('pathway.box.voteAfterCount', 'After the count, only {mover} can publish the result.', { mover }),
+  // A vote that closes at a kept time: the result shows by itself (plan.ts `resultIsOut`, 27 Dec 2026).
+  // `mover` is no longer named: nobody has to publish it.
+  voteFixed: (date: string) =>
+    msg('council.v.voteFixed', 'Voting closes {date}. Then the result shows here by itself.', { date }),
+  voteFixedPast: (date: string) =>
+    msg('council.v.voteFixedPast', 'Voting closed {date}. The result shows here by itself.', { date }),
+  voteAfterCount: () =>
+    msg('council.v.voteAfterCount', 'Once the ballots are counted, the result shows here by itself.'),
+  /** A secret vote with no plan this app can read (from before plans). */
+  votePublishAfterCount: (mover: string) =>
+    msg('council.v.publishAfterCount', 'Once the ballots are counted, the result can be published. Only {mover} can do it.', { mover }),
+  // A vote planned as secret whose set-up no author has finished: nobody can vote, before its closing time or after.
+  voteSetUpWaits: () =>
+    msg('council.v.setUpWaits', 'A secret vote was chosen, and an author has not finished setting it up. Nobody can vote before that.'),
+  voteNeverSetUp: () => msg('council.v.neverSetUp', 'The secret vote was never set up, so no vote was held.'),
+  voteSetUpAgain: () => msg('council.v.setUpAgain', 'An author can still set it up, with a new closing time.'),
+  voteSetUpHere: () => msg('council.v.setUpHere', 'Finish setting up the secret vote, on the card below.'),
   closeMoved: (date: string, name: string) =>
     msg('pathway.box.closeMoved', 'Closing time moved to {date} by {name}.', { date, name }),
 
@@ -251,14 +301,18 @@ export const BOX = {
 
   // The author row at the last step.
   tellResult: () => msg('pathway.box.tellResult', 'Tell the members the result, so they know.'),
+  // The author row of a secret vote: there is no step to take, the result shows by itself.
+  resultByItself: () => msg('council.v.resultByItself', 'Nothing to press: the result shows by itself when the ballots are counted.'),
 };
 
 // ---------------------------------------------------------------------------
 // Who can vote (council plan, December 2026, decision 1): `council.a.*`. French and
 // Swahili are in src/i18n/council/{fr,sw}.a.ts.
 
-const NOT_CHECKED = (): Msg =>
-  msg('council.a.notChecked', 'Gloki has not checked that each account is a different person.');
+// Members vote whether or not they are verified (Eston, 27 Dec 2026: say it as a fact of the rule, not as
+// something Gloki failed to check). The result says how many of them are verified (mandateRecord.ts).
+const NOT_ONLY_VERIFIED = (): Msg =>
+  msg('council.v.membersVerifiedOrNot', 'Members vote whether they are verified or not.');
 
 export const VOTERS = {
   /** Who can vote in a community, by its kind (VoteRuleNote, and the choice when one is created). */
@@ -277,16 +331,16 @@ export const VOTERS = {
         other: '{k} of them joined in the last 7 days.',
       }, { k })]
       : []),
-    NOT_CHECKED(),
+    NOT_ONLY_VERIFIED(),
   ],
   /** The start sheet when the community's kind could not be read. */
   startUnread: (community: string) =>
     msg('council.a.startUnread', 'We could not read whether {community} is for members only, so the vote cannot start yet. Try again.', { community }),
   /** The ballot of a members vote. */
   ballotMembers: (v: number, community: string) =>
-    msgN('council.a.ballotMembers', v, {
-      one: 'Who can vote: the {v} person who was a member of {community} when this vote started. Gloki has not checked that each account is a different person.',
-      other: 'Who can vote: the {v} people who were members of {community} when this vote started. A member let each of them in. Gloki has not checked that each account is a different person.',
+    msgN('council.v.ballotMembers', v, {
+      one: 'Who can vote: the {v} person who was a member of {community} when this vote started.',
+      other: 'Who can vote: the {v} people who were members of {community} when this vote started. A member let each of them in.',
     }, { v, community }),
   /** The ballot of a vote of verified members. */
   ballotVerified: (community: string) =>
@@ -299,7 +353,7 @@ export const VOTERS = {
     msg('council.a.votersUnread', 'This device could not read the voter list, so it shows no ballot and no result. Try again.'),
   /** A secret members vote's ballot, when some of its people had no ballot paper at the set-up. */
   ballotPapers: (r: number, v: number, community: string) =>
-    msg('council.a.ballotPapers', 'Who can vote: {r} of the {v} people who were members of {community} when this vote started, the ones with a ballot paper. A member let each of them in. Gloki has not checked that each account is a different person.', { r, v, community }),
+    msg('council.v.ballotPapers', 'Who can vote: {r} of the {v} people who were members of {community} when this vote started, the ones with a ballot paper. A member let each of them in.', { r, v, community }),
   /** Open ballots in a members vote from people who are not on its list. */
   notOnList: (n: number) =>
     msgN('council.a.notOnList', n, {
@@ -323,6 +377,8 @@ const MOVE_LABELS: Record<MoveId, () => Msg> = {
   startVote: () => msg('pathway.moving.startVote', 'Start the vote'),
   endVote: () => msg('pathway.moving.endVote', 'End the vote and publish'),
   publish: () => msg('pathway.moving.publish', 'Publish the result'),
+  openSolutions: () => msg('council.p.move.open', 'Open solutions'),
+  finishSolutions: () => msg('council.p.move.finish', 'Finish opening solutions'),
 };
 
 export const MOVING = {
@@ -361,7 +417,7 @@ export const MOVING = {
   effectVoteCloses: () => msg('pathway.moving.effectVoteCloses', 'Nobody can add or back solutions after this. Causes close.'),
   effectVoteOpen: () => msg('pathway.moving.effectVoteOpen', 'Anyone who can read this issue will see who gave hearts to what.'),
   effectEndOpen: () =>
-    msg('pathway.moving.effectEndOpen', 'Voting ends now. The solution with the most hearts becomes the mandate. Nobody can vote after this.'),
+    msg('pathway.moving.effectEndOpen', 'Voting ends now. The solution with the most hearts is the result. Nobody can vote after this.'),
   effectEndOpenNoWinner: () => msg('pathway.moving.effectEndOpenNoWinner', 'Voting ends now. Nobody can vote after this.'),
   effectPublish: () => msg('pathway.moving.effectPublish', 'The result is published as counted.'),
 
@@ -413,4 +469,92 @@ export const MOVING = {
     msg('pathway.moving.refuseUncountedPast', 'Voting closed {date}. You can publish the result after the votes are counted.', { date }),
   refuseUncountedNoDate: () =>
     msg('pathway.moving.refuseUncountedNoDate', 'You can publish the result after the votes are counted.'),
+};
+
+// ---------------------------------------------------------------------------
+// The short pathway (services/pathway/shortPath.ts): `council.p.*`. French and
+// Swahili are in src/i18n/council/{fr,sw}-p.ts. The labels of its two moves are
+// in MOVE_LABELS above.
+
+export const SHORT = {
+  // The box at Problem.
+  matterHeading: () => msg('council.p.box.matterHeading', 'Does this matter to you?'),
+  matterYou: () => msg('council.p.box.matterYou', 'Say so if it does. Others see your name. You can undo it.'),
+  matterYouUp: () => msg('council.p.box.matterYouUp', 'You said it matters to you. You can undo it.'),
+  /** The button. */
+  matterYes: () => msg('council.p.box.matterYes', 'This matters to me'),
+  /**
+   * How many say it matters (`a`, the starter left out) of the `n` needed. `starter` is the
+   * starter's name, 'you' when the reader is the starter, '' when the name is not known.
+   */
+  matters: (a: number, n: number, starter: string | 'you' | ''): Msg => {
+    if (starter === 'you') return msg('council.p.box.matterCountYou', 'Others who say it matters: {a} of {n} needed.', { a, n });
+    return starter
+      ? msg('council.p.box.matterCount', 'People who say it matters: {a}. Needed: {n}, not counting {starter}.', { a, n, starter })
+      : msg('council.p.box.matterCountAnon', 'People who say it matters: {a}. Needed: {n}, not counting the person who started it.', { a, n });
+  },
+  /** The same once enough people agree. */
+  mattersMet: (a: number, starter: string | 'you' | ''): Msg => {
+    if (starter === 'you') return msg('council.p.box.matterMetYou', 'Enough others say it matters: {a}.', { a });
+    return starter
+      ? msg('council.p.box.matterMet', 'Enough people say it matters: {a}, not counting {starter}.', { a, starter })
+      : msg('council.p.box.matterMetAnon', 'Enough people say it matters: {a}, not counting the person who started it.', { a });
+  },
+  /** In place of the count in a community of one. */
+  matterAlone: () => msg('council.p.box.matterAlone', 'You are the only member here, so nobody else has to agree.'),
+  nextIfAgreed: (date: string) => msg('council.p.box.nextIfAgreed', 'Next: Solutions, from {date}, once enough people agree.', { date }),
+  nextOpens: (by: string, date: string) => msg('council.p.box.nextOpens', 'Next: Solutions. {by} can open them from {date}.', { by, date }),
+  stillOpen: (date: string) =>
+    msg('council.p.box.stillOpen', 'The date to agree by was {date}. Not enough people have agreed yet, so the issue stays open here.', { date }),
+  /** For whoever moves it on: how many people are missing stands beside the button. */
+  agreeByWas: (date: string) => msg('council.p.box.agreeByWas', 'The date to agree by was {date}.', { date }),
+  waitOpen: (by: string) => msg('council.p.box.waitOpen', 'Waiting for {by} to open solutions.', { by }),
+
+  // The box at Solutions.
+  boxVoteFrom: (by: string, date: string) =>
+    msg('council.p.box.voteFrom', '{by} can start the vote from {date}. Solutions stay open until then.', { by, date }),
+  waitVote: (by: string) => msg('council.p.box.waitVote', 'Waiting for {by} to start the vote. Solutions stay open until then.', { by }),
+  voteCould: (date: string) =>
+    msg('council.p.box.voteCould', 'The vote was planned for {date}. Solutions stay open until you start it.', { date }),
+  halfOpen: () =>
+    msg('council.p.box.halfOpen', 'Members can add solutions now. Finish opening them, so the vote can start later.'),
+
+  // The starter's offer at Problem.
+  coAuthorWhy: () => msg('council.p.box.coAuthorWhy', 'If you are away, nobody can move it on.'),
+  coAuthorAdd: () => msg('council.p.box.coAuthorAdd', 'Add a co-author'),
+
+  // Why a move waits.
+  needDate: (k: number, date: string) =>
+    msgN('council.p.move.needDate', k, {
+      one: 'Solutions can open from {date}, once 1 more person agrees.',
+      other: 'Solutions can open from {date}, once {k} more people agree.',
+    }, { k, date }),
+  needOnly: (k: number) =>
+    msgN('council.p.move.needOnly', k, {
+      one: 'Solutions can open once 1 more person agrees.',
+      other: 'Solutions can open once {k} more people agree.',
+    }, { k }),
+  dateOnly: (date: string) => msg('council.p.move.dateOnly', 'You can open solutions from {date}.', { date }),
+  moveVoteFrom: (date: string) => msg('council.p.move.voteFrom', 'You can start the vote from {date}.', { date }),
+
+  // What a move does.
+  /** The discussion did not load (it is one read, and can grow too long for the node to answer). */
+  causesUnread: () => msg('council.p.move.causesUnread', 'We could not count the causes just now, so there may be none yet.'),
+  opens: () => msg('council.p.move.opens', 'Members can add solutions and back them. Causes stay open until the vote starts.'),
+  opensClosed: () =>
+    msg('council.p.move.opensClosed', 'Nobody can say it matters after this, and the problem text can no longer be edited.'),
+  voteThen: (date: string) => msg('council.p.move.voteThen', 'You can start the vote from {date}.', { date }),
+  /** Real pages only: the panel adds it, `moveEffects` does not. */
+  twoPasskeys: () =>
+    msg('council.p.move.twoPasskeys', 'This is done in two parts, so your device asks for your passkey twice.'),
+  finishDoes: () =>
+    msg('council.p.move.finishDoes', 'Members can already add and back solutions. This makes the vote possible.'),
+
+  // What came of it.
+  halfDone: () =>
+    msg('council.p.move.halfDone', 'Solutions are open. The second part did not go through. You can finish it now or later.'),
+  /** A window gave no answer, and the stage read since says that nothing went through. */
+  notMoved: () => msg('council.p.move.notMoved', 'This has not gone through yet. You can try again.'),
+  opened: () => msg('council.p.move.opened', 'Solutions are open.'),
+  datesUnsaved: () => msg('council.p.move.datesUnsaved', 'Solutions are open, but the new dates were not saved.'),
 };

@@ -16,6 +16,7 @@
 // person can move to a demo page while one of these is still under way.
 import { store } from '../../../store';
 import { currentAgent, join, myContracts, read, type ContractHost } from '../../ibc';
+import { errorCode as thrownCode } from '../../errorText';
 import { COMMUNITY } from '../../contractSources';
 import { hostedContract, type HostedContract } from '../../contractHosts';
 import {
@@ -27,8 +28,10 @@ import {
   ensureBallotPaper, paperPlace as placeOfPaper, readPapers, secretVoteAvailable, takeBallotPaper,
 } from '../../contracts/secretBallot';
 import { secretVoteOpenIn } from '../../openSecretVotes';
+import { voteClockReady, voteNow } from '../../pathway/voteClock';
 import { findDigitalAgentContract, readDigitalAgentProfile } from '../../../components/identity/agent/digitalAgentContract';
 import { agentInRequest } from '../../../utils/joinRequest';
+import { withoutPledges } from '../../pathway/pledges';
 import type { IContract, IPartner } from '../../interfaces';
 import { absoluteLink, roundPath } from '../paths';
 import {
@@ -56,6 +59,14 @@ export function pilotError(code: string, words: string, cause?: unknown): Error 
 
 const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
+/** The codes `services/ibc.ts` puts on what it throws that say more than any message, as the pilot's own. */
+const BY_CODE = new Map<string | undefined, string>([
+  ['no-answer', 'no answer came, so nobody knows whether it went through'],
+  ['other-account', 'it was approved with another account'],
+  ['unreachable', 'the server could not be reached'],
+  ['clock', 'the date or time of this device is wrong, so the server turned it away'],
+]);
+
 /** What the node, the contracts and the approval page say, as codes. The first match counts. */
 const KNOWN: [RegExp, string, string][] = [
   // Closed, or answered with "Not now" on the node's page.
@@ -77,6 +88,9 @@ export async function coded<T>(work: () => Promise<T>): Promise<T> {
   } catch (err) {
     const message = messageOf(err);
     if (message.startsWith('pilot/')) throw err;
+    const code = thrownCode(err);
+    const words = BY_CODE.get(code);
+    if (code && words) throw pilotError(code, words, err);
     const known = KNOWN.find(([pattern]) => pattern.test(message));
     throw known ? pilotError(known[1], known[2], err) : pilotError('failed', message, err);
   }
@@ -141,6 +155,8 @@ async function readIssue(issue: HostedContract): Promise<IssueState> {
   const [details, properties, roles] = (await Promise.all([
     issue.read({ name: 'get_details' }), issue.read({ name: 'get_properties' }), issue.read({ name: 'get_roles' }),
   ])) as [Record<string, unknown>, Record<string, string>, Record<string, unknown>];
+  // What is read here decides whether writing or voting is over (`phaseFrom`, `openForWriting`).
+  await voteClockReady();
   return {
     title: String(details.description ?? ''),
     brief: String(details.explanation ?? ''),
@@ -190,14 +206,14 @@ function recordRefOf(v: Record<string, unknown> | null): RecordRef | null {
 function phaseFrom(state: IssueState, settings: RoundSettings): RoundPhase {
   if (recordRefOf(parsed(state.properties[RECORD_PROPERTY]))) return 'result';
   if (!state.properties[BALLOT_PROPERTY]) return 'writing';
-  return Date.now() < Date.parse(settings.voteCloses) ? 'voting' : 'counting';
+  return voteNow() < Date.parse(settings.voteCloses) ? 'voting' : 'counting';
 }
 
 /** The round's rules, while writing is open: drafts, revisions, co-signatures given and taken back, and comments. */
 async function openForWriting(issue: HostedContract): Promise<RoundSettings> {
   const state = await readIssue(issue);
   const settings = settingsOf(state);
-  if (phaseFrom(state, settings) !== 'writing' || Date.now() >= Date.parse(settings.joinBy)) {
+  if (phaseFrom(state, settings) !== 'writing' || voteNow() >= Date.parse(settings.joinBy)) {
     throw pilotError('writing-closed', 'writing has closed');
   }
   return settings;
@@ -287,9 +303,19 @@ export function readRound(ref: RoundRef): Promise<Round> {
   });
 }
 
-/** One read per issue the community lists; an issue whose node does not answer is left out. */
-async function roundsOf(community: string): Promise<RoundSummary[]> {
+/** What a look for rounds found, and why it may have missed some: the reads nobody answered. */
+interface Look {
+  rounds: RoundSummary[];
+  unread: unknown[];
+}
+
+const wrongClock = (err: unknown): boolean => thrownCode(err) === 'clock';
+const isGone = (err: unknown): boolean => /no such contract/i.test(messageOf(err));
+
+/** One read per issue the community lists; an issue whose node does not answer is left out and noted. */
+async function roundsOf(community: string): Promise<Look> {
   const [refs, details] = await Promise.all([getInitiativeRefs(community), getCommunityDetails({ contractId: community })]);
+  const unread: unknown[] = [];
   const found = await Promise.all(refs.map(async (r): Promise<RoundSummary | null> => {
     const ref: RoundRef = { server: r.address, agent: r.agent, community, round: r.contract };
     listed.add(listedKey(ref));
@@ -300,22 +326,34 @@ async function roundsOf(community: string): Promise<RoundSummary[]> {
       return { ref, title: state.title, communityName: details?.name ?? '', phase: phaseFrom(state, settings) };
     } catch (err) {
       console.warn('[Pilot] an issue could not be read:', err);
+      if (!isGone(err)) unread.push(err);
       return null;
     }
   }));
-  return found.filter((r): r is RoundSummary => r !== null);
+  return { rounds: found.filter((r): r is RoundSummary => r !== null), unread };
+}
+
+/** The rounds that were found. None found while something did not answer is not "no round": it fails, so the person can try again. */
+function roundsIn(looks: Look[]): RoundSummary[] {
+  const rounds = looks.flatMap((l) => l.rounds);
+  const unread = looks.flatMap((l) => l.unread);
+  // Turned away for this device's clock: the server did answer, and `coded` says what is wrong.
+  const clock = unread.find(wrongClock);
+  if (rounds.length === 0 && clock) throw clock;
+  if (rounds.length === 0 && unread.length > 0) throw pilotError('unreachable', 'the rounds could not be read', unread[0]);
+  return rounds;
 }
 
 export function listRounds(community: string): Promise<RoundSummary[]> {
   return coded(async () => {
     signedIn();
-    if (community) return roundsOf(community);
+    if (community) return roundsIn([await roundsOf(community)]);
     const mine = (await myContracts()).filter((c) => isGlokiEngageCommunityContract({ contract: c.contract ?? '' }));
-    const each = await Promise.all(mine.map((c) => roundsOf(c.id).catch((err) => {
+    return roundsIn(await Promise.all(mine.map((c) => roundsOf(c.id).catch((err): Look => {
       console.warn('[Pilot] a community could not be read:', err);
-      return [];
-    })));
-    return each.flat();
+      // One that answers "members only" has let the person go: it holds no round of theirs.
+      return { rounds: [], unread: isGone(err) || /members only/i.test(messageOf(err)) ? [] : [err] };
+    }))));
   });
 }
 
@@ -332,6 +370,16 @@ function storedSettings(settings: RoundSettings): string {
     throw pilotError('bad-settings', 'links have to start with https://');
   }
   return JSON.stringify(read);
+}
+
+/** Whether a new round's rules are on its issue after all: looked for a few times, as a write can land a little later. */
+async function rulesStand(ref: RoundRef): Promise<boolean> {
+  for (let i = 0; i < 4; i++) {
+    if (i > 0) await pause(1000 * i);
+    const state = await roundIssue(ref).then(readIssue).catch(() => null);
+    if (state && parseSettings(state.properties[ROUND_PROPERTY])) return true;
+  }
+  return false;
 }
 
 /**
@@ -361,6 +409,8 @@ export function createRound(input: NewRound): Promise<RoundRef> {
     try {
       await (await roundIssue(ref)).write({ name: 'set_property', values: { key: ROUND_PROPERTY, value } });
     } catch (err) {
+      // Only the answer got lost: the rules may stand, and "not saved" would be wrong.
+      if (thrownCode(err) === 'no-answer' && (await rulesStand(ref))) return ref;
       throw Object.assign(pilotError('round-unfinished', 'the round was created, but its rules could not be saved', err), { ref });
     }
     return ref;
@@ -413,13 +463,20 @@ function noteAsk(key: string, waiting: boolean): void {
   }
 }
 
+/**
+ * Never asked again by itself, and told as it is: approved as someone else in the node's window (it would only
+ * open again), sent without an answer (it may have gone through, and each wait takes minutes), or turned away for
+ * this device's clock.
+ */
+const endsHere = (err: unknown): boolean => ['other-account', 'no-answer', 'clock'].includes(thrownCode(err) ?? '');
+
 /** A node that has just joined is still replaying the community's history: its first answers can be refusals. */
 async function onceReplayed<T>(ask: () => Promise<T>): Promise<T> {
   for (let i = 0; ; i++) {
     try {
       return await ask();
     } catch (err) {
-      if (i === 9 || /approval/i.test(messageOf(err))) throw err;
+      if (i === 9 || endsHere(err) || /approval/i.test(messageOf(err))) throw err;
       await pause(400);
     }
   }
@@ -436,7 +493,8 @@ export function membership(ref: RoundRef): Promise<Membership> {
       triedAt.set(key, Date.now());
       try {
         await join(ref.community, hostOf(ref), COMMUNITY, { quiet: true });
-      } catch {
+      } catch (err) {
+        if (wrongClock(err)) throw err;
         return 'stranger'; // still refused, or the node did not answer: asked again next time
       }
       justJoined = true;
@@ -524,6 +582,7 @@ export function joinRound(ref: RoundRef, key = ''): Promise<void> {
       try {
         await enroll();
       } catch (err) {
+        if (endsHere(err)) throw err;
         const message = messageOf(err);
         if (await holds(ref.community)) {
           // Joined; the enrolment came before the node was ready for it.
@@ -542,6 +601,7 @@ export function joinRound(ref: RoundRef, key = ''): Promise<void> {
     try {
       await onceReplayed(() => ensureBallotPaper(ref.community));
     } catch (err) {
+      if (endsHere(err)) throw err;
       throw pilotError('no-paper', 'you have joined, but your ballot paper could not be registered; try again', err);
     }
   });
@@ -727,10 +787,10 @@ interface StoredComment {
   deleted: boolean;
 }
 
-/** The issue's comments that still stand, in the order they were written. */
+/** The issue's comments that still stand, in the order they were written. Pledges on its result are no part of a round's talk. */
 async function commentsIn(issue: HostedContract): Promise<StoredComment[]> {
   const all = Object.values((await issue.read({ name: 'get_comments' })) as Record<string, StoredComment>);
-  return all.filter((c) => !c.deleted).sort((a, b) => Number(a.id) - Number(b.id));
+  return withoutPledges(all).filter((c) => !c.deleted).sort((a, b) => Number(a.id) - Number(b.id));
 }
 
 const aboutDraft = (category: string): number | null => {

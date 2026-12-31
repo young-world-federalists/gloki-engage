@@ -25,7 +25,7 @@ const RecountLine: React.FC<{ roundRef: RoundRef }> = ({ roundRef: ref }) => {
       <div className={styles.stack}>
         <p className={styles.status} role="status">
           <CircleCheck size={18} aria-hidden className={styles.statusIcon} />
-          <span>{checkedText(t, data.ballots ?? 0)}</span>
+          <span>{checkedText(t, data.ballots ?? 0, data.byHand)}</span>
         </p>
         <p className={styles.note}>{cannotTellText(t)} {twoEachText(t)}</p>
       </div>

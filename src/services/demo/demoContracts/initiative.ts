@@ -1,6 +1,7 @@
 // Mock initiative_contract.py
 import type { IMethod } from '../../interfaces';
 import { readState, writeState, updateState } from '../demoState';
+import { shownStage } from '../../pathway/plan';
 
 const STAGE_ORDER = ['problem', 'discussion', 'proposals', 'vote', 'mandate'] as const;
 const ALLOWED_STAGE_KEYS = [
@@ -78,7 +79,8 @@ export function initiativeRead(contractId: string, method: IMethod, _caller: str
     case 'get_details':
       return s.details;
     case 'get_stage':
-      return s.stage;
+      // As on the network: a vote past its kept closing time shows its Result (pathway/plan.ts).
+      return shownStage(s.stage, s.properties as Record<string, string>);
     case 'get_stage_contract': {
       const key = method.values?.stage_key as string | undefined;
       if (!key || !ALLOWED_STAGE_KEYS.includes(key)) return null;

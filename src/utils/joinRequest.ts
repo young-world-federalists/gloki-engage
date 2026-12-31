@@ -55,16 +55,27 @@ export function cleanName(value: string): string {
 }
 
 /**
- * The agent id in what a member pasted: a bare id, or a request link. A link
+ * The agent id in what a member pasted: a bare id, a request link, or the whole
+ * message the join page gives a newcomer to send, with the link in it. A link
  * names its community, so one made for another community is refused: the
- * member would let the person into the wrong one.
+ * member would let the person into the wrong one. Two different people in one
+ * text are refused too, and an id among other words is never taken.
  */
 export function agentInRequest(text: string, communityId: string): string | null {
   const pasted = text.trim();
   if (AGENT.test(pasted)) return pasted;
+  const found = (pasted.match(/https?:\/\/\S+/g) ?? [])
+    .filter((address) => address.includes(`${LET_IN_PARAM}=`))
+    // A full stop or a bracket after the link belongs to the words around it.
+    .map((address) => agentInLink(address.replace(/[^\w/-]+$/, ''), communityId));
+  const [agent] = found;
+  return agent && found.every((other) => other?.toLowerCase() === agent.toLowerCase()) ? agent : null;
+}
+
+function agentInLink(address: string, communityId: string): string | null {
   let link: URL;
   try {
-    link = new URL(pasted);
+    link = new URL(address);
   } catch {
     return null;
   }

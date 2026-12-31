@@ -16,6 +16,8 @@ import type { AccountKind } from '../../services/interfaces';
 import { isBeta } from '../../appMode';
 import { COUNTRIES, OTHER_COUNTRY, getCountryName } from '../../utils/countries';
 import { LANGUAGE_OPTIONS } from '../../utils/languages';
+import { hasPeople } from '../../features';
+import { isDemoDataMode } from '../../services/dataMode';
 import styles from './Profile.module.scss';
 
 const Profile: React.FC = () => {
@@ -122,6 +124,16 @@ const Profile: React.FC = () => {
         />
       )}
 
+      {hasPeople('profiles') && !isDemoDataMode() && hasAgent && (
+        <Card className={styles.publicPage}>
+          <h2 className={styles.publicHeading}>{t('people.profile.title', 'Your public page')}</h2>
+          <p className={styles.meaning}>{t('people.profile.section', 'A few lines about you and your links, if you want them.')}</p>
+          <Button variant="secondary" onClick={() => navigate('/identity/profile/public')}>
+            {t('people.profile.open', 'Open my public page')}
+          </Button>
+        </Card>
+      )}
+
       {/* Network identity (read-only, informative) */}
       <button
         className={styles.identityToggle}
@@ -186,6 +198,7 @@ const Profile: React.FC = () => {
       <Modal
         isOpen={editing}
         onClose={() => { if (!saving) setEditing(false); }}
+        closeOnBackdrop={false}
         title={t('agent.edit.title', 'Edit profile')}
         closeLabel={t('common.close', 'Close')}
         footer={

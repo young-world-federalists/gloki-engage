@@ -1,16 +1,23 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Send } from 'lucide-react';
 import { Banner, Button, useToast } from '../../shared';
-import { addComment } from '../../../services/pilot';
+import { addComment, listComments, rules } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { useT } from '../../../i18n';
-import { Field, errorText } from '../shared';
-import { useKeptName, useKeptText } from './writing';
+import { Field, errorCode, errorText, isUnsure } from '../shared';
+import { lookAgain } from './lookAgain';
+import { useKeptName, useKeptText, useMe } from './writing';
 import styles from './write.module.scss';
 
 /** Longest comment; the demo layer refuses a longer one too. */
 const COMMENT_LIMIT = 2000;
 const EMPTY = { title: '', body: '', base: 0 };
+
+/** A comment whose answer got lost, and the comments there were before it was posted. */
+interface Lost {
+  body: string;
+  before: Set<number>;
+}
 
 interface ComposerProps {
   /** Translated. */
@@ -38,6 +45,32 @@ const Composer: React.FC<ComposerProps> = ({ label, hint, parentId = 0, about = 
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState<unknown>();
   const [empty, setEmpty] = useState(false);
+  const me = useMe();
+  const lost = useRef<Lost | null>(null);
+
+  /** After an answer that got lost: the comment may stand all the same, and posting again would make a second one. */
+  const postedAnyway = async ({ body, before }: Lost): Promise<boolean> => {
+    const now = await listComments(address).catch(() => []);
+    return now.some((c) => !before.has(c.id) && rules.sameAgent(c.author, me) && c.text === body && c.parentId === parentId && c.about === about);
+  };
+
+  const post = async (body: string) => {
+    // The same text once more after a lost answer: it may have arrived since, or could not be looked for then.
+    const earlier = lost.current?.body === body ? lost.current : null;
+    if (earlier && await postedAnyway(earlier)) return;
+    // Read before the comment is sent: a slower answer could hold the new comment already.
+    const before = earlier?.before ?? await listComments(address).then((all) => new Set(all.map((c) => c.id)), () => null);
+    try {
+      await addComment(address, { text: body, parentId, about });
+    } catch (error) {
+      const code = errorCode(error);
+      if (code && !['failed', 'unreachable', 'no-answer'].includes(code)) throw error;
+      if (!before) throw error;
+      const missing = { body, before };
+      lost.current = missing;
+      if (!(await lookAgain(() => postedAnyway(missing)))) throw error;
+    }
+  };
 
   const send = async () => {
     if (!text.body.trim()) { setEmpty(true); return; }
@@ -45,7 +78,8 @@ const Composer: React.FC<ComposerProps> = ({ label, hint, parentId = 0, about = 
     setSending(true);
     setFailed(undefined);
     try {
-      await addComment(address, { text: text.body, parentId, about });
+      await post(text.body.trim());
+      lost.current = null;
       reset(EMPTY);
       toast.show({ message: t('pilot.write.comment.sent', 'Your comment is posted'), tone: 'success' });
       onSent();
@@ -75,7 +109,7 @@ const Composer: React.FC<ComposerProps> = ({ label, hint, parentId = 0, about = 
         disabled={sending}
       />
       {failed !== undefined && (
-        <Banner tone="error" title={t('pilot.write.comment.failed', 'Your comment was not posted')}>
+        <Banner tone="error" title={isUnsure(failed) ? undefined : t('pilot.write.comment.failed', 'Your comment was not posted')}>
           {errorText(t, failed)} {t('pilot.write.keptHere', 'Your text is still here.')}
         </Banner>
       )}

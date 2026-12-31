@@ -10,10 +10,12 @@ import {
   type BallotKind, type BallotReceipt, type BoxCheck, type Draft, type PollState, type SendProgress, type TwoBallotState,
 } from '../../../services/pilot';
 import { useAppSelector } from '../../../store/hooks';
+import { fromIcon } from '../join/fromIcon';
 import { LoadState, useLoad, whenText } from '../shared';
 import ApprovalBallot from './ApprovalBallot';
 import BallotBadge from './BallotBadge';
 import BoxInfo from './BoxInfo';
+import ClosedStep from './ClosedStep';
 import FailedStep from './FailedStep';
 import Notice from './Notice';
 import QuadraticBallot from './QuadraticBallot';
@@ -23,7 +25,7 @@ import SendingStep from './SendingStep';
 import StartStep from './StartStep';
 import StepFrame from './StepFrame';
 import { useClosing } from './useClosing';
-import { NEW_VISIT, keepVisit, otherKind, readVisit, type Failure, type Step, type Visit } from './visit';
+import { NEW_VISIT, keepVisit, otherKind, readVisit, visitKey, type Failure, type Step, type Visit } from './visit';
 import { ballotName } from './words';
 import styles from './vote.module.scss';
 
@@ -36,7 +38,7 @@ const BallotVisit: React.FC = () => {
   const navigate = useNavigate();
   const demo = useDemoMode();
   const me = useAppSelector((s) => s.user.publicKey);
-  const { ref, round, ballots, reloadBallots } = useRound();
+  const { ref, round, ballots, wrongClock, reloadBallots } = useRound();
 
   if (!round.ballot) {
     return (
@@ -50,16 +52,15 @@ const BallotVisit: React.FC = () => {
       </Notice>
     );
   }
-  if (!ballots || ballots.status === 'none') return <Waiting onAgain={reloadBallots} />;
+  if (!ballots || ballots.status === 'none') return <Waiting wrongClock={wrongClock} onAgain={reloadBallots} />;
   const { approval, quadratic } = ballots;
-  if (ballots.status === 'unusable' || !approval || !quadratic) return <Unusable onAgain={reloadBallots} />;
-  // A visit belongs to one person and one ballot: another one starts afresh.
-  const key = `gloki.pilot.vote.${demo ? 'demo' : 'real'}.${me ?? ''}.${ref.round}.${approval.labels.join(',')}`;
+  if (ballots.status === 'unusable' || !approval || !quadratic) return <Unusable cause={ballots.cause} onAgain={reloadBallots} />;
+  const key = visitKey(demo, me, ref.round, approval.labels);
   return <OpenVisit key={key} storeKey={key} ballots={ballots} approval={approval} quadratic={quadratic} />;
 };
 
 /** The round has a ballot and the layout is reading it. A failed read is silent there, so this says it. */
-const Waiting: React.FC<{ onAgain: () => Promise<void> }> = ({ onAgain }) => {
+const Waiting: React.FC<{ wrongClock: string | null; onAgain: () => Promise<void> }> = ({ wrongClock, onAgain }) => {
   const { t } = useI18n();
   const [late, setLate] = useState(false);
   useEffect(() => {
@@ -74,7 +75,7 @@ const Waiting: React.FC<{ onAgain: () => Promise<void> }> = ({ onAgain }) => {
       title={t('pilot.vote.unread.title', 'Your ballots did not load')}
       actions={<Button onClick={() => { setLate(false); void onAgain(); }}>{t('pilot.vote.again', 'Try again')}</Button>}
     >
-      <p>{t('pilot.vote.unread.body', 'The round’s server may be slow or your connection may be weak. Nothing was sent.')}</p>
+      <p>{wrongClock ?? t('pilot.vote.unread.body', 'The round’s server may be slow or your connection may be weak. Nothing was sent.')}</p>
     </Notice>
   );
 };
@@ -86,21 +87,39 @@ const Busy: React.FC<{ words: string }> = ({ words }) => (
   </div>
 );
 
-const Unusable: React.FC<{ onAgain: () => Promise<void> | void }> = ({ onAgain }) => {
+const Unusable: React.FC<{ cause?: TwoBallotState['cause']; onAgain: () => Promise<void> | void }> = ({ cause, onAgain }) => {
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   return (
     <Notice
       icon={<TriangleAlert size={48} />}
-      title={t('pilot.vote.unusable.title', 'This vote cannot be used on this device right now')}
+      title={cause === 'voter-list'
+        ? t('pilot.vote.badList.title', 'The voter list of this round cannot be trusted')
+        : cause === 'voter-unknown'
+        ? t('pilot.vote.unknownVoter.title', 'This device cannot check the voter list yet')
+        : t('pilot.vote.unusable.title', 'This vote cannot be used on this device right now')}
       actions={
         <Button variant="secondary" loading={busy} onClick={() => { setBusy(true); void Promise.resolve(onAgain()).finally(() => setBusy(false)); }}>
           {t('pilot.vote.unusable.again', 'Check again')}
         </Button>
       }
     >
-      <p>{t('pilot.vote.unusable.body', 'The app checks the vote before it shows a ballot, and this time something did not match. So that your vote is not misused, it offers no ballot here.')}</p>
-      <p>{t('pilot.vote.unusable.next', 'Please tell the organizer that you see this page.')}</p>
+      {cause === 'voter-list' ? (
+        <>
+          <p>{t('pilot.vote.badList.body', 'The list this device was given holds the same voter twice. So this device makes no ballot.')}</p>
+          <p>{t('pilot.vote.badList.next', 'Please tell the organizer that you see this page, and do not vote for now.')}</p>
+        </>
+      ) : cause === 'voter-unknown' ? (
+        <>
+          <p>{t('pilot.vote.unknownVoter.body', 'The list holds a voter this device does not know. Its copy of the community may be behind.')}</p>
+          <p>{t('pilot.vote.unknownVoter.next', 'Check again in a few minutes. If this stays, tell the organizer, and do not vote until it is gone.')}</p>
+        </>
+      ) : (
+        <>
+          <p>{t('pilot.vote.unusable.body', 'The app checks the vote before it shows a ballot, and this time something did not match. So that your vote is not misused, it offers no ballot here.')}</p>
+          <p>{t('pilot.vote.unusable.next', 'Please tell the organizer that you see this page.')}</p>
+        </>
+      )}
     </Notice>
   );
 };
@@ -199,14 +218,21 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
     const kept = made[kind];
     return kept !== undefined && words(kept) !== words(visit[kind]);
   };
+  // What only this device's clock called closed counts for nothing once the vote is read as open: the clock was put right.
+  const failures = open ? visit.failed.filter((f) => f.reason !== 'closed-here') : visit.failed;
+  /** The boxes said at the last Send that voting has closed: nothing goes again, whatever this page's clock says. */
+  const tooLate = failures.some((f) => f.reason === 'closed');
   const missing = ([decides, compares] as BallotKind[])
-    .filter((kind) => !sent(kind) && (made[kind] !== undefined || visit.failed.some((f) => f.kind === kind)))
-    .map((kind) => ({
-      kind,
-      made: made[kind] !== undefined,
-      reason: visit.failed.find((f) => f.kind === kind)?.reason,
-      madeBefore: visit.failed.some((f) => f.kind === kind && f.reason === 'refused') && madeOther(kind),
-    }));
+    .filter((kind) => !sent(kind) && (made[kind] !== undefined || failures.some((f) => f.kind === kind)))
+    .map((kind) => {
+      const reason = failures.find((f) => f.kind === kind)?.reason;
+      return {
+        kind,
+        made: made[kind] !== undefined,
+        reason: reason === 'closed' || reason === 'closed-here' ? undefined : reason,
+        madeBefore: reason === 'refused' && madeOther(kind),
+      };
+    });
   const isMissing = (kind: BallotKind) => missing.some((m) => m.kind === kind);
   /** The ballots still to be filled in. */
   const needed = ([decides, compares] as BallotKind[]).filter((kind) => !sent(kind) && !isMissing(kind));
@@ -244,8 +270,12 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
       }
     }
     setSentBefore(before);
+    // A ballot that was filled in and left out of this Send keeps its choices: it can still be added.
+    const left = ([decides, compares] as BallotKind[])
+      .find((kind) => !kinds.includes(kind) && !sent(kind) && arrived.every((r) => r.kind !== kind) && Object.keys(visit[kind]).length > 0);
+    const done: Visit = left ? { ...NEW_VISIT, [left]: visit[left] } : NEW_VISIT;
+    const next: Visit = failed.length === 0 ? done : { ...visit, ...choices, failed };
     // Written here and not in an effect: the person may have left the page meanwhile.
-    const next: Visit = failed.length === 0 ? NEW_VISIT : { ...visit, ...choices, failed };
     keepVisit(storeKey, next);
     setVisit(next);
     setAnswered({ over: ballots, receipts: arrived });
@@ -283,9 +313,10 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
         closesAt={closesAt}
         closed={!open}
         before={sentBefore}
-        onAdd={open && needed.length === 1 && sent(decides) ? () => go('first', { adding: true }) : undefined}
-        onAgain={open && check !== 'differ' ? (kinds) => void send(kinds) : undefined}
-        stillAway={visit.failed.some((f) => receipts.some((r) => r.kind === f.kind && r.onLedger === false))}
+        onAdd={open && !tooLate && needed.length === 1 && sent(decides) ? () => go('first', { adding: true }) : undefined}
+        tooLate={tooLate}
+        onAgain={open && !tooLate && check !== 'differ' ? (kinds) => void send(kinds) : undefined}
+        stillAway={failures.some((f) => receipts.some((r) => r.kind === f.kind && r.onLedger === false))}
       />
     </StepFrame>
   );
@@ -305,6 +336,21 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
     );
   }
 
+  if (tooLate) {
+    if (missing.length === 0) return receipt;
+    return (
+      <StepFrame key="late" arrive={moved} title={t('pilot.vote.closed.title', 'Voting has closed')}>
+        <ClosedStep
+          roundRef={ref}
+          missing={missing.filter((m) => m.reason !== 'refused').map((m) => m.kind)}
+          refused={missing.filter((m) => m.reason === 'refused').map((m) => m.kind)}
+          arrived={receipts}
+          decides={decides}
+        />
+      </StepFrame>
+    );
+  }
+
   if (sent(decides) && missing.length === 0 && !(visit.adding && needed.length > 0)) return receipt;
 
   if (ballots.onRoll === false && receipts.length === 0 && missing.length === 0) {
@@ -314,6 +360,7 @@ const OpenVisit: React.FC<OpenVisitProps> = ({ storeKey, ballots, approval, quad
         title={t('pilot.vote.noPaper.title', 'This device has no ballot for this round')}
         actions={<Button onClick={() => navigate(paths.roundPath(ref))}>{t('pilot.vote.toHome', 'Back to the round')}</Button>}
       >
+        {fromIcon(t) && <p>{fromIcon(t)}</p>}
         <p>{t('pilot.vote.noPaper.other', 'If you joined on another device or in another browser, your ballot paper is there. Vote from the device and browser you joined with.')}</p>
         <p>{t('pilot.vote.noPaper.late', 'If you joined after voting opened, you cannot vote in this round. The list of voters was fixed when voting opened. You can still follow the round and see the result.')}</p>
         <p>{t('pilot.vote.noPaper.neither', 'If neither is true, tell the organizer. You may be missing from the list of voters.')}</p>

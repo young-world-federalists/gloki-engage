@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Megaphone } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAppSelector, useAppDispatch } from '../../store/hooks';
@@ -7,14 +7,17 @@ import { useContractSyncMany } from '../collaboration/flows/shared/useContractSy
 import { DEMO_COMMUNITIES } from '../../services/demo/fixtures/community';
 import { displayNameFor } from '../../utils/displayName';
 import { isDemoDataMode } from '../../services/dataMode';
-import { communityAccess } from '../../services/contracts/glokiEngageCommunity';
+import { communityAccess, lostItsDescription, noticedLostDescription } from '../../services/contracts/glokiEngageCommunity';
 import { sinceMembersVote } from '../../services/pathway/voters';
+import { pathStage } from '../../services/pathway/shortPath';
 import { MEMBERS_VOTE_FROM } from '../../services/pathway/decisions';
 import { useI18n } from '../../i18n';
 import { isPilot } from '../../appMode';
 import { createRoundPath } from '../../services/pilot/paths';
-import { Banner, Button, EmptyState } from '../shared';
+import { Banner, Button, EmptyState, ErrorState } from '../shared';
+import { useMemberList } from '../../hooks/useVoters';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
+import { useCloseWatch } from '../../hooks/useCloseWatch';
 import type { Step } from '../../types/pathway';
 import CommunityCard from './CommunityCard';
 import BallotPaperNotice from './BallotPaperNotice';
@@ -55,16 +58,18 @@ interface CommunityHomeProps {
 const joinedNotes = new Set<string>();
 
 const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, isDemo }) => {
-  const { t, locale } = useI18n();
+  const { t, tn, locale } = useI18n();
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const { serverUrl, publicKey } = useAppSelector((s) => s.user);
   const {
     communityCollaborations,
-    communityMembers,
+    collaborationsLoading,
+    collaborationsMissing,
     communityProperties,
     profiles,
     initiativeStages,
+    initiativeShort,
   } = useAppSelector((s) => s.communities);
 
   // One-shot "initiative created" confirmation (S18 W1, m3): the new card only
@@ -77,6 +82,10 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
   const [showCommunityCreated, setShowCommunityCreated] = useState(
     () => !!(location.state as { created?: boolean } | null)?.created,
   );
+  // And when its set-up, once cut short, was finished just now, without what the founder wrote.
+  // Asked at each drawing, for this community: not at the first alone, which may have been of another.
+  const [lateSeenFor, setLateSeenFor] = useState('');
+  const setUpLate = lateSeenFor !== communityId && lostItsDescription(communityId);
   // And after joining (JoinCommunity), with what voting needs when the person is not verified yet.
   // Kept for the page's life, not in the history entry: the page can mount again while the
   // community loads after a join, and the entry's state is cleared on the first mount.
@@ -108,6 +117,11 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
     dispatch(fetchCollaborations({ serverUrl, publicKey, contractId: communityId }));
   }, [serverUrl, publicKey, communityId, communityCollaborations, dispatch]);
 
+  // From a click only: the effect above never asks again by itself for a list that did not arrive.
+  const readIssuesAgain = () => {
+    if (serverUrl && publicKey) dispatch(fetchCollaborations({ serverUrl, publicKey, contractId: communityId }));
+  };
+
   const initiatives = useMemo(() => {
     const collabs = communityCollaborations[communityId] ?? [];
     return collabs
@@ -120,13 +134,20 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
   // move (MoveOnPanel, StartVoteSheet), so keeping the read here on Redux too means an
   // advance updates every card showing this initiative immediately, instead
   // of leaving a locally-cached stage stuck at its pre-advance value.
+  // A stage held without the issue's steps (a move made on its page writes the stage alone) is asked for
+  // again, once: this effect runs at every change, and an issue whose properties fail must not loop.
+  const askedSteps = useRef(new Set<string>());
   useEffect(() => {
     if (!serverUrl || !publicKey || initiatives.length === 0) return;
     initiatives.forEach((item) => {
-      if (initiativeStages[item.id]) return;
+      const stage = initiativeStages[item.id];
+      if (stage) {
+        if (stage === '_unknown' || initiativeShort[item.id] !== undefined || askedSteps.current.has(item.id)) return;
+      }
+      askedSteps.current.add(item.id);
       dispatch(fetchInitiativeStage({ serverUrl, publicKey, initiativeId: item.id }));
     });
-  }, [serverUrl, publicKey, initiatives, initiativeStages, dispatch]);
+  }, [serverUrl, publicKey, initiatives, initiativeStages, initiativeShort, dispatch]);
 
   // Re-read an initiative's stage whenever ANY write lands on it — including
   // a stage advance from someone else's client, which nothing else here would
@@ -139,6 +160,9 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
       dispatch(fetchInitiativeStage({ serverUrl, publicKey, initiativeId: changedId }));
     }
   });
+
+  // No write lands on an issue when its vote closes: that moment is watched for.
+  useCloseWatch(initiativeIds);
 
   // Who can read this community, for the line under its name. Real layer only (the demo layer
   // has no such answer); a community that does not answer shows no line.
@@ -171,7 +195,9 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
   // A sample community's mission and countries belong to the demo layer only: a real
   // community that happens to carry a sample's name borrows nothing from it.
   const fixture = demoLayer ? DEMO_COMMUNITIES.find((c) => c.name === props.name) : undefined;
-  const members = Array.isArray(communityMembers[communityId]) ? communityMembers[communityId] : NO_MEMBERS;
+  // null until the list was read: that is not a community without members.
+  const { members: listed, state: listState, reload: readMembersAgain } = useMemberList(communityId);
+  const members = listed ?? NO_MEMBERS;
   const memberCount = members.length;
   const isMember = !!publicKey && members.some((m) => m.toLowerCase() === publicKey.toLowerCase());
 
@@ -196,12 +222,17 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
   // for a spinner then threw away whatever someone was typing inside them.
   // Undefined covers the moment before the first fetch too, so usingSampleData
   // below does not read it as "confirmed empty" and flash the mockup feed.
-  const isLoadingInitiatives = communityCollaborations[communityId] === undefined;
+  const listRead = communityCollaborations[communityId] !== undefined;
+  // Asked for, no longer being read and still not there: the read failed (as in useAllInitiatives).
+  const listFailed = !listRead && collaborationsLoading[communityId] === false;
+  const isLoadingInitiatives = !listRead && !listFailed;
+  // Issues the community lists that did not answer: said, so that nobody takes the list for the whole.
+  const away = collaborationsMissing[communityId]?.length ?? 0;
   // The sample feed is onboarding decoration for the seeded demo communities
   // only — a real community with zero initiatives gets a genuine empty state
   // below, not fake example cards implying activity that doesn't exist.
-  const usingSampleData = !isLoadingInitiatives && isDemo && initiatives.length === 0;
-  const showEmptyState = !isLoadingInitiatives && !isDemo && initiatives.length === 0;
+  const usingSampleData = listRead && isDemo && initiatives.length === 0;
+  const showEmptyState = listRead && away === 0 && !isDemo && initiatives.length === 0;
 
   // Old links that opened a card here (`?initiative=X`, `?open=X`) go on to the issue's page.
   const linkTarget = useCallback(
@@ -221,9 +252,9 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
     },
     [initiatives, communityId, serverUrl, publicKey],
   );
-  useOldIssueLinks(linkTarget, !isLoadingInitiatives);
+  useOldIssueLinks(linkTarget, listRead && away === 0);
   // Back from an issue lands on its card, where it was on the screen.
-  useFeedReturn(!isLoadingInitiatives);
+  useFeedReturn(listRead);
 
   return (
     <div className={styles.home}>
@@ -231,13 +262,20 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
         name={props.name || t('community.fallbackName', 'Community')}
         description={props.description}
         mission={fixture?.mission}
-        memberCount={memberCount}
+        memberCount={listed ? memberCount : null}
+        membersLoading={listState === 'loading'}
         participation={participation}
         isDemo={isDemo}
         access={access?.id === communityId ? access.value : undefined}
         onStartInitiative={() => navigate(isPilot ? createRoundPath(communityId) : `/community/${communityId}/create-initiative`)}
         onOpenMenu={onOpenMenu}
       />
+      {!listed && listState === 'unread' && (
+        <ErrorState
+          message={t('members.loadFailed', 'The member list did not load. Check your connection and try again.')}
+          onRetry={() => void readMembersAgain()}
+        />
+      )}
 
       {/* The pilot build has rounds, and no pathway for a feed of issues. */}
       {isPilot ? <Suspense fallback={null}><CommunityRounds communityId={communityId} /></Suspense> : <div className={styles.feed}>
@@ -272,6 +310,18 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
             {t('community.created', 'Your community is ready. You are its first member.')}
           </Banner>
         )}
+        {setUpLate && (
+          <Banner
+            tone="info"
+            onDismiss={() => {
+              noticedLostDescription(communityId);
+              setLateSeenFor(communityId);
+            }}
+            dismissLabel={t('common.dismiss', 'Dismiss')}
+          >
+            {t('community.unfinished.done', 'Creating this community was cut short. It is finished now. If you wrote a description, it was not kept.')}
+          </Banner>
+        )}
         {showCreated && (
           <Banner
             tone="success"
@@ -288,8 +338,8 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
           <h2 className={styles.feedTitle}>{t('community.activityTitle', 'Issues in this community')}</h2>
           <p className={styles.feedDescription}>
             {t(
-              'pathway.feed.fiveSteps',
-              'Each issue moves through five steps: problem, causes, solutions, vote and mandate. The person who started it moves it from one step to the next.',
+              'council.p.general.issue',
+              'A new issue has three steps: problem, solutions and vote. Then comes a result that people can agree with, pledge to act on and post updates under. The person who started the issue moves it on.',
             )}
           </p>
         </div>
@@ -299,13 +349,34 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
             <div className="loading-spinner-small" />
             <p>{t('community.activityLoading', 'Loading activity…')}</p>
           </div>
+        ) : listFailed ? (
+          <ErrorState
+            title={t('council.p.general.issuesFailed', 'The issues in this community did not load.')}
+            onRetry={readIssuesAgain}
+          />
         ) : (
           <>
+            {away > 0 && (
+              <Banner
+                action={(
+                  <Button size="sm" variant="secondary" loading={collaborationsLoading[communityId]} onClick={readIssuesAgain}>
+                    {t('common.retry', 'Try again')}
+                  </Button>
+                )}
+              >
+                {tn('council.p.general.issuesAway', away, {
+                  one: '{n} issue could not be reached just now, so it is missing from this list.',
+                  other: '{n} issues could not be reached just now, so they are missing from this list.',
+                })}
+              </Banner>
+            )}
             {initiatives.length > 0 && (
               <ul className={styles.cards} role="list">
                 {initiatives.map((item) => {
                   // The list's stage, read for each issue and again on its writes; unknown until then.
                   const step = stepOf(initiativeStages[item.id]);
+                  // Three steps, five, or not known (then the card names the step without a number).
+                  const short = initiativeShort[item.id] ?? null;
                   const authorProfile = item.author ? profiles[item.author] : undefined;
                   return (
                     <li key={item.id}>
@@ -316,7 +387,8 @@ const CommunityHome: React.FC<CommunityHomeProps> = ({ communityId, onOpenMenu, 
                         agent={item.hostAgent || publicKey || 'local'}
                         title={item.title}
                         text={item.description ?? ''}
-                        stage={step ?? 'problem'}
+                        stage={pathStage(step ?? 'problem', short === true)}
+                        short={short}
                         stepKnown={step !== null}
                         meta={item.author ? displayNameFor(authorProfile, item.author, { locale, midSentence: true }) : ''}
                         createdAt={item.createdAt}

@@ -181,28 +181,28 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
             aria-labelledby={ariaLabelledBy}
             aria-label={ariaLabelledBy ? undefined : ariaLabel ?? t('select.search', 'Search...')}
           >
-            {filtered.length === 0 ? (
-              <div className={styles.noResults}>{t('select.noMatches', 'No matches')}</div>
-            ) : (
-              filtered.map((o) => (
-                <button
-                  key={o.value}
-                  type="button"
-                  role="option"
-                  aria-selected={o.value === value}
-                  tabIndex={-1}
-                  className={styles.option}
-                  onClick={() => handleSelect(o.value)}
-                >
-                  {o.icon && (
-                    <span className={styles.optionIcon} aria-hidden>
-                      {o.icon}
-                    </span>
-                  )}
-                  {o.label}
-                </button>
-              ))
-            )}
+            {filtered.map((o) => (
+              <button
+                key={o.value}
+                type="button"
+                role="option"
+                aria-selected={o.value === value}
+                tabIndex={-1}
+                className={styles.option}
+                onClick={() => handleSelect(o.value)}
+              >
+                {o.icon && (
+                  <span className={styles.optionIcon} aria-hidden>
+                    {o.icon}
+                  </span>
+                )}
+                {o.label}
+              </button>
+            ))}
+          </div>
+          {/* Always there while the list is open, so that the words are announced when they come. */}
+          <div role="status" className={filtered.length === 0 ? styles.noResults : undefined}>
+            {filtered.length === 0 && t('select.noMatches', 'No matches')}
           </div>
         </div>
       )}

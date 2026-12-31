@@ -8,6 +8,7 @@ import { communitiesForMode } from '../../services/dataMode';
 import { Button, EmptyState, PersonFigure, TwoStatePage } from '../shared';
 import { toggleStar, toggleHide, unhide } from '../../store/slices/preferencesSlice';
 import { useEventStream } from '../../hooks/useEventStream';
+import { intlLocale } from '../../utils/formatDateTime';
 import { useI18n } from '../../i18n';
 import { isPilot } from '../../appMode';
 import CommunitiesDemo from './Communities.demo';
@@ -22,12 +23,12 @@ const formatCreatedDate = (value: unknown, locale: string): string | null => {
   if (typeof value !== 'string' && typeof value !== 'number') return null;
   const date = new Date(value);
   if (isNaN(date.getTime())) return null;
-  return date.toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' });
+  return date.toLocaleDateString(intlLocale(locale), { year: 'numeric', month: 'short', day: 'numeric' });
 };
 
 /** The real page: the gloki-engage communities this identity holds, read from the network. */
 const CommunitiesReal: React.FC<CommunitiesProps> = ({ showHidden = false }) => {
-  const { locale, t } = useI18n();
+  const { locale, t, tn } = useI18n();
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const user = useAppSelector((state) => state.user);
@@ -206,14 +207,14 @@ const CommunitiesReal: React.FC<CommunitiesProps> = ({ showHidden = false }) => 
               </div>
               {description && <p className={styles.cardDescription}>{description}</p>}
               <div className={styles.cardMeta}>
-                {membersKnown && <span className={styles.metaItem}><Users size={12} /> {memberCount === 1 ? t('community.members.one', '1 member') : t('community.members.many', '{n} members', { n: memberCount })}</span>}
+                {membersKnown && <span className={styles.metaItem}><Users size={12} /> {tn('community.members', memberCount, { one: '1 member', other: '{n} members' })}</span>}
                 {/* Not in the pilot build: its rounds end in a result. */}
                 {!isPilot && issuesKnown && <span
                   className={styles.metaItem}
                   title={unresolvedCount > 0 ? (unresolvedCount === 1 ? t('communities.unresolvedTitle.one', "1 issue did not load and is not counted") : t('communities.unresolvedTitle.many', "{n} issues did not load and are not counted", { n: unresolvedCount })) : undefined}
                 >
-                  <ScrollText size={12} /> {mandateCount === 1 ? t('communities.mandates.one', '1 mandate') : t('communities.mandates.many', '{n} mandates', { n: mandateCount })}
-                  {unresolvedCount > 0 && <span className={styles.metaItemHint}> · {t('communities.unresolved', '{n} not loaded', { n: unresolvedCount })}</span>}
+                  <ScrollText size={12} /> {tn('communities.mandates', mandateCount, { one: '1 mandate', other: '{n} mandates' })}
+                  {unresolvedCount > 0 && <span className={styles.metaItemHint}> · {tn('communities.unresolved', unresolvedCount, { one: '{n} not loaded', other: '{n} not loaded' })}</span>}
                 </span>}
                 {createdDate && (
                   <span className={styles.metaItem}><Calendar size={12} /> {createdDate}</span>

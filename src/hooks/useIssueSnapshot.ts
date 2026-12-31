@@ -12,6 +12,9 @@
 // - A spinner only on the first load: later reads keep what is shown, a failed
 //   one keeps the last good value and says when that was (`checkedAt`); a
 //   stage that cannot be read never replaces a known one.
+// - An issue page reads once when it opens, however fresh the copy its card held:
+//   that copy can be an hour old. What the page has not shown yet is not held
+//   back: it opens at the newest step, with no "moved" notice.
 // - Read again on the issue's events (300 ms after a burst), when events may
 //   have been lost (the stream reopens, the tab returns after 30 s, `online`),
 //   and, for the issue page on screen whose reader's node holds nothing (so no
@@ -34,12 +37,17 @@ import type { IMethod } from '../services/interfaces';
 import { isDemoDataMode } from '../services/dataMode';
 import { resolveInitiativeStageContract } from '../services/contracts/initiative';
 import { holdsContract, onStreamStatus, type StreamStatus } from '../services/ibc';
-import { POLL_MS } from '../services/liveSync';
+import { POLL_MS, openingReadIn } from '../services/liveSync';
 import { refireContract, watchContract } from '../components/collaboration/flows/shared/useContractSync';
-import { useAppSelector } from '../store/hooks';
+import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { getInitiativeRoles } from '../services/initiativeRoles';
 import { takeIssueRoles, useIssueMoverDetail } from './useIssueMovers';
 import type { IssueDetails, IssueSnapshot, Step } from '../types/pathway';
+import { closeIsDue, closeWait } from '../services/pathway/closeWatch';
+import { stageAndClose } from '../services/issueReads';
+import { countDueBy, resultDueAt, resultIsOut, shownStage } from '../services/pathway/plan';
+import { onVoteClock, voteNow } from '../services/pathway/voteClock';
+import { setInitiativeStage } from '../store/slices/communitiesSlice';
 
 /** The snapshot, plus a read on demand ("Try again", "Check again", after your own write in demo). */
 export interface LiveIssueSnapshot extends IssueSnapshot {
@@ -72,6 +80,9 @@ const stepOf = (value: unknown): Step | null =>
 const KEEP_MS = 2000;
 // After the page's own move: how long its event has to bring the new stage before the page reads itself.
 const SETTLE_FALLBACK_MS = 3000;
+// A new step read within this long of a page opening shows at once; later, the person may be
+// reading or writing already, and it waits for "Show {stage}" as any other.
+const OPENING_MS = 2000;
 
 type Values = Pick<
   IssueSnapshot,
@@ -117,11 +128,24 @@ interface Entry extends Where {
   held: boolean;
   stopWatch: (() => void) | null;
   dropTimer: ReturnType<typeof setTimeout> | null;
+  /** When the last read started. */
+  readAt: number;
+  /** An issue page opened on this at this time, and its opening read has not been applied yet. */
+  openedAt: number | null;
+  openTimer: ReturnType<typeof setTimeout> | null;
+  /** When the last issue page on this went away: one back within KEEP_MS has not opened again. */
+  leftAt: number | null;
   /** Asked after each applied read: settle()'s waits. */
   settling: Set<() => void>;
 }
 
 const entries = new Map<string, Entry>();
+/** Lists of issues on screen (home, Issues): their cards' snapshots catch up too, and turn to a new step at once. */
+let lists = 0;
+// The clock was put right after a read: whether a vote is over is asked again.
+onVoteClock(() => {
+  for (const entry of entries.values()) void read(entry);
+});
 
 function set(entry: Entry, next: Partial<Values>): void {
   entry.values = { ...entry.values, ...next };
@@ -175,6 +199,10 @@ function entryFor(where: Where): Entry {
     held: false,
     stopWatch: null,
     dropTimer: null,
+    readAt: 0,
+    openedAt: null,
+    openTimer: null,
+    leftAt: null,
     settling: new Set(),
   };
   entry.view = {
@@ -188,8 +216,8 @@ function entryFor(where: Where): Entry {
   };
   entries.set(where.key, entry);
   // The issue's own events, and the catch-ups while an issue page shows it (this is not a
-  // secret ballot's read). A feed card does not catch up on its own.
-  entry.stopWatch = watchContract(entry.issueId, () => void read(entry), { catchUp: () => entry.pages > 0 });
+  // secret ballot's read), or a list that asks for it (useSnapshotsInList). A feed card does not catch up on its own.
+  entry.stopWatch = watchContract(entry.issueId, () => void read(entry), { catchUp: () => entry.pages > 0 || lists > 0 });
   void read(entry);
   return entry;
 }
@@ -201,6 +229,8 @@ function letGo(entry: Entry): void {
     if (entry.screens > 0 || entry.pages > 0) return;
     entry.stopWatch?.();
     entry.stopWatch = null;
+    if (entry.openTimer) clearTimeout(entry.openTimer);
+    entry.openTimer = null;
     entries.delete(entry.key);
   }, KEEP_MS);
 }
@@ -279,6 +309,7 @@ async function readOnce(entry: Entry): Promise<void> {
   if (entry.values.loadState === 'error') set(entry, { loadState: 'loading' });
 
   const startedAt = Date.now();
+  entry.readAt = startedAt;
   const [detailsRead, stageRead, tallyRead, propertiesRead, rolesRead] = await Promise.allSettled([
     asked(entry, entry.issueId, 'get_details'),
     asked(entry, entry.issueId, 'get_stage'),
@@ -289,14 +320,21 @@ async function readOnce(entry: Entry): Promise<void> {
   ]);
   if (rolesRead.status === 'fulfilled') takeIssueRoles(entry, rolesRead.value, startedAt);
   const details = detailsRead.status === 'fulfilled' ? detailsOf(detailsRead.value, entry.demo) : null;
-  const stage = stageRead.status === 'fulfilled' ? stepOf(stageRead.value) : null;
   const properties = propertiesRead.status === 'fulfilled' ? propertiesOf(propertiesRead.value) : null;
+  const known = properties ?? (entry.values.propertiesKnown ? entry.values.properties : null);
+  // The layer answers with the Result once a kept closing time has passed; this keeps to it whatever
+  // layer answered, so a page that showed the Result never goes back to the Vote.
+  const read = stageRead.status === 'fulfilled' ? stepOf(stageRead.value) : null;
+  const stage = read === 'vote' && known ? stepOf(shownStage(read, known)) : read;
   const tallyOk = tallyRead.status === 'fulfilled';
   const allRead = !!details && !!stage && !!properties && tallyOk;
 
   const was = entry.values;
   const now = Date.now();
   const next: Partial<Values> = {};
+  // The page has only just opened: nobody has read the old step on it yet.
+  const opening = entry.openedAt !== null && now - entry.openedAt < OPENING_MS;
+  if (entry.openedAt !== null && (!opening || startedAt >= entry.openedAt)) entry.openedAt = null;
   if (details) next.details = details;
   if (properties) {
     next.properties = properties;
@@ -311,7 +349,23 @@ async function readOnce(entry: Entry): Promise<void> {
       next.stageChange = null;
     } else if (stage !== was.liveStage) {
       next.liveStage = stage;
-      next.stageChange = stage === was.shownStage ? null : { from: was.shownStage, to: stage, at: new Date(now).toISOString() };
+      // Shown at once on a page that has only just opened, and in a list, which has no "Show {stage}" to press.
+      const atOnce = opening || (lists > 0 && entry.pages === 0);
+      if (atOnce) next.shownStage = stage;
+      next.stageChange = atOnce || stage === was.shownStage ? null : { from: was.shownStage, to: stage, at: new Date(now).toISOString() };
+      // A vote that closed at its kept time: nobody moved it, and nothing a reader was doing can still be
+      // sent, so the page turns to the Result at once rather than hold the ballot with a notice. The box
+      // says it through the page's status region (NowNextBox).
+      if (was.liveStage === 'vote' && was.shownStage === 'vote' && stage === 'mandate' && known && resultIsOut(known, 'vote')) {
+        next.shownStage = stage;
+        next.stageChange = null;
+      }
+      // Back from the Result: the ledger never goes back, so the vote was not over after all (this device's
+      // clock was put right, or a later closing time arrived late). The Vote shows again at once.
+      if (was.shownStage === 'mandate' && stage === 'vote') {
+        next.shownStage = stage;
+        next.stageChange = null;
+      }
     }
     entry.stageKnown = true;
   }
@@ -357,18 +411,48 @@ async function pollTick(entry: Entry): Promise<void> {
   schedulePoll();
 }
 
+/** An issue page opens on a snapshot, its own or one a card has held: read once, and show the newest step known. */
+function openPage(entry: Entry): void {
+  const now = Date.now();
+  // Another page shows it, or this one only mounted again: it keeps what it shows.
+  if (entry.pages > 0 || (entry.leftAt !== null && now - entry.leftAt < KEEP_MS)) return;
+  entry.openedAt = now;
+  if (entry.stageKnown) entry.view.show();
+  const wait = openingReadIn(entry.readAt, now);
+  if (wait === null || entry.openTimer) return;
+  entry.openTimer = setTimeout(() => {
+    entry.openTimer = null;
+    if (entry.pages > 0) void read(entry);
+  }, wait);
+}
+
 function claimPage(where: Where): () => void {
   const entry = entryFor(where);
+  openPage(entry);
   entry.pages++;
   pages.push(entry);
   schedulePoll();
   return () => {
     entry.pages--;
+    entry.leftAt = Date.now();
     const at = pages.lastIndexOf(entry);
     if (at >= 0) pages.splice(at, 1);
     schedulePoll();
     letGo(entry);
   };
+}
+
+/**
+ * For a page that lists issues: while it is on screen, the snapshots its cards read are read again when
+ * events may have been lost, without the issue page's 60 s re-read. Overview reads only, never a ballot.
+ */
+export function useSnapshotsInList(): void {
+  useEffect(() => {
+    lists++;
+    return () => {
+      lists--;
+    };
+  }, []);
 }
 
 // ─── The event stream's state ───────────────────────────────────────────────
@@ -434,6 +518,47 @@ export function useIssueSnapshot(issueId: string, { page = false }: IssueSnapsho
     if (!page || !key || !serverUrl || !publicKey) return undefined;
     return claimPage({ key, issueId, serverUrl, publicKey, demo });
   }, [page, key, issueId, serverUrl, publicKey, demo]);
+
+  // A vote whose result shows by itself at its closing time: read again just after it, so a page
+  // left open turns to the Result with nobody publishing it (pathway/plan.ts `resultIsOut`). No
+  // event comes at that moment, as nothing is written. A read that fails is made again each minute
+  // until the page has turned: `due` is null from then on. The same reads for every reader.
+  const due = resultDueAt(view.properties, view.liveStage);
+  const { refresh } = view;
+  useEffect(() => {
+    if (!due) return undefined;
+    let timer: number | undefined;
+    let left = false;
+    const wait = (tried: boolean) => {
+      window.clearTimeout(timer);
+      const ms = closeWait([due], voteNow(), tried);
+      if (ms !== null && !left) timer = window.setTimeout(() => void look(), ms);
+    };
+    const look = async () => {
+      const now = closeIsDue(due, voteNow());
+      if (now) await refresh().catch(() => {});
+      wait(now);
+    };
+    wait(false);
+    const stopClock = onVoteClock(() => wait(false));
+    return () => {
+      left = true;
+      stopClock();
+      window.clearTimeout(timer);
+    };
+  }, [due, refresh]);
+
+  // The lists keep their own copy of the step: the issue's page tells them what it read of a vote and
+  // of its end, so a card does not stay at "Vote" behind a page that shows the Result.
+  const dispatch = useAppDispatch();
+  const { liveStage, loadState, properties, propertiesKnown } = view;
+  const countBy = propertiesKnown ? countDueBy(properties, liveStage) : null;
+  const voteEnds = propertiesKnown && liveStage ? stageAndClose(liveStage, properties).close?.at ?? null : null;
+  useEffect(() => {
+    if (!page || !issueId || loadState !== 'ready' || (liveStage !== 'vote' && liveStage !== 'mandate')) return;
+    // Properties that were not read say nothing about the closing time: the one the lists have stands.
+    dispatch(setInitiativeStage({ initiativeId: issueId, stage: liveStage, ...(propertiesKnown ? { closesAt: due, voteEnds, countBy } : {}) }));
+  }, [page, issueId, loadState, liveStage, propertiesKnown, due, voteEnds, countBy, dispatch]);
 
   return useMemo(
     () => ({ ...view, roles, stream: demo ? 'open' : shownStream(status) }),

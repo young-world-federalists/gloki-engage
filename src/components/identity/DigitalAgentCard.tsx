@@ -8,7 +8,7 @@ import { initialsOf } from '../../utils/initials';
 import { getPersona, DEMO_PARTICIPATION } from '../../services/demo/fixtures/identity';
 import { getLanguageNative } from '../../utils/languages';
 import { accountKindLabel } from '../onboarding/accountKinds';
-import { useDemoMode } from '../../hooks/useDemoMode';
+import { isDemoDataMode } from '../../services/dataMode';
 import { SmartImage } from '../shared/connectivity';
 import styles from './DigitalAgentCard.module.scss';
 
@@ -27,7 +27,9 @@ const DigitalAgentCard: React.FC<Props> = ({ agent, onEdit }) => {
   // Who vouched and the participation list below come from sample people and a
   // sample history (services/demo/fixtures). A real page shows neither: a
   // person's own card must not show vouches or activity they never had.
-  const isDemo = useDemoMode();
+  // The page's data layer decides, not the flag in the address: the profile page has no
+  // demo and ignores the flag.
+  const isDemo = isDemoDataMode();
   const voucherCountries = isDemo
     ? agent.vouchedBy.map((k) => getPersona(k)?.country).filter((c): c is string => !!c)
     : [];

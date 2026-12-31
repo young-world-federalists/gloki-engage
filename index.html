@@ -4,6 +4,10 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/gloki-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <!-- The home screen icon (26 Dec 2026): opened as an app of its own, the "standalone" in the
+         manifest. On an iPhone it keeps storage apart from Safari, so the sign-in page suggests it
+         before an account exists (src/utils/homeScreen.ts). Square: iOS rounds the corners itself. -->
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preload" href="/fonts/AtkinsonHyperlegible-400.woff2" as="font" type="font/woff2" crossorigin />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- The static title. AppHeader sets "<page title> | Gloki" on each page. -->
@@ -88,21 +92,84 @@
     </script>
     <!-- A publish replaces every file of the app. A page opened in that minute, or
          from a copy of this file the browser kept, asks for files that are gone or
-         not there yet, and would stay on "loading" for good. While the line above
-         is still on the page, a file of this site that fails to load reloads the
-         page once, after a moment; a second failure within five minutes says what
-         happened instead, so the page never reloads in a loop. Nothing was typed
-         yet at this point, so nothing is lost. Once the app is on the page,
-         src/services/appUpdate.ts takes over (same storage key, `RELOADED_KEY` there). -->
+         not there yet, and would stay on "loading" for good. A bad connection does the
+         same. So when a file of this site fails to load, this asks the site, after a
+         moment, for its own index.html. What happens then:
+         - It names a newer version: the page reloads once. A second time within five
+           minutes it says what happened instead, so the page never reloads in a loop.
+         - It names this same version: no reload by itself, only a line and a button. The
+           line speaks of an update if the site says the file is gone.
+         - The site answers with an error (503): no publish, and a reload could end on the
+           error page. A line and a button.
+         - No answer: a reload would end on the browser's own error page. The line says
+           that there is no connection, and once the browser is online again the site is
+           asked again: if it answers, the page reloads, still once in five minutes.
+         Once the app is on the page, src/services/appUpdate.ts takes over: the same rules
+         and the same storage key (`RELOADED_KEY` there). Change the two together. -->
     <script>
       (function () {
-        var KEY = 'gloki.reloadedForUpdate', done = false;
-        function say() {
+        var KEY = 'gloki.reloadedForUpdate', done = false, typed = false;
+        var own = document.querySelector('script[type="module"][src]');
+        document.addEventListener('input', function () { typed = true; }, true);
+        // Calls back with 'newer', 'same', 'gone' (the same version, without `url`), 'trouble'
+        // (an error of the site's) or 'none' (no answer, or not from the app). As askSite in appUpdate.ts.
+        function ask(url, then) {
+          var over = false;
+          function end(answer) { if (!over) { over = true; then(answer); } }
+          if (navigator.onLine === false || !window.fetch) return end('none');
+          setTimeout(function () { end('none'); }, 10000);
+          fetch('%BASE_URL%', { cache: 'no-store', credentials: 'omit' }).then(function (r) {
+            if (!r.ok) return end('trouble');
+            return r.text().then(function (html) {
+              var tag = (html.match(/<script\b[^>]*>/gi) || []).filter(function (t) { return /\btype=["']?module\b/i.test(t); })[0];
+              var src = tag && /\bsrc=["']([^"']+)["']/i.exec(tag);
+              own = own || document.querySelector('script[type="module"][src]');
+              if (!src || !own) return end('none');
+              if (src[1] !== own.getAttribute('src')) return end('newer');
+              return fetch(url, { method: 'HEAD', cache: 'no-store', credentials: 'omit' }).then(function (f) {
+                end(f.status === 404 || f.status === 410 ? 'gone' : 'same');
+              }, function () { end('same'); }); // the site answers, only this file does not arrive
+            });
+          }).catch(function () { end('none'); });
+        }
+        // `what`: 'offline', 'still' (pressed, and still no connection), 'updated' or 'part'.
+        function say(what, url) {
           var p = document.getElementById('boot'), l = document.documentElement.lang;
           if (!p) return;
-          p.textContent = l === 'fr' ? 'Gloki vient d’être mis à jour. Rechargez cette page dans une minute.'
-            : l === 'sw' ? 'Gloki imesasishwa sasa hivi. Pakia ukurasa huu upya baada ya dakika moja.'
-            : 'Gloki was just updated. Reload this page in a minute.';
+          p.setAttribute('role', 'status');
+          p.textContent = what === 'offline'
+            ? (l === 'fr' ? 'Pas de connexion. Rechargez cette page quand vous serez de nouveau en ligne.'
+              : l === 'sw' ? 'Hakuna mtandao. Pakia ukurasa huu upya ukirudi mtandaoni.'
+              : 'No connection. Reload this page when you are back online.')
+            : what === 'still'
+              ? (l === 'fr' ? 'Il n’y a toujours pas de connexion. Réessayez dans un instant.'
+                : l === 'sw' ? 'Bado hakuna mtandao. Jaribu tena baada ya muda mfupi.'
+                : 'There is still no connection. Try again in a moment.')
+              : what === 'updated'
+                ? (l === 'fr' ? 'Gloki vient d’être mis à jour. Rechargez cette page dans une minute.'
+                  : l === 'sw' ? 'Gloki imesasishwa sasa hivi. Pakia ukurasa huu upya baada ya dakika moja.'
+                  : 'Gloki was just updated. Reload this page in a minute.')
+                : (l === 'fr' ? 'Une partie de Gloki ne s’est pas chargée. Rechargez cette page dans une minute.'
+                  : l === 'sw' ? 'Sehemu ya Gloki haikupakia. Pakia ukurasa huu upya baada ya dakika moja.'
+                  : 'Part of Gloki did not load. Reload this page in a minute.');
+          if (document.getElementById('boot-reload')) return;
+          var b = document.createElement('button');
+          b.id = 'boot-reload';
+          b.type = 'button';
+          b.textContent = l === 'fr' ? 'Recharger la page' : l === 'sw' ? 'Pakia ukurasa upya' : 'Reload the page';
+          b.style.cssText = 'font:600 17px/1.5 system-ui,sans-serif;min-height:44px;padding:8px 20px;margin:0 24px';
+          b.onclick = function () {
+            if (b.disabled) return;
+            b.disabled = true;
+            ask(url, function (answer) {
+              b.disabled = false;
+              if (answer === 'none') return say('still', url);
+              if (answer === 'trouble') return say('part', url);
+              try { sessionStorage.setItem(KEY, String(Date.now())); } catch (x) { /* the person asked: reload all the same */ }
+              location.reload();
+            });
+          };
+          p.parentNode.appendChild(b);
         }
         window.addEventListener('error', function (e) {
           var el = e.target;
@@ -110,12 +177,29 @@
           var url = el.tagName === 'SCRIPT' ? el.src : el.tagName === 'LINK' && el.rel === 'stylesheet' ? el.href : '';
           if (!url || url.indexOf(location.origin + '/') !== 0) return;
           done = true;
-          try {
-            var last = Number(sessionStorage.getItem(KEY)) || 0;
-            if (Date.now() - last < 300000) return say();
-            sessionStorage.setItem(KEY, String(Date.now()));
-          } catch (x) { return say(); } // storage blocked: a loop could not be stopped
-          setTimeout(function () { location.reload(); }, 3000);
+          var wasOffline = false;
+          function look() {
+            if (wasOffline && !document.getElementById('boot')) return; // the app came up meanwhile
+            ask(url, function (answer) {
+              if (answer === 'none') {
+                wasOffline = true;
+                window.addEventListener('online', look, { once: true });
+                return say('offline', url);
+              }
+              var line = answer === 'newer' || answer === 'gone' ? 'updated' : 'part';
+              // A stylesheet can simply be asked for again.
+              if (answer !== 'newer' && el.tagName === 'LINK') el.parentNode.appendChild(el.cloneNode());
+              if (answer !== 'newer' && !(answer === 'same' && wasOffline)) return say(line, url);
+              if (typed) return; // the app came up without this file and is in use
+              try {
+                var last = Number(sessionStorage.getItem(KEY)) || 0;
+                if (Date.now() - last < 300000) return say(line, url);
+                sessionStorage.setItem(KEY, String(Date.now()));
+              } catch (x) { return say(line, url); } // storage blocked: a loop could not be stopped
+              location.reload();
+            });
+          }
+          setTimeout(look, 3000);
         }, true);
       })();
     </script>

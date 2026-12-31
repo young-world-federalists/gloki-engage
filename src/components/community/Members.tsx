@@ -1,4 +1,5 @@
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAppSelector } from '../../store/hooks';
 import type { IProfile } from '../../services/interfaces';
 import ApprovalDialog from './dialogs/ApprovalDialog';
@@ -6,20 +7,22 @@ import { useAlert } from '../shared/useAlert';
 import styles from './Members.module.scss';
 import { requestJoin } from '../../services/contracts/community';
 import { useCommunityTrust } from '../../hooks/useCommunityTrust';
+import { useMemberList } from '../../hooks/useVoters';
 import { Users, Share2 } from 'lucide-react';
-import { UserIdentity, Button, EmptyState, Badge, PeopleCount, PersonFigure } from '../shared';
+import { UserIdentity, Button, EmptyState, ErrorState, Badge, PeopleCount, PersonFigure } from '../shared';
 import { SmartImage } from '../shared/connectivity';
 import { displayNameFor } from '../../utils/displayName';
 import type { TrustState } from '../../services/trustModel';
-import { eventStreamService } from '../../services/eventStream';
-import type { BlockchainEvent } from '../../services/eventStream';
 import { useT, useTn } from '../../i18n';
-import { communityAccess } from '../../services/contracts/glokiEngageCommunity';
+import { communityAccess, communityEdition, joinCommunity } from '../../services/contracts/glokiEngageCommunity';
+import { isDemoDataMode } from '../../services/dataMode';
+import { reportError } from '../../services/errorText';
 import LetIn from './LetIn';
 import GroupLink from './GroupLink';
 import WaitingList from './WaitingList';
 import VoteRuleNote from './VoteRuleNote';
 import { isPilot } from '../../appMode';
+import { pendingInvite, rememberInvite } from '../../utils/inviteMessage';
 
 interface MemberItemProps {
   publicKey: string;
@@ -72,6 +75,7 @@ const MemberItem: React.FC<MemberItemProps> = ({
         <div className={styles.nameRow}>
           <UserIdentity
             name={displayName}
+            personId={publicKey}
             countryCode={profile?.country}
             trustState={trustState}
             size="sm"
@@ -104,10 +108,17 @@ interface MembersProps {
 const Members: React.FC<MembersProps> = ({ communityId, onShareInvite }) => {
   const t = useT();
   const tn = useTn();
-  const { communityMembers, communityTasks, communityNominates, profiles } = useAppSelector((state) => state.communities);
-  const { publicKey, serverUrl } = useAppSelector((state) => state.user);
+  const { membersLoading, communityTasks, communityNominates, profiles } = useAppSelector((state) => state.communities);
+  const navigate = useNavigate();
+  const { publicKey, serverUrl, contracts, digitalAgentContractId, digitalAgentProfile, digitalAgentProfileChecked } =
+    useAppSelector((state) => state.user);
+  const communityName = useAppSelector((state) => state.communities.communityProperties[communityId]?.name);
+  // The page's data layer, read while rendering.
+  const demo = isDemoDataMode();
+  // null until the list was read: that is not an empty community, and says nothing of who is in it.
+  const { members: listed, state: listState, reload } = useMemberList(communityId);
   const trust = useCommunityTrust(communityId);
-  const allMembers: string[] = Array.isArray(communityMembers[communityId]) ? communityMembers[communityId] : [];
+  const allMembers: string[] = listed ?? [];
   const tasks: Record<string, boolean> = communityTasks[communityId] || {};
   const taskAgents: string[] = Object.keys(tasks);
   const nominates: string[] = Array.isArray(communityNominates[communityId]) ? communityNominates[communityId] : [];
@@ -179,6 +190,10 @@ const Members: React.FC<MembersProps> = ({ communityId, onShareInvite }) => {
     nominates.includes(publicKey)
   );
 
+  // Someone whose join was cut short: their node holds the community, and its member list does not
+  // name them. A guest is not that far: opening their invitation again finishes it.
+  const canJoin = !currentUserInList && !!publicKey && contracts.find((c) => c.id === communityId)?.role !== 'guest';
+
   // A members-only community takes in only people a member let in: its members get a link for a
   // group and the list of who waits. An open one refuses nobody, so it shows neither.
   const [membersOnly, setMembersOnly] = useState('');
@@ -196,58 +211,67 @@ const Members: React.FC<MembersProps> = ({ communityId, onShareInvite }) => {
   // The pilot build invites people to a round, on the round's own page.
   const letsPeopleIn = !isPilot && !!currentUserInList && membersOnly === communityId;
 
-  const joinRequestResponseRef = useRef<unknown>(null);
-  const contractWriteListenerRef = useRef<((event: BlockchainEvent) => void) | null>(null);
-
-  const cleanupJoinListener = useCallback(() => {
-    if (contractWriteListenerRef.current) {
-      eventStreamService.removeEventListener('contract_write', contractWriteListenerRef.current);
-      contractWriteListenerRef.current = null;
-    }
-    joinRequestResponseRef.current = null;
-    setIsJoining(false);
-  }, [setIsJoining]);
-
-  useEffect(() => {
-    return () => {
-      cleanupJoinListener();
-    };
-  }, [cleanupJoinListener]);
-
   const handleJoinCommunity = async () => {
     if (!serverUrl || !publicKey || !communityId) return;
 
-    setIsJoining(true);
-
-    const handleContractWrite = (event: BlockchainEvent) => {
-      if (event.contract === communityId && joinRequestResponseRef.current) {
-        if (event.request === joinRequestResponseRef.current) {
-          if (event.reply === false) {
-            void showAlert(
-              t('members.tooManyNominates', 'Too many people are waiting to join this community. Try again later.'),
-              { title: t('members.joinErrorTitle', "Couldn't join") },
-            );
-          }
-          cleanupJoinListener();
+    // The name first, as on the join page: the member list would show none. The welcome steps lead
+    // to the invitation kept here, and the join page finishes the join. The one that brought them
+    // here is kept as it is, with its key; without one, their own node stands for the member's.
+    if (!demo && !digitalAgentProfile) {
+      try {
+        if (pendingInvite()?.contract.toLowerCase() !== communityId.toLowerCase()) {
+          rememberInvite({
+            server: serverUrl, agent: publicKey, contract: communityId, name: String(communityName ?? ''),
+            by: '', door: '', edition: await communityEdition(communityId), key: '',
+          });
         }
+      } catch (error) {
+        reportError('Members.join', error); // the welcome steps still come first; the person opens the community again
       }
-    };
+      navigate('/welcome');
+      return;
+    }
 
-    contractWriteListenerRef.current = handleContractWrite;
-    eventStreamService.addEventListener('contract_write', handleContractWrite);
-
+    setIsJoining(true);
     try {
-      const response = await requestJoin(serverUrl, publicKey, communityId);
-      joinRequestResponseRef.current = response;
+      if (demo) {
+        await requestJoin(serverUrl, publicKey, communityId);
+      } else {
+        await joinCommunity({
+          contractId: communityId,
+          // Used only to join a community the person's node does not hold; communityEdition fails for one.
+          host: { server: serverUrl, agent: publicKey },
+          serverUrl,
+          profile: digitalAgentContractId || '',
+          edition: await communityEdition(communityId),
+        });
+      }
+      await reload();
     } catch (error) {
-      console.error('Failed to join community:', error);
+      reportError('Members.join', error);
       void showAlert(
         t('members.joinFailed', 'You have not joined yet: something went wrong. Try again.'),
         { title: t('members.joinErrorTitle', "Couldn't join") },
       );
-      cleanupJoinListener();
+    } finally {
+      setIsJoining(false);
     }
   };
+
+  if (!listed) {
+    return (
+      <div className={styles.container}>
+        {listState === 'loading' || membersLoading[communityId] ? (
+          <p className={styles.memberCount} role="status">{t('common.loading', 'Loading…')}</p>
+        ) : (
+          <ErrorState
+            message={t('members.loadFailed', 'The member list did not load. Check your connection and try again.')}
+            onRetry={() => void reload()}
+          />
+        )}
+      </div>
+    );
+  }
 
   return (
     <>
@@ -260,7 +284,7 @@ const Members: React.FC<MembersProps> = ({ communityId, onShareInvite }) => {
           <VoteRuleNote communityId={communityId} className={styles.memberCount} />
         </div>
 
-        {currentUserInList && onShareInvite && (
+        {!isPilot && currentUserInList && onShareInvite && (
           <div className={styles.inviteRow}>
             <Button variant="primary" leftIcon={<Share2 size={16} aria-hidden />} onClick={onShareInvite}>
               {t('members.shareInvite', 'Share an invitation')}
@@ -275,11 +299,11 @@ const Members: React.FC<MembersProps> = ({ communityId, onShareInvite }) => {
           </>
         )}
 
-        {currentUserInList && <LetIn communityId={communityId} members={allMembers} />}
+        {currentUserInList && <LetIn key={`letin-${communityId}`} communityId={communityId} members={allMembers} />}
 
-        {!currentUserInList && publicKey && (
+        {canJoin && (
           <div className={styles.joinSection}>
-            <Button variant="primary" loading={isJoining} onClick={handleJoinCommunity}>
+            <Button variant="primary" loading={isJoining} disabled={!demo && !digitalAgentProfileChecked} onClick={handleJoinCommunity}>
               {t('members.join', 'Join')}
             </Button>
           </div>

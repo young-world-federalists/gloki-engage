@@ -13,25 +13,28 @@
 // The page passes what it knows better (`facts`: a secret vote's numbers from
 // useSecretVote) and does the actions (`onAction`, `actionSlot`): the box
 // writes nothing but moves, dates and the people who move it on.
-import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Check } from 'lucide-react';
 import { useI18n } from '../../../i18n';
 import { reconnectStream } from '../../../services/ibc';
 import { pageStatus } from '../../../services/liveSync';
 import { isDemoDataMode } from '../../../services/dataMode';
 import { useDemoLink } from '../../../hooks/useDemoMode';
-import { progress } from '../../../services/pathway/progress';
-import { everyoneVoted, isPast, nextStep, voteClosedNow } from '../../../services/pathway/moveEffects';
-import { BOX, msg, msgText, msgsText } from '../../../services/pathway/progressMessages';
+import { leftStepView, progress } from '../../../services/pathway/progress';
+import { resultIsOut } from '../../../services/pathway/plan';
+import { everyoneVoted, isPast, nextShown, secondsMissing, voteClosedNow } from '../../../services/pathway/moveEffects';
+import { BOX, SHORT, msg, msgText, msgsText } from '../../../services/pathway/progressMessages';
 import type { ReadyReason } from '../../../services/pathway/messages';
 import type { PathwayFormat } from '../../../services/pathway/progressMessages';
+import { RESPOND_ID } from '../../mandate/respondId';
 import type { ActionId, ProgressInput, ProgressView, Step } from '../../../types/pathway';
 import { Button } from '../../shared';
 import CatchUpLine from './CatchUpLine';
 import { useCatchUp } from './useCatchUp';
 import LiveNotice from './LiveNotice';
 import MoveOnPanel from './MoveOnPanel';
+import { heldBack, isOwnMove, openWithCapital } from './moving';
 import ShareMessageButton from './ShareMessageButton';
 import type { VoteStarted } from './StartVoteSheet';
 import { useProgressInput, type BoxFacts, type NowNextState } from './useProgressInput';
@@ -44,7 +47,7 @@ export interface NowNextBoxProps {
   facts?: BoxFacts;
   /**
    * The box's primary action was pressed. 'second' comes with the answer
-   * ('up': "Second it", 'down': "Not for me"; the same answer again undoes it).
+   * ('up': "Second it", or "This matters to me" on a short issue; 'down': "Not for me"; the same answer again undoes it).
    * Without a handler, 'getVerified', 'newIssueFrom' and 'join' open their
    * pages, and the other actions are not shown.
    */
@@ -69,6 +72,8 @@ export interface NowNextBoxProps {
   remember?: boolean;
   /** Told the counts the box holds whenever they change (the page's five steps say them too): nothing more is read for it. */
   onCounts?: (counts: ProgressInput['counts'] | null) => void;
+  /** The page's "Share this issue", for an author whose issue waits for more people. */
+  onShare?: () => Promise<void>;
 }
 
 const RECONNECTING_SHOWN_MS = 10_000;
@@ -158,6 +163,7 @@ class KeepWorkInPlace extends Component<{ box: HTMLElement | null; children: Rea
 function readyReason(input: ProgressInput, format: PathwayFormat): ReadyReason | null {
   switch (input.stage) {
     case 'problem':
+      if (input.short) return { why: 'agreed', up: input.counts.seconds };
       return { why: 'seconded', up: input.counts.seconds, members: input.counts.members };
     case 'discussion':
     case 'proposals':
@@ -223,7 +229,7 @@ function Loading() {
 
 export default function NowNextBox({
   issueId, communityId, facts, onAction, actionSlot, actionBusy, onEditProblem, onMoved, onVoteStarted,
-  secretChoice, secretReady, extra, remember = true, onCounts,
+  secretChoice, secretReady, extra, remember = true, onCounts, onShare,
 }: NowNextBoxProps) {
   const { t, tn } = useI18n();
   const navigate = useNavigate();
@@ -231,7 +237,12 @@ export default function NowNextBox({
   const demo = isDemoDataMode();
   const state = useProgressInput(issueId, communityId, { facts });
   const { input, format, snapshot } = state;
-  const view = boxView(state);
+  // Someone else moved the issue and the page still shows the step before. (During this page's own move
+  // the panel keeps its row as it is.)
+  const held = heldBack(state);
+  const own = isOwnMove(issueId, snapshot.liveStage) || (!!state.short && isOwnMove(issueId, 'discussion'));
+  const current = boxView(state);
+  const view = current && held && !own ? leftStepView(current) : current;
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [boxEl, setBoxEl] = useState<HTMLElement | null>(null);
   const news = useCatchUp(state, remember);
@@ -243,16 +254,41 @@ export default function NowNextBox({
 
   // "That is enough to move on.": said once when it becomes true during the visit.
   // Not when the members cannot be counted (a non-member's page): never "1 of 0 members".
-  const met = !!input && input.stage === 'problem' && input.counts.members > 0 && input.counts.seconds >= input.counts.needed;
+  const met = !!input && input.stage === 'problem' && input.counts.members > 0
+    && (input.short ? secondsMissing(input) === 0 : input.counts.seconds >= input.counts.needed);
   const wasMet = useRef<boolean | null>(null);
   useEffect(() => {
     if (!input || input.stage !== 'problem') {
       wasMet.current = null;
       return;
     }
-    if (wasMet.current === false && met) pageStatus.say(msgText(t, tn, BOX.problemSecondedMet(input.counts.seconds, input.counts.members)));
+    if (wasMet.current === false && met) {
+      pageStatus.say(msgText(t, tn, input.short
+        ? SHORT.mattersMet(input.counts.seconds, input.person === 'author' ? 'you' : input.short.starter)
+        : BOX.problemSecondedMet(input.counts.seconds, input.counts.members)));
+    }
     wasMet.current = met;
   }, [met, input, t, tn]);
+
+  // The step on screen and the live one can be the same step of a short issue (its solutions are open
+  // in both): the page takes the new one at once, with no notice.
+  const caughtUp = snapshot.loadState === 'ready' && snapshot.propertiesKnown && !held && snapshot.liveStage !== snapshot.shownStage;
+  const { show } = snapshot;
+  useEffect(() => {
+    if (caughtUp) show();
+  }, [caughtUp, show]);
+
+  // A vote that closed at its kept time turns the page to its Result with no notice (useIssueSnapshot):
+  // said once through the page's status region, so a reader who does not see the page change hears it.
+  const shownStep = snapshot.loadState === 'ready' ? snapshot.shownStage : null;
+  const lastStep = useRef<Step | null>(null);
+  useEffect(() => {
+    const was = lastStep.current;
+    lastStep.current = shownStep;
+    if (was === 'vote' && shownStep === 'mandate' && resultIsOut(snapshot.properties, 'vote')) {
+      pageStatus.say(t('council.v.closedHere', 'Voting has closed. The result shows here.'));
+    }
+  }, [shownStep, snapshot.properties, t]);
 
   // The event stream: off for a while, or reconnecting for over 10 s.
   const closed = useHeldFor(!demo && state.status === 'ready' && snapshot.stream === 'closed', CLOSED_SHOWN_MS);
@@ -326,11 +362,12 @@ export default function NowNextBox({
               size="lg"
               fullWidth
               aria-pressed={answer === 'up'}
+              leftIcon={input.short && answer === 'up' ? <Check size={18} aria-hidden /> : undefined}
               loading={actionBusy}
               data-pathway="box-action"
               onClick={() => onAction('second', 'up')}
             >
-              {t('mechanisms.problem.second', 'Second it')}
+              {input.short ? msgText(t, tn, SHORT.matterYes()) : t('mechanisms.problem.second', 'Second it')}
             </Button>
             <Button
               type="button"
@@ -338,6 +375,7 @@ export default function NowNextBox({
               size="lg"
               fullWidth
               aria-pressed={answer === 'down'}
+              leftIcon={input.short && answer === 'down' ? <Check size={18} aria-hidden /> : undefined}
               disabled={actionBusy}
               onClick={() => onAction('second', 'down')}
             >
@@ -350,6 +388,14 @@ export default function NowNextBox({
           <Button type="button" variant="primary" size="lg" fullWidth data-pathway="box-action"
             onClick={() => (onAction ? onAction('getVerified') : go('/identity/verification'))}>
             {t('gate.getVerified', 'Get verified')}
+          </Button>
+        );
+      case 'pledge':
+        // Pledging is on the result's own page.
+        return (
+          <Button type="button" variant="primary" size="lg" fullWidth data-pathway="box-action"
+            onClick={() => go(`/mandate/${communityId}/${issueId}#${RESPOND_ID}`)}>
+            {t('council.r.pledge.button', 'Pledge to act')}
           </Button>
         );
       case 'newIssueFrom':
@@ -374,7 +420,7 @@ export default function NowNextBox({
             ? t('pathway.nowNext.addSolution', 'Add a solution')
             : action === 'toBallot'
               ? t('pathway.nowNext.toBallot', 'Go to the ballot')
-              : t('mandate.card.showSupport', 'Back this mandate');
+              : t('mandate.card.showSupport', 'I agree with the result');
         return (
           <>
             <Button type="button" variant="primary" size="lg" fullWidth loading={actionBusy} data-pathway="box-action" onClick={() => onAction(action)}>
@@ -391,13 +437,14 @@ export default function NowNextBox({
   // One paragraph for the news and the status (no second line with its own gap).
   const statusLine = status.length > 0 || !!news.text;
   // "Read the mandate" ends the status line, as "Remind" does at the other steps.
-  const readMandate = view.action === 'backMandate' && !actionSlot?.backMandate && onAction ? (
+  const agreed = !!input.me.agreed && input.vote.outcome === 'winner' && (view.action === 'pledge' || view.action === null);
+  const readMandate = agreed || (view.action === 'backMandate' && !actionSlot?.backMandate && onAction) ? (
     <button type="button" className={styles.inlineButton} onClick={() => go(`/mandate/${communityId}/${issueId}`)}>
-      {t('pathway.nowNext.readMandate', 'Read the mandate')}
+      {t('pathway.nowNext.readMandate', 'Read the result')}
       <ArrowRight size={16} aria-hidden="true" />
     </button>
   ) : null;
-  const next = nextStep(input.stage);
+  const next = nextShown(input);
   const ready = view.remind && next ? readyReason(input, format) : null;
   const onlyThem = !(snapshot.roles?.coAuthors?.length);
   const remind = ready && next ? (
@@ -415,7 +462,6 @@ export default function NowNextBox({
   ) : null;
 
   // At most one strip above the heading.
-  const held = snapshot.liveStage !== snapshot.shownStage;
   let top: ReactNode = null;
   if (held) {
     top = <LiveNotice state={state} onShown={() => headingRef.current?.focus()} />;
@@ -453,7 +499,14 @@ export default function NowNextBox({
             {statusLine && (
               <p className={styles.status}>
                 <CatchUpLine text={news.text} />
-                {msgsText(t, tn, status)}
+                {/* The count first, in bold ink; then what comes next as a plain note (26 Dec 2026). */}
+                {status.map((m, i) => {
+                  const text = openWithCapital(msgText(t, tn, m), input.short);
+                  const gap = i > 0 ? ' ' : '';
+                  return view.facts.includes(m)
+                    ? <Fragment key={i}>{gap}<strong className={styles.fact}>{text}</strong></Fragment>
+                    : <Fragment key={i}>{gap}{text}</Fragment>;
+                })}
                 {/* "Remind {name}" ends the status line, unless "Get verified" follows it. */}
                 {remind && !view.verifyLine && <> {remind}</>}
                 {readMandate && <> {readMandate}</>}
@@ -499,6 +552,7 @@ export default function NowNextBox({
             onMoved={onMoved}
             onVoteStarted={onVoteStarted}
             addedYou={news.addedYou}
+            onShare={onShare}
           />
         )}
       </KeepWorkInPlace>

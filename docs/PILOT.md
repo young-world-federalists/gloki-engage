@@ -114,7 +114,7 @@ One round, four steps: **Write, Vote, Result, Thank you.**
     not go (`castSecretVote` with `sealedOnly`). Both boxes are needed to vote. If the boxes had not both
     confirmed the vote when the page opened, no ballot is made. If a ballot was made and a box cannot take its
     part, the send has failed: the ballot stays on the device, can be sent again, and has a sealed code to
-    paste into a box's page. It is never handed in unsealed. (The full app's secret vote does fall back.) A
+    paste into a box's page. It is never handed in unsealed. (Since 26 December 2026 the full app's secret vote does the same.) A
     build without two boxes that have hand-in keys offers no pilot vote.
 17. **When writing closes (2026-12-22).** At `settings.joinBy`, or as soon as the round has a ballot. Drafts,
     revisions, co-signing, withdrawing a co-signature and comments are then refused with
@@ -259,6 +259,8 @@ Written 22 December 2026. Screens and the consent draft must not promise more th
 - The recount in the browser proves the count of the ballots the organizer's server serves, against the list
   of voters that server serves. It cannot tell who was on the list, that each person holds one paper, or that
   every ballot sent is there.
+- The two files a ballot is made with (5 MB) are fetched from the website's host at the moment someone makes
+  their ballots, so that host can see the address and the time of someone about to vote, though not the vote.
 
 **The organizer's word**
 
@@ -451,7 +453,10 @@ Where this differs from the text above, this is newer.
 - **Two more reminders:** voting is open (no fixed time, so the kit says when to send it) and choose your name. The
   second goes out when voting closes, because the choice opens only then (decision 18), and names no deadline,
   because the organizer publishes by hand. They are in `moments.momentlessReminders`; `wholeKit` puts them in
-  their places. `reminderKit` and `icsFor` give what they gave before.
+  their places. `icsFor` gives what it gave before. The messages of `reminderKit` and of `momentlessReminders` carry
+  one more line since (`homeScreen`): a member who joined from the Gloki icon on an iPhone opens Gloki from that
+  icon, not from a link. The limit of 500 characters (`REMINDER_LIMIT`) is for a message without that line, which
+  adds up to about 125. It holds while the round's link is under about 300 characters.
 - **Research** is still off on the real network. A new round takes the version of the one approved consent text in
   the build (`newRound.ts`, `approvedConsentVersion`), and there is none. With two approved texts it takes neither.
   An existing round never changes. `researchOff.council.test.ts` proves it, and is to be changed on purpose on the

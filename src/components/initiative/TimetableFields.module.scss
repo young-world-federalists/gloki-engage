@@ -1,0 +1,95 @@
+@use '../../styles/variables' as *;
+
+// "How long should it take?" on the start form. Pathway roles only: Label for
+// the question, the choices and the date labels, Note for everything explained.
+.fields {
+  margin: $spacing-lg 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0; // a fieldset is as wide as its content otherwise, wider than a phone
+}
+
+.legend,
+.label {
+  @include type-label;
+  display: block;
+  color: $text;
+  margin: 0 0 $spacing-xs;
+  padding: 0;
+}
+
+.kinds {
+  display: flex;
+  flex-direction: column;
+}
+
+.kind {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: $spacing-sm;
+  align-items: start;
+  min-height: $touch-target-min;
+  padding: $spacing-sm 0;
+  cursor: pointer;
+
+  input {
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0;
+    accent-color: $text;
+  }
+
+  &:has(input:disabled) {
+    cursor: not-allowed;
+  }
+}
+
+.kindWords {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.kindName {
+  @include type-label;
+  color: $text;
+}
+
+.note {
+  @include type-note;
+}
+
+.preview {
+  @include type-note;
+  color: $text;
+  margin: $spacing-xs 0 0;
+}
+
+.dates {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+  margin: $spacing-xs 0 0;
+}
+
+.date {
+  min-width: 0;
+}
+
+.input {
+  @include text-field;
+  display: block;
+  box-sizing: border-box;
+  min-width: 0; // iOS gives a date field a width of its own
+}
+
+.error {
+  @include type-note;
+  color: $error-text;
+  margin: $spacing-xs 0 0;
+}
+
+.help {
+  @include type-note;
+  margin: $spacing-sm 0 0;
+}

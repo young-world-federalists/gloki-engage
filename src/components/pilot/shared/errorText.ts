@@ -32,6 +32,9 @@ const SENTENCES: Record<string, [key: string, english: string]> = {
   'no-profile': ['pilot.shared.error.no-profile', 'Give your name and your country first, then try again.'],
   'older-version': ['pilot.shared.error.older-version', 'This community was made with an earlier version of the app and cannot take new members. Please tell the organizer.'],
   'unreachable': ['pilot.shared.error.unreachable', 'The community’s server does not answer. Check your connection and try again in a few minutes.'],
+  'clock': ['pilot.shared.error.clock', 'The date or time on this device seems to be wrong, so the server did not accept this. Set the date and time to automatic in the settings of your device, then try again.'],
+  'no-answer': ['pilot.shared.error.no-answer', 'We did not get an answer, so we do not know if it went through. Load the page again and look before you try once more.'],
+  'other-account': ['pilot.shared.error.other-account', 'You confirmed with a different account from the one you use here, so nothing was done for this account. The confirmation window still shows the other account. Open your server’s own page, press “Sign out” there, then come back here and try again.'],
   'no-paper': ['pilot.shared.error.no-paper', 'You have joined, but you are not ready to vote yet because your ballot paper was not saved. Please try again.'],
   'no-ballot': ['pilot.shared.error.no-ballot', 'This round has no ballot that can be read. Try again later, or ask the organizer.'],
   'not-counted': ['pilot.shared.error.not-counted', 'The ballots are not counted yet. They can be opened a few minutes after voting closes. Come back then.'],
@@ -65,6 +68,12 @@ export function errorCode(error: unknown): string | null {
   const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
   return /^pilot\/([a-z0-9-]+):/.exec(message)?.[1] ?? null;
 }
+
+/**
+ * Whether the answer got lost, so that nobody knows if it went through. A
+ * screen then puts nothing in front of `errorText` that says it failed.
+ */
+export const isUnsure = (error: unknown): boolean => errorCode(error) === 'no-answer';
 
 /** What went wrong and what to do next, translated. Any other error gets a general sentence. */
 export function errorText(t: TFunction, error: unknown): string {

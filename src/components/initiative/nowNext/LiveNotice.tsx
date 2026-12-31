@@ -13,7 +13,8 @@ import { useAppSelector } from '../../../store/hooks';
 import { pageStatus } from '../../../services/liveSync';
 import { hasText, readDraft } from '../../../services/drafts';
 import { logEntryFor } from '../../../services/pathway/plan';
-import { isOwnMove } from './moving';
+import { pathStage } from '../../../services/pathway/shortPath';
+import { heldBack, isOwnMove } from './moving';
 import type { NowNextState } from './useProgressInput';
 import styles from './nowNext.module.scss';
 
@@ -47,10 +48,15 @@ export default function LiveNotice({ state, onShown }: LiveNoticeProps) {
   const { snapshot, format } = state;
   const change = snapshot.stageChange;
   const to = snapshot.liveStage;
-  const moved = snapshot.loadState === 'ready' && to !== snapshot.shownStage;
-  const by = moved ? logEntryFor(state.log, to)?.by : undefined;
+  const short = !!state.short;
+  const step = pathStage(to, short);
+  const moved = snapshot.loadState === 'ready' && heldBack(state);
+  // A short issue's solutions open in two moves: whoever made the first opened them, when that is on record.
+  const opened = short && step === 'proposals';
+  const by = moved ? ((opened ? logEntryFor(state.log, 'discussion') : null) ?? logEntryFor(state.log, to))?.by : undefined;
   const byMe = !!by && !!me && by.toLowerCase() === me.toLowerCase();
-  const held = moved && !((!by || byMe) && isOwnMove(state.issueId, to));
+  const own = isOwnMove(state.issueId, to) || (opened && isOwnMove(state.issueId, 'discussion'));
+  const held = moved && !((!by || byMe) && own);
   const stageName = format.stage(to);
   const text = byMe
     ? t('pathway.nowNext.justMovedByYou', 'Just now: you moved this issue to {stage}.', { stage: stageName })
@@ -59,9 +65,9 @@ export default function LiveNotice({ state, onShown }: LiveNoticeProps) {
       : t('pathway.nowNext.justMoved', 'Just now: this issue moved to {stage}.', { stage: stageName });
   const kept = held && draftKept(state.issueId);
 
-  // Said once for each move.
+  // Said once for each move; the two moves that open a short issue's solutions are one piece of news.
   const said = useRef<string | null>(null);
-  const moveKey = held ? `${change?.at ?? ''} ${to}` : null;
+  const moveKey = held ? (short ? step : `${change?.at ?? ''} ${to}`) : null;
   useEffect(() => {
     if (!moveKey || said.current === moveKey) return;
     said.current = moveKey;

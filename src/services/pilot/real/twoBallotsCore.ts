@@ -4,6 +4,7 @@
 // storage, no clock but the one passed in. Tested in twoBallotsCore.test.ts;
 // used by twoBallots.ts.
 import { sha256 } from '@noble/hashes/sha2.js';
+import { repeats } from '../../ballot/crowd.ts';
 import { draftIdOfLabel, methodResult, quadraticProblem, resultOf } from '../rules.ts';
 import type { BallotKind, BallotLink, BoxCheck, RoundResult, TwoBallotChoices, TwoBallotState } from '../types.ts';
 
@@ -120,8 +121,15 @@ export interface Expected {
   round?: string;
 }
 
+/**
+ * The reason when a poll's roll lists a voter twice. The ballot contract never
+ * does, so such a list was made up on the way: it would make one voter look like several.
+ */
+export const VOTER_TWICE = 'the voter list names a voter more than once';
+
 /** Why two polls are not this round's vote, or null. */
 export function pairProblem(deciding: PollFacts, comparison: PollFacts, expected: Expected): string | null {
+  if (repeats(deciding.roll) || repeats(comparison.roll)) return VOTER_TWICE;
   if (deciding.poll !== 1 || comparison.poll !== 2) return 'the polls are not numbered 1 and 2';
   if (deciding.kind !== expected.decides) return 'the deciding poll does not use the round\'s method';
   if (comparison.kind !== otherKind(expected.decides)) return 'the comparison poll does not use the other method';
@@ -142,14 +150,22 @@ export function pairProblem(deciding: PollFacts, comparison: PollFacts, expected
   return null;
 }
 
+/** Whether a roll holds two papers of one member. That is certain: both are in this device's own copy, and an honest set-up takes one per member. */
+export function namesTwice(roll: readonly bigint[], papers: readonly { agent: string; commitment: bigint }[]): boolean {
+  const owner = new Map(papers.map((p) => [p.commitment, p.agent.toLowerCase()]));
+  const known = [...new Set(roll)].flatMap((c) => owner.get(c) ?? []);
+  return new Set(known).size !== known.length;
+}
+
 /**
- * Why a roll is not the community's own list of voters, or null. A paper on it
- * that no member holds, or a second one of the same member, is a vote that
- * nobody should have. Members left out are no reason: people who join after
- * voting opened are never on it.
+ * Why a roll does not match the community's ballot papers as this device has
+ * them, or null. A paper that no member it knows holds may be a vote nobody
+ * should have, or that of someone who joined just before voting opened and is
+ * missing from a copy that lags behind. Members left out are no reason: people
+ * who join after voting opened are never on it.
  */
 export const rollProblem = ({ strangers }: { strangers: number }): string | null =>
-  strangers > 0 ? `the voter list holds ${strangers} ballot ${strangers === 1 ? 'paper' : 'papers'} that should not be there: no member holds them, or their member is on it twice` : null;
+  strangers > 0 ? `the voter list holds ${strangers} ballot ${strangers === 1 ? 'paper' : 'papers'} that this device knows no member for` : null;
 
 type Count = Pick<PollFacts, 'closesAt' | 'opensAt' | 'openingEndsAt' | 'cast' | 'counted' | 'spoiled'>;
 

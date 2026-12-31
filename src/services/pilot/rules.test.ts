@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import {
   agreementOf, ballotList, checkLabel, cleanDraftText, cosignersBesidesAuthor, creditProblem, currentDrafts, defaultSettings, draftIdOfLabel, draftProblem,
-  joinDraftText, labelFor, linkRevisions, mayAddDraft, methodResult, parseSettings, phaseOf, placeCounts, pollReadMs, publishedCredits, quadraticCost, quadraticProblem,
+  joinDraftText, knownTookPart, labelFor, linkRevisions, mayAddDraft, methodResult, parseSettings, phaseOf, placeCounts, pollReadMs, publishedCredits, quadraticCost, quadraticProblem,
   rankCorrelation, replacesIn, replacesMark, resultOf, settingsProblem, splitDraftText, type UnlinkedDraft,
 } from './rules.ts';
 import type { PollState, TwoBallotState } from './types.ts';
@@ -437,4 +437,22 @@ test('credits: names keep their country, a member listed without a name is never
     { name: null, country: null, region: null, wrote: false },
     { name: null, country: null, region: null, wrote: false },
   ]);
+});
+
+test('a person is told that they took part only when the page knows of it', () => {
+  const drafts = linkRevisions([proposal(1, A, null, [B]), proposal(2, A, 1)]);
+  const none = { approval: null, quadratic: null };
+  assert.ok(knownTookPart(none, A, drafts));
+  // A co-signature on an earlier version counts too.
+  assert.ok(knownTookPart(none, B.toUpperCase().replace('0X', '0x'), drafts));
+  // Someone who joined after voting opened, and did nothing.
+  assert.equal(knownTookPart(none, C, drafts), false);
+  assert.equal(knownTookPart(null, C, drafts), false);
+  assert.equal(knownTookPart(null, null), false);
+  // A ballot of either kind on this device.
+  const sent = { myReceipt: { kind: 'quadratic' } } as PollState;
+  const unsent = { myReceipt: null } as PollState;
+  assert.ok(knownTookPart({ approval: unsent, quadratic: sent }, C, drafts));
+  assert.ok(knownTookPart({ approval: sent, quadratic: unsent }, C));
+  assert.equal(knownTookPart({ approval: unsent, quadratic: unsent }, C, drafts), false);
 });

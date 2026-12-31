@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Home, LayoutList, Users } from 'lucide-react';
 import { useT } from '../../i18n';
+import { toPageTop } from '../../utils/pageTop';
+import { heldPlace } from './pagePlaces';
 import { issuesPath } from './issuesStage';
 import styles from './StageFooter.module.scss';
 
@@ -28,7 +30,8 @@ const ALWAYS_NEAR_TOP = 64;
 /**
  * On a phone the bar slides away while the reader scrolls down and comes back as
  * soon as they scroll up, reach the top or the end of the page, change page, or
- * move the keyboard focus into it (the CSS keeps it in place while it holds focus).
+ * move the keyboard focus into it (the CSS keeps it in place while it holds keyboard
+ * focus; a tapped tab keeps focus too, and does not count).
  * The desktop rail never moves.
  */
 function useTuckOnScroll(pathname: string): boolean {
@@ -58,7 +61,8 @@ function useTuckOnScroll(pathname: string): boolean {
       const y = scroller.scrollTop;
       const end = scroller.scrollHeight - scroller.clientHeight;
       const moved = y - lastY;
-      if (y <= ALWAYS_NEAR_TOP || y >= end - SCROLL_STEP) {
+      // Back puts a page where it was left: the person did not scroll, so the bar stays.
+      if (heldPlace() !== null || y <= ALWAYS_NEAR_TOP || y >= end - SCROLL_STEP) {
         setTucked(false);
         lastY = y;
       } else if (Math.abs(moved) >= SCROLL_STEP) {
@@ -90,6 +94,22 @@ const StageFooter: React.FC = () => {
   const t = useT();
   const tucked = useTuckOnScroll(pathname);
 
+  // The bar's real height (it grows with the text size and the safe area), for
+  // what has to stand on top of it: the box to write a message in.
+  const bar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = bar.current;
+    if (!nav || typeof ResizeObserver === 'undefined') return;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => root.style.setProperty('--gloki-bar-height', `${nav.offsetHeight}px`));
+    // The border box: the safe area is padding, and can change when the phone turns.
+    observer.observe(nav, { box: 'border-box' });
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--gloki-bar-height');
+    };
+  }, [pathname]);
+
   // Hide on the first-run onboarding flow — its stepper frames the journey on its own.
   if (pathname.startsWith('/welcome')) return null;
   // A pilot round has no stages to browse (docs/PILOT.md): its pages show their own three steps.
@@ -100,14 +120,17 @@ const StageFooter: React.FC = () => {
   // own five steps; below 1024 px the bar is not shown there (CSS).
   const onIssue = pathname.startsWith('/initiative/');
 
+  // The tab of the page the person is on goes to its top, and adds no step to the history.
+  const open = (path: string) => (path === pathname ? toPageTop() : navigate(path));
   const tabs: { id: Section; label: string; icon: React.ComponentType<{ size?: number; 'aria-hidden'?: boolean }>; go: () => void }[] = [
-    { id: 'home', label: t('nav.tab.home', 'Home'), icon: Home, go: () => navigate('/') },
-    { id: 'issues', label: t('nav.tab.issues', 'Issues'), icon: LayoutList, go: () => navigate(issuesPath()) },
-    { id: 'communities', label: t('nav.tab.communities', 'Communities'), icon: Users, go: () => navigate('/identity/communities') },
+    { id: 'home', label: t('nav.tab.home', 'Home'), icon: Home, go: () => open('/') },
+    { id: 'issues', label: t('nav.tab.issues', 'Issues'), icon: LayoutList, go: () => open(issuesPath()) },
+    { id: 'communities', label: t('nav.tab.communities', 'Communities'), icon: Users, go: () => open('/identity/communities') },
   ];
 
   return (
     <nav
+      ref={bar}
       className={`${styles.footer} ${onIssue ? styles.onIssue : ''} ${tucked ? styles.tucked : ''}`}
       aria-label={t('nav.main', 'Main sections')}
     >

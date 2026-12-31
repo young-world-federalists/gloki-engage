@@ -2,7 +2,7 @@ import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ChevronRight, FileText, MessagesSquare, SlidersHorizontal, UserPlus, type LucideIcon } from 'lucide-react';
 import { Banner } from '../../shared';
-import { Countdown, FlagStrip, LoadState, Person, Section, useLoad, whenText } from '../shared';
+import { Countdown, FlagStrip, LoadState, Person, Section, useLoad, useVoteTime, whenText } from '../shared';
 import ResearchChoiceCard from '../reflect/ResearchChoiceCard';
 import { useI18n } from '../../../i18n';
 import { useDemoMode } from '../../../hooks/useDemoMode';
@@ -22,11 +22,11 @@ import styles from './RoundHome.module.scss';
 const CLOCK_MS = 30_000;
 
 function useNow(): number {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, look] = useVoteTime();
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), CLOCK_MS);
+    const timer = window.setInterval(look, CLOCK_MS);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [look]);
   return now;
 }
 
@@ -145,14 +145,16 @@ const RoundHome: React.FC = () => {
 
       <Section title={t('pilot.home.dates.title', 'Dates')}>
         <ul className={styles.rows}>
-          <li className={styles.row}>
-            <h3 className={styles.rowTitle}>{t('pilot.home.dates.join', 'Join and write by')}</h3>
-            <p className={styles.rowMeta}>
-              {whenText(settings.joinBy, locale)}
-              {writing && <>{', '}<Countdown to={settings.joinBy} /></>}
-            </p>
-            {writing && <p className={styles.rowMeta}>{t('pilot.home.dates.late', 'Anyone who joins later cannot vote.')}</p>}
-          </li>
+          {!round.ballot && (
+            <li className={styles.row}>
+              <h3 className={styles.rowTitle}>{t('pilot.home.dates.join', 'Join and write by')}</h3>
+              <p className={styles.rowMeta}>
+                {whenText(settings.joinBy, locale)}
+                {writing && <>{', '}<Countdown to={settings.joinBy} /></>}
+              </p>
+              {writing && <p className={styles.rowMeta}>{t('pilot.home.dates.late', 'Anyone who joins later cannot vote.')}</p>}
+            </li>
+          )}
           <li className={styles.row}>
             <h3 className={styles.rowTitle}>{t('pilot.home.closes', 'Voting closes')}</h3>
             <p className={styles.rowMeta}>

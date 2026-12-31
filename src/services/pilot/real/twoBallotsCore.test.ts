@@ -6,7 +6,7 @@ import { crowd } from '../../ballot/crowd.ts';
 import { labelFor } from '../rules.ts';
 import type { BallotLink, TwoBallotChoices } from '../types.ts';
 import {
-  choiceProblem, choicesFrom, closingProblem, draftIdsOf, isCounted, isFinal, linkVerdict, mergeChecks, numbersFor, onLedger, pairProblem, parseLink, parseNoted,
+  choiceProblem, choicesFrom, closingProblem, draftIdsOf, isCounted, isFinal, linkVerdict, mergeChecks, namesTwice, numbersFor, onLedger, pairProblem, parseLink, parseNoted,
   receiptCodeOf, rollProblem, roundResult, SHORTEST_VOTE, sameChoices, sendPlan, statusOf, type PollFacts,
 } from './twoBallotsCore.ts';
 
@@ -98,6 +98,8 @@ test('one paper too many on the voter list makes the vote unusable; people left 
   const replaced = [...papers, { agent: '0x0', commitment: 5n }];
   assert.equal(rollProblem(crowd([1n, 2n, 3n], replaced, members)), null); // replaced since: still one person, one ballot
   assert.match(rollProblem(crowd([1n, 5n, 2n], replaced, members)) ?? '', /1 ballot paper /); // two papers of one member
+  assert.equal(namesTwice([1n, 5n, 2n], replaced), true);
+  assert.equal(namesTwice([1n, 2n, 3n, 9n, 8n], replaced), false); // unknown papers say nothing about whose they are
 });
 
 test('one answer for two polls is the worst of them', () => {

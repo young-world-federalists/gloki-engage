@@ -27,6 +27,9 @@ import { closingTime, logEntryFor, type VotePlanRead } from './plan.ts';
 import { whoOf, type VoteWho } from './voters.ts';
 import { VOTERS, msg, msgN, msgText, type PathwayFormat } from './progressMessages.ts';
 import { bareTitle } from '../../utils/bareTitle.ts';
+import { isPledgeCategory, type IssueComment } from './pledges.ts';
+import { shortSecondsNeeded } from './shortPath.ts';
+import { plainSigns } from './solutionFields.ts';
 
 /** A solution as the record needs it: the vote's `get_proposals`, with the solutions' contract's fields. */
 export interface RecordSolution {
@@ -63,6 +66,16 @@ export interface MandateRecordInput {
   voters?: readonly string[] | null;
   /** Who could vote, when the caller knows better than the plan (a demo community's own rule); null: not known. */
   who?: VoteWho | null;
+  /**
+   * A secret vote: how many were on its roll, read from the ballot itself. Used when no mover
+   * recorded the end, as with a result that showed by itself at the close.
+   */
+  roll?: number | null;
+  /** A secret vote: how many of its ballots were counted, and how many were opened and could not be read; null: not read. */
+  counted?: number | null;
+  spoiled?: number | null;
+  /** The vote ended at its kept closing time with nobody ending it; false when somebody did; null: not known. */
+  byItself?: boolean | null;
 }
 
 /** An open members vote is counted from the people on its list: no list, no record. */
@@ -107,8 +120,18 @@ export interface MandateRecord {
   recent: number | null;
   /** n: who voted, as recorded when the vote ended, else the ballots held. */
   voters: number;
+  /** A secret vote: the ballots its result rests on; null for an open vote, or when not read. */
+  counted: number | null;
+  /** A secret vote: ballots opened that could not be read as one, so count for nothing; null as above. */
+  spoiled: number | null;
   /** v: who could vote, as recorded when the vote ended (a secret vote's roll); null when not recorded. */
   eligible: number | null;
+  /**
+   * An open vote of verified members whose end nobody recorded (its result shows by itself): how many could
+   * vote when it started, from its plan. Members verified since could vote too, so it is never `eligible`,
+   * and never "{n} of {v}". Null for any other vote, or when not recorded.
+   */
+  couldVoteAtStart: number | null;
   /** Ballots from accounts that were not verified members when the vote ended; null when not recorded. */
   nonVerifiedBallots: number | null;
   /** Ballots that gave hearts off the ballot; null when the vote has no such rule or it is not known. */
@@ -117,6 +140,8 @@ export interface MandateRecord {
   notOnListBallots: number | null;
   /** The log's entry for the move to Mandate: when and by whom the vote ended. */
   ending: StageLogEntry | null;
+  /** Nobody ended the vote: it closed at its kept closing time (`closesAt`), and its result shows by itself. */
+  byItself: boolean;
   /** The issue's moves, in order, as the movers' apps recorded them. */
   moves: StageLogEntry[];
   plan: VotePlan | null;
@@ -215,6 +240,8 @@ export function mandateRecord(input: MandateRecordInput): MandateRecord {
   }
 
   const ending = logEntryFor(input.log, 'mandate');
+  const who = input.who !== undefined ? input.who : whoOf(input.plan);
+  const kept = !!plan && (plan.mode === 'secret' || plan.rules.close === 'fixed') && closingTime(plan) !== null;
   return {
     outcome,
     winner,
@@ -222,15 +249,20 @@ export function mandateRecord(input: MandateRecordInput): MandateRecord {
     options,
     ballots,
     voters: ending?.voters ?? ballots,
+    counted: input.secret ? (input.counted ?? null) : null,
+    spoiled: input.secret ? (input.spoiled ?? null) : null,
     // An open members vote's plan holds how many could vote: it needs no record of the end.
-    eligible: ending?.eligible ?? (members && !input.secret ? members.listed : null),
-    who: input.who !== undefined ? input.who : whoOf(input.plan),
+    // A secret vote's roll is on its ballot, so a result that showed by itself still knows it.
+    eligible: ending?.eligible ?? (input.secret ? (input.roll ?? null) : members ? members.listed : null),
+    couldVoteAtStart: who === 'verified' && !input.secret && ending?.eligible === undefined && plan?.v === 1 ? (plan.couldVote ?? null) : null,
+    who,
     listed: members?.listed ?? null,
     recent: members?.recent ?? null,
     nonVerifiedBallots: ending?.nonVerifiedBallots ?? null,
     offBallotBallots: offBallot ?? ending?.offBallotBallots ?? null,
     notOnListBallots: notOnList ?? (members ? ending?.notOnListBallots ?? null : null),
     ending,
+    byItself: !ending && kept && input.byItself !== false,
     moves: [...input.log],
     plan,
     closesAt: plan ? closingTime(plan) : null,
@@ -252,6 +284,8 @@ export interface RecordWords {
   /** The mandate's address, to quote it by. */
   link: string;
   fmt: PathwayFormat;
+  /** A day with its year, for a line that is read on its own later. */
+  fullDay: (iso: string) => string;
   /** A mover's name (never an id). */
   name: (id: string) => string;
 }
@@ -273,7 +307,9 @@ export function votedLines(rec: MandateRecord, w: RecordWords): Msg[] {
         one: '{n} person voted in {community}.',
         other: '{n} people voted in {community}.',
       }, { n, community }),
-      ELIGIBLE_UNRECORDED(),
+      rec.couldVoteAtStart !== null
+        ? msg('council.v.verifiedAtStart', 'Only verified members could vote: {v} when the vote started.', { v: rec.couldVoteAtStart })
+        : ELIGIBLE_UNRECORDED(),
     ];
   }
   const v = rec.eligible;
@@ -302,42 +338,278 @@ function whoCouldVote(rec: MandateRecord, community: string): Msg {
   if (v !== null && rec.who === 'members' && rec.listed !== null) {
     // A secret vote's voter list holds only the members who had a ballot paper when it was set up.
     return rec.secret && v < rec.listed
-      ? msg('council.a.reachWhoPapers', 'Who could vote: {v} of the {m} people who were members of {community} when the vote started, the ones with a ballot paper. A member let each of them in. Gloki has not checked that each account is a different person.', { v, m: rec.listed, community })
-      : msgN('council.a.reachWhoMembers', v, {
-        one: 'Who could vote: the {v} person who was a member of {community} when the vote started. Gloki has not checked that each account is a different person.',
-        other: 'Who could vote: the {v} people who were members of {community} when the vote started. A member let each of them in. Gloki has not checked that each account is a different person.',
+      ? msg('council.v.reachWhoPapers', 'Who could vote: {v} of the {m} people who were members of {community} when the vote started, the ones with a ballot paper. A member let each of them in.', { v, m: rec.listed, community })
+      : msgN('council.v.reachWhoMembers', v, {
+        one: 'Who could vote: the {v} person who was a member of {community} when the vote started.',
+        other: 'Who could vote: the {v} people who were members of {community} when the vote started. A member let each of them in.',
       }, { v, community });
+  }
+  if (rec.couldVoteAtStart !== null) {
+    return msg('council.v.reachWhoAtStart', 'Who could vote: verified members of {community}, {v} when the vote started.', { v: rec.couldVoteAtStart, community });
   }
   return msg('council.a.reachWhoUnknown', 'Who could vote: not recorded.');
 }
 
-/** "How far this result reaches": who could vote, who did, how, and that it is neither audited nor binding. */
-export function reachLines(rec: MandateRecord, w: Pick<RecordWords, 'community'>): Msg[] {
-  const out: Msg[] = [
-    whoCouldVote(rec, w.community),
-    msg('council.a.reachVoted', 'Who voted: {n}.', { n: rec.voters }),
-    rec.secret
-      ? msg('council.a.reachSecret', 'Secret vote: ballots carry no name.')
-      : msg('council.a.reachOpen', 'Open vote: anyone who can read this issue can see who voted for what.'),
+/**
+ * A secret vote whose ballots were not all counted: how many the result rests on, and what became of the
+ * others. Nothing when every ballot was counted, or when that is not known.
+ */
+function countedLines(rec: MandateRecord): Msg[] {
+  const { counted, ballots: cast } = rec;
+  if (counted === null || counted >= cast) return [];
+  const spoiled = rec.spoiled ?? 0;
+  const unopened = cast - counted - spoiled;
+  return [
+    msg('council.v.countedSome', 'Ballots counted: {counted} of {cast}. The result rests on these alone.', { counted, cast }),
+    ...(unopened > 0 ? [msg('council.v.countedUnopened', 'Ballots not opened in time: {n}.', { n: unopened })] : []),
+    ...(spoiled > 0 ? [msg('council.v.countedSpoiled', 'Ballots that could not be read, so they count for nothing: {n}.', { n: spoiled })] : []),
   ];
+}
+
+/** Whether the ballots carry names. */
+function openOrSecret(rec: MandateRecord): Msg {
+  return rec.secret
+    ? msg('council.a.reachSecret', 'Secret vote: ballots carry no name.')
+    : msg('council.a.reachOpen', 'Open vote: anyone who can read this issue can see who voted for what.');
+}
+
+/** A members vote: how many had joined in the 7 days before it; nothing when none had, or it is not known. */
+function recentLines(rec: MandateRecord): Msg[] {
   const k = rec.recent;
-  if (rec.who === 'members' && rec.listed !== null && k !== null && k > 0) {
-    // `recent` was counted among the members at the start: in a secret vote not all of them may be on its list.
-    out.push(rec.eligible === rec.listed
-      ? msgN('council.a.reachRecent', k, {
-        one: '{k} of the people who could vote joined in the 7 days before the vote started.',
-        other: '{k} of the people who could vote joined in the 7 days before the vote started.',
-      }, { k })
-      : msgN('council.a.reachRecentListed', k, {
-        one: '{k} of the {m} people who were members when the vote started had joined in the 7 days before.',
-        other: '{k} of the {m} people who were members when the vote started had joined in the 7 days before.',
-      }, { k, m: rec.listed }));
+  if (rec.who !== 'members' || rec.listed === null || k === null || k <= 0) return [];
+  // `recent` was counted among the members at the start: in a secret vote not all of them may be on its list.
+  return [rec.eligible === rec.listed
+    ? msgN('council.a.reachRecent', k, {
+      one: '{k} of the people who could vote joined in the 7 days before the vote started.',
+      other: '{k} of the people who could vote joined in the 7 days before the vote started.',
+    }, { k })
+    : msgN('council.a.reachRecentListed', k, {
+      one: '{k} of the {m} people who were members when the vote started had joined in the 7 days before.',
+      other: '{k} of the {m} people who were members when the vote started had joined in the 7 days before.',
+    }, { k, m: rec.listed })];
+}
+
+/**
+ * How many of the people who could vote are verified (Eston, 27 Dec 2026: say what Gloki knows
+ * about each voter being one real person, not only what it has not checked). A members vote:
+ * `verified` counts the verified people among the members on its list, as this device reads the
+ * verification list now; null (not known, or not read) says nothing. A vote of verified members
+ * says what verified means.
+ */
+function verifiedLines(rec: MandateRecord, verified: number | null | undefined): Msg[] {
+  if (rec.who === 'verified' && (rec.eligible !== null || rec.couldVoteAtStart !== null)) {
+    return [msg('council.v.verifiedMeans', 'Verified means that people who know them vouched that they are real.')];
   }
-  out.push(
-    msg('council.a.reachAudit', 'Not audited: nobody outside the project has checked this software.'),
+  const m = rec.listed;
+  if (rec.who !== 'members' || m === null || m <= 0 || typeof verified !== 'number' || verified < 0 || verified > m) return [];
+  // A secret vote whose roll is shorter than the list: the count is of the members at the start.
+  if (rec.secret && rec.eligible !== null && rec.eligible < m) {
+    return [msgN('council.v.verifiedOfMembers', m, {
+      one: 'Verified: {k} of the {m} member when the vote started. People who know them vouched that they are real.',
+      other: 'Verified: {k} of the {m} members when the vote started. People who know them vouched that they are real.',
+    }, { k: verified, m })];
+  }
+  if (verified === m) {
+    return [msgN('council.v.verifiedAll', m, {
+      one: 'Verified: the one person who could vote. People who know them vouched that they are real.',
+      other: 'Verified: all {m} people who could vote. People who know them vouched that they are real.',
+    }, { m })];
+  }
+  if (verified === 0) {
+    return [msgN('council.v.verifiedNone', m, {
+      one: 'Verified: not yet. The one person who could vote came in on a member\'s word.',
+      other: 'Verified: none of the {m} people who could vote yet. Each came in on a member\'s word.',
+    }, { m })];
+  }
+  return [msgN('council.v.verifiedSome', m, {
+    one: 'Verified: {k} of the {m} person who could vote. People who know them vouched that they are real. The others came in on a member\'s word.',
+    other: 'Verified: {k} of the {m} people who could vote. People who know them vouched that they are real. The others came in on a member\'s word.',
+  }, { k: verified, m })];
+}
+
+/**
+ * "How far this result reaches": who could vote, how many are verified, who voted, how, and that it
+ * is not binding. That the software is not audited is said once, at the foot of the result
+ * (`council.a.earlyNote`), not in this box (Eston, 27 Dec 2026).
+ */
+export function reachLines(rec: MandateRecord, w: Pick<RecordWords, 'community'> & { verified?: number | null }): Msg[] {
+  return [
+    whoCouldVote(rec, w.community),
+    ...verifiedLines(rec, w.verified),
+    msg('council.a.reachVoted', 'Who voted: {n}.', { n: rec.voters }),
+    ...countedLines(rec),
+    openOrSecret(rec),
+    ...recentLines(rec),
     msg('council.a.reachBinding', 'Not binding: it speaks for the people who voted.'),
-  );
-  return out;
+  ];
+}
+
+/** Who took part before the vote. Null: not known, never a guess and never today's number. */
+export interface TookPart {
+  /** People who agreed that the problem matters, without the starter. */
+  agreed: number | null;
+  /** How many members there were when the issue left Problem, as recorded then. */
+  members: number | null;
+  /** How many had to agree before solutions could open: a short issue whose member count was recorded; else null. */
+  needed: number | null;
+  /** People who agreed and are not on the member list now, left out of `agreed`; 0 while the list is not known. */
+  notMembers: number;
+  /** Causes named: not deleted, and no pledges. */
+  causes: number | null;
+  /** The people who wrote them. */
+  causePeople: number | null;
+}
+
+export interface TookPartInput {
+  /** Everyone whose answer to the problem is 'up'; null when it could not be read. */
+  seconders: readonly string[] | null;
+  /** The issue's starter; '' while not known. */
+  starter: string;
+  log: readonly StageLogEntry[];
+  /** The community's members now; null while not known, and then everyone who agreed counts. */
+  memberIds: readonly string[] | null;
+  /** The issue follows the short pathway. */
+  short: boolean;
+  /** Every comment of the issue; null when they could not be read. */
+  comments: readonly IssueComment[] | null;
+}
+
+/** How many different accounts: ids compare without case. */
+const accounts = (ids: readonly string[]): Set<string> => new Set(ids.filter(Boolean).map((id) => id.toLowerCase()));
+
+/** What the issue holds about who took part before the vote. */
+export function tookPartOf({ seconders, starter, log, memberIds, short, comments }: TookPartInput): TookPart {
+  let agreed: number | null = null;
+  let notMembers = 0;
+  // Without the starter's id the number could include the starter.
+  if (seconders && starter) {
+    const who = accounts(seconders);
+    who.delete(starter.toLowerCase());
+    // Anyone may answer in an open community. No community has an empty list: that is one not read.
+    const list = memberIds?.length ? accounts(memberIds) : null;
+    agreed = list ? [...who].filter((id) => list.has(id)).length : who.size;
+    notMembers = who.size - agreed;
+  }
+  // The move out of Problem carries the count. A short issue normally logs that move as
+  // `proposals`: it has a `discussion` entry only when its opening stopped halfway.
+  // Finishing it writes a second entry without the count: the first that has one is the one.
+  const members = log.find((e) => (e.stage === 'discussion' || e.stage === 'proposals') && e.members !== undefined)?.members ?? null;
+  const causes = comments?.filter((c) => !c.parentId && !c.deleted && c.category !== 'ready' && !isPledgeCategory(c.category)) ?? null;
+  return {
+    agreed,
+    members,
+    needed: short && members !== null ? shortSecondsNeeded(members) || null : null,
+    notMembers,
+    causes: causes ? causes.length : null,
+    causePeople: causes ? accounts(causes.map((c) => c.author)).size : null,
+  };
+}
+
+/**
+ * `{b}` and `{e}` stand around the words of a sentence that carry its fact (a count): the page sets them
+ * in bold (components/mandate/factText.tsx). Anywhere else they are nothing.
+ */
+const PLAIN = { b: '', e: '' };
+
+function agreedLine({ agreed: n, members: m, needed: k }: TookPart): Msg {
+  if (n === null) return msg('council.r.who.agreedUnread', 'How many people said the problem matters could not be read.');
+  // More people than members (someone left, or was never one): "of the members" would be false.
+  if (m !== null && n <= m) {
+    // Only a community of two needs just one.
+    if (k === 1) return msg('council.r.who.agreedOfNeededOne', '{b}{n} of {m} members{e} said the problem matters (1 was needed).', { ...PLAIN, n, m });
+    if (k !== null) {
+      return msgN('council.r.who.agreedOfNeeded', n, {
+        one: '{b}{n} of {m} members{e} said the problem matters ({k} were needed).',
+        other: '{b}{n} of {m} members{e} said the problem matters ({k} were needed).',
+      }, { ...PLAIN, n, m, k });
+    }
+    return msgN('council.r.who.agreedOf', n, {
+      one: '{b}{n} of {m} members{e} said the problem matters.',
+      other: '{b}{n} of {m} members{e} said the problem matters.',
+    }, { ...PLAIN, n, m });
+  }
+  return msgN('council.r.who.agreed', n, {
+    one: '{b}{n} person{e} said the problem matters.',
+    other: '{b}{n} people{e} said the problem matters.',
+  }, { ...PLAIN, n });
+}
+
+/** What the count of people who agreed leaves out or cannot say. */
+function agreedNotes({ agreed: n, members: m, notMembers }: TookPart): Msg[] {
+  if (n === null) return [];
+  return [
+    msg('council.r.who.starterOut', 'The starter is not counted among those who said the problem matters.'),
+    ...(notMembers > 0
+      ? [msg('council.r.who.notMembers', 'Also said so, but not on the member list now, so not counted: {n}.', { n: notMembers })]
+      : []),
+    ...(m === null
+      ? [msg('council.r.who.membersUnrecorded', 'How many members there were then was not recorded.')]
+      : n > m ? [msg('council.r.who.membersThen', 'Members when the issue moved on: {m}.', { m })] : []),
+  ];
+}
+
+function causesLine({ causes: c, causePeople: n }: TookPart): Msg {
+  if (c === null || n === null) return msg('council.r.who.causesUnread', 'The causes could not be read.');
+  if (c === 0) return msg('council.r.who.causesNone', 'No causes were named.');
+  return msgN('council.r.who.causes', n, {
+    one: 'Causes named: {c}, by {n} person.',
+    other: 'Causes named: {c}, by {n} people.',
+  }, { c, n });
+}
+
+/** How many of those who could vote did, short: the page has named the community. */
+function votedShort(rec: MandateRecord): Msg {
+  const n = rec.voters;
+  const v = rec.eligible;
+  if (rec.couldVoteAtStart !== null) {
+    return msgN('council.v.whoVotedStart', n, {
+      one: '{b}{n} person{e} voted. Verified members when the vote started: {v}.',
+      other: '{b}{n} people{e} voted. Verified members when the vote started: {v}.',
+    }, { ...PLAIN, n, v: rec.couldVoteAtStart });
+  }
+  if (v === null) {
+    return msgN('council.r.who.votedUnrecorded', n, {
+      one: '{b}{n} person{e} voted. How many could was not recorded.',
+      other: '{b}{n} people{e} voted. How many could was not recorded.',
+    }, { ...PLAIN, n });
+  }
+  return rec.who === 'verified'
+    ? msgN('council.r.who.votedVerified', n, {
+      one: '{b}{n} of {v}{e} verified members who could vote voted.',
+      other: '{b}{n} of {v}{e} verified members who could vote voted.',
+    }, { ...PLAIN, n, v })
+    : msgN('council.r.who.voted', n, {
+      one: '{b}{n} of {v}{e} who could vote voted.',
+      other: '{b}{n} of {v}{e} who could vote voted.',
+    }, { ...PLAIN, n, v });
+}
+
+/**
+ * "Who took part": who said the problem matters, who voted, how many of them are verified (a members
+ * vote, when this device knows), how the vote was held, and what the result is not. Every count as the issue holds it, or that it was not recorded.
+ */
+export function tookPartLines(rec: MandateRecord, took: TookPart, verified?: number | null): Msg[] {
+  return [
+    agreedLine(took),
+    votedShort(rec),
+    ...countedLines(rec),
+    // "verified members" is already in the line above for a vote of verified members.
+    ...(rec.who === 'members' ? verifiedLines(rec, verified) : []),
+    openOrSecret(rec),
+    // That the software is not audited stands once, at the foot of the result (Eston, 27 Dec 2026: not in bold up here).
+    msg('council.v.binds', 'It binds no one. Pledges bind no one either.'),
+  ];
+}
+
+/** The rest, for "How the vote went": what the counts leave out, the causes, and a members vote's list. */
+export function tookPartMore(rec: MandateRecord, took: TookPart, w: Pick<RecordWords, 'community'>): Msg[] {
+  return [
+    ...agreedNotes(took),
+    causesLine(took),
+    // Any other vote's line would say again what `votedShort` said.
+    ...(rec.who === 'members' && rec.listed !== null ? [whoCouldVote(rec, w.community)] : []),
+    ...recentLines(rec),
+  ];
 }
 
 /** The decision row of a vote with no winner. Null when there is a winner. */
@@ -348,7 +620,7 @@ export function noWinnerLine(rec: MandateRecord, fmt: PathwayFormat): Msg | null
     case 'empty':
       return msg('pathway.mandate.nobodyVoted', 'Nobody voted, so there is no result.');
     case 'none':
-      return msg('pathway.mandate.recapNoWinner', 'No solution won, so there is no mandate.');
+      return msg('pathway.mandate.recapNoWinner', 'No solution won, so there is nothing to act on.');
     default:
       return null;
   }
@@ -393,19 +665,37 @@ export function optionText(t: TFunction, tn: TnFunction, line: OptionLine, fmt: 
 export const SECRET_PEOPLE = (): Msg =>
   msg('pathway.mandate.secretPeople', 'A secret ballot does not show how many people gave hearts to each solution.');
 
-/** How many people back the mandate: a plain count, each person once. */
-export const BACKERS = (n: number): Msg =>
-  msgN('pathway.mandate.backers', n, { one: '{n} person backs this mandate', other: '{n} people back this mandate' }, { n });
+/** How many people agree with the result: a plain count, each person once. */
+export const AGREES = (n: number): Msg =>
+  msgN('council.r.agree.count', n, {
+    one: '{b}{n} person{e} agrees with the result',
+    other: '{b}{n} people{e} agree with the result',
+  }, { ...PLAIN, n });
 
 /** The rule under the count. */
-export const BACKING_RULE = (): Msg =>
-  msg('pathway.mandate.backingRule', "Backing shows you still agree with this result. Everyone's backing counts the same.");
+export const AGREE_RULE = (): Msg => msg('council.r.agree.rule', 'Agreeing is not a promise.');
+
+/** A country is named from this many people on: in a small group a country can be a person. */
+const COUNTRY_MIN = 3;
+/** People whose profile names no country (the contract writes this for them). */
+const NO_COUNTRY = 'OTHER';
+
+/** The people who agree, by country, most first: a country with fewer than three is only in `others`. */
+export function agreesByCountry(byCountry: Readonly<Record<string, number>>): { named: [string, number][]; others: number } {
+  const named = Object.entries(byCountry)
+    .filter(([country, n]) => country !== NO_COUNTRY && n >= COUNTRY_MIN)
+    .sort(([a, x], [b, y]) => y - x || a.localeCompare(b));
+  const all = Object.values(byCountry).reduce((sum, n) => sum + n, 0);
+  return { named, others: all - named.reduce((sum, [, n]) => sum + n, 0) };
+}
 
 /** When the issue moved from step to step, as the movers' apps recorded it; or that it was not recorded. */
 export function dateLines(rec: MandateRecord, w: RecordWords): Msg[] {
   if (rec.moves.length === 0) return [msg('pathway.mandate.datesNone', 'Dates not recorded.')];
+  // A short issue's solutions can open in two moves (`discussion`, then `proposals`): one step, said once, by whoever opened it.
+  const moves = rec.moves.filter((e, i) => i === 0 || w.fmt.stage(e.stage) !== w.fmt.stage(rec.moves[i - 1].stage));
   return [
-    ...rec.moves.map((e) =>
+    ...moves.map((e) =>
       msg('pathway.mandate.moved', 'Moved to {stage} on {date} by {name}.', { stage: w.fmt.stage(e.stage), date: w.fmt.day(e.at), name: w.name(e.by) })),
     msg('pathway.mandate.datesSource', 'Dates as recorded by the app of the person who moved the issue on.'),
   ];
@@ -416,7 +706,12 @@ export function endingLines(rec: MandateRecord, w: RecordWords): Msg[] {
   const { fmt } = w;
   const out: Msg[] = [];
   const end = rec.ending;
-  if (!end?.ended) {
+  if (rec.byItself && rec.closesAt) {
+    // "As set when it started" only where the plan says so: a secret vote's time could be set anew until its set-up.
+    out.push(rec.closeChanges.length > 0 || rec.secret
+      ? msg('council.v.endedKept', 'Voting closed {date}, at its closing time.', { date: fmt.time(rec.closesAt) })
+      : msg('pathway.mandate.endedAtClose', 'Voting closed {date}, as set when it started.', { date: fmt.time(rec.closesAt) }));
+  } else if (!end?.ended) {
     out.push(msg('pathway.mandate.endedUnrecorded', 'How the vote ended was not recorded.'));
   } else if (end.ended === 'atClose') {
     out.push(msg('pathway.mandate.endedAtClose', 'Voting closed {date}, as set when it started.', { date: fmt.time(rec.closesAt ?? end.at) }));
@@ -446,7 +741,8 @@ export function endingLines(rec: MandateRecord, w: RecordWords): Msg[] {
 
 /** Whose ballots were counted, from the record; and hearts given off the ballot. */
 export function auditLines(rec: MandateRecord, w: RecordWords): Msg[] {
-  const n = rec.voters;
+  // A secret vote counted in part: only what was counted is said to be.
+  const n = rec.counted ?? rec.voters;
   const outside = rec.notOnListBallots ?? 0;
   if (n === 0) return outside > 0 ? [VOTERS.notOnList(outside)] : [];
   const out: Msg[] = [];
@@ -480,31 +776,35 @@ export function auditLines(rec: MandateRecord, w: RecordWords): Msg[] {
   return out;
 }
 
-/** Item 8: how to quote the result. */
-export function quoteLine(rec: MandateRecord, w: RecordWords): Msg {
-  const base = { community: w.community, title: w.fmt.quote(bareTitle(w.title)), n: rec.voters, link: w.link };
-  const { ending, eligible: v, secret } = rec;
-  if (!ending) {
-    return secret
-      ? msg('council.a.quoteSecretNoDate', 'To quote this result: {community}, {title}, secret vote, {n} voted, not audited, not binding. {link}', base)
-      : msg('council.a.quoteOpenNoDate', 'To quote this result: {community}, {title}, open vote, {n} voted, not audited, not binding. {link}', base);
-  }
-  const date = w.fmt.day(ending.at);
-  if (v === null) {
-    return secret
-      ? msg('council.a.quoteSecretNoTotal', 'To quote this result: {community}, {title}, {date}, secret vote, {n} voted, not audited, not binding. {link}', { ...base, date })
-      : msg('council.a.quoteOpenNoTotal', 'To quote this result: {community}, {title}, {date}, open vote, {n} voted, not audited, not binding. {link}', { ...base, date });
-  }
-  return secret
-    ? msg('council.a.quoteSecret', 'To quote this result: {community}, {title}, {date}, secret vote, {n} of {v} voted, not audited, not binding. {link}', { ...base, date, v })
-    : msg('council.a.quoteOpen', 'To quote this result: {community}, {title}, {date}, open vote, {n} of {v} voted, not audited, not binding. {link}', { ...base, date, v });
+/**
+ * The line to quote a result by, which may be read alone and long after: the date has its year. In a
+ * community anyone may read it names the issue and the winning solution; a members-only community's
+ * names neither, like the message its members share (services/pathway/messages.ts). `membersOnly`
+ * null: not known, so as members-only.
+ */
+export function quoteText(t: TFunction, rec: MandateRecord, w: RecordWords, membersOnly: boolean | null): string {
+  const n = rec.voters;
+  const v = rec.eligible;
+  const open = membersOnly === false;
+  const winner = rec.winner ? bareTitle(rec.winner.text) : '';
+  const facts = [
+    w.community,
+    open ? w.fmt.quote(bareTitle(w.title)) : '',
+    open && winner ? t('council.a.quote.winner', 'most hearts: {solution}', { solution: w.fmt.quote(winner) }) : '',
+    rec.ending ? w.fullDay(rec.ending.at) : rec.byItself && rec.closesAt ? w.fullDay(rec.closesAt) : '',
+    rec.secret ? t('council.a.quote.secret', 'secret vote') : t('council.a.quote.open', 'open vote'),
+    v === null ? t('council.a.quote.voted', '{n} voted', { n }) : t('council.a.quote.votedOf', '{n} of {v} voted', { n, v }),
+    rec.counted !== null && rec.counted < rec.ballots ? t('council.v.quoteCounted', '{counted} of {cast} ballots counted', { counted: rec.counted, cast: rec.ballots }) : '',
+    t('council.a.quote.limits', 'not audited, not binding'),
+  ];
+  return t('council.a.quote.line', 'To quote this result: {facts}. {link}', { facts: facts.filter(Boolean).join(', '), link: w.link });
 }
 
-/** "How we will know it worked": the winning solution's own signs, then any old review's, once each. */
+/**
+ * "How we will know it worked": the winning solution's own signs, then any old review's, once each.
+ * Its starting figure (`now: `) is no sign: `solutionCount` reads it.
+ */
 export function signsOf(solution: RecordSolution | null): string[] {
   if (!solution) return [];
-  const all = [...(solution.metrics ?? []), ...(solution.expertReviews ?? []).flatMap((r) => r.metrics ?? [])]
-    .map((m) => (typeof m === 'string' ? m.trim() : ''))
-    .filter(Boolean);
-  return [...new Set(all)];
+  return [...new Set([solution.metrics, ...(solution.expertReviews ?? []).map((r) => r.metrics)].flatMap(plainSigns))];
 }

@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import type { InitiativeRoles } from '../services/initiativeRoles';
 import type { VoteRules } from '../services/pathway/decisions';
+import type { Timetable } from '../services/pathway/shortPath';
 
 export type { VoteRules };
 
@@ -19,9 +20,9 @@ export interface Msg {
   count?: number;
 }
 
-export type ActionId = 'second' | 'addCause' | 'addSolution' | 'toBallot' | 'backMandate' | 'getVerified' | 'join' | 'newIssueFrom';
-export type MoveId = 'toCauses' | 'toSolutions' | 'startVote' | 'endVote' | 'publish';
-export type AuthorTool = 'planDate' | 'changeClose' | 'editProblem' | 'addMover' | 'tellMembers';
+export type ActionId = 'second' | 'addCause' | 'addSolution' | 'toBallot' | 'backMandate' | 'pledge' | 'getVerified' | 'join' | 'newIssueFrom';
+export type MoveId = 'toCauses' | 'toSolutions' | 'startVote' | 'endVote' | 'publish' | 'openSolutions' | 'finishSolutions';
+export type AuthorTool = 'planDate' | 'moveDate' | 'changeClose' | 'editProblem' | 'addMover' | 'tellMembers';
 
 export interface VoteChange {
   at: string;
@@ -29,7 +30,19 @@ export interface VoteChange {
   closesAt: string;
 }
 
+/** What the box needs besides, for an issue on the short pathway (services/pathway/shortPath.ts). */
+export interface ShortInput {
+  timetable: Timetable;
+  /** The contract is at `discussion`: the first of the two calls that open solutions is done. `stage` is then 'proposals'. */
+  opening: boolean;
+  /** The movers' names joined with "or" ("Amina or Tomás"). */
+  moversOr: string;
+  /** The starter's name for a sentence; '' when unknown. */
+  starter: string;
+}
+
 export interface ProgressInput {
+  /** The step the page shows. A short issue at `discussion` reads 'proposals' here (`pathStage`). */
   stage: Step;
   person: Person;
   isMover: boolean;
@@ -38,7 +51,16 @@ export interface ProgressInput {
   firstMover: string;
   /** For a mover: the other movers' names ("Only you and {names} can …"); '' or absent when they move it alone. */
   otherMovers?: string;
-  me: { seconded: 'up' | 'down' | null; voted: boolean; vouches: number; vouchesNeeded: number };
+  me: {
+    seconded: 'up' | 'down' | null;
+    voted: boolean;
+    vouches: number;
+    vouchesNeeded: number;
+    /** At the Mandate, as the page's own section has read it: they agree with the result. Absent: not known. */
+    agreed?: boolean;
+    /** The same for an open pledge of theirs; null while not read. */
+    pledged?: boolean | null;
+  };
   counts: {
     members: number;
     seconds: number;
@@ -60,6 +82,8 @@ export interface ProgressInput {
     close: 'fixed' | 'advisory' | 'none';
     closed: boolean;
     counted: boolean;
+    /** At the Mandate of a secret vote: its ballots are still being opened, as its section read it. */
+    counting?: boolean;
     outcome: 'winner' | 'tied' | 'empty' | null;
     lastChange: VoteChange | null;
   };
@@ -73,6 +97,11 @@ export interface ProgressInput {
   secretOffered: boolean;
   community: string;
   now: string;
+  /**
+   * Set only for a short issue. `plannedUntil` is then `agreeBy` at Problem and `solutionsUntil` at
+   * Solutions, `counts.seconds` leaves the starter out, and `counts.needed` is `shortSecondsNeeded`.
+   */
+  short?: ShortInput;
 }
 
 export interface ProgressView {
@@ -80,9 +109,22 @@ export interface ProgressView {
   you: Msg | null;
   action: ActionId | null;
   status: Msg[];
+  /** The entries of `status` that say what is true so far (its counts): the box sets them in bold. */
+  facts: Msg[];
   remind: boolean;
   verifyLine: Msg[] | null;
-  authorRow: { sentence: Msg; move: MoveId | null; disabledReason: Msg | null; more: AuthorTool[] } | null;
+  authorRow: {
+    /**
+     * Null when there is nothing to say to them: at an open vote with a kept closing time (nobody has to move
+     * it on), and at the Mandate while how the vote ended is not known.
+     */
+    sentence: Msg | null;
+    move: MoveId | null;
+    disabledReason: Msg | null;
+    more: AuthorTool[];
+    /** Short issues: why the starter may want to add a co-author now; null when there is nothing to offer. */
+    offerCoAuthor?: Msg | null;
+  } | null;
 }
 
 export interface MoveEffects {
@@ -102,6 +144,11 @@ export interface VotePlanV1 {
   setBy: string;
   ballot: string[];
   leftOff: { id: string; why: 'merged' | 'noBacker' }[];
+  /**
+   * A vote of verified members: how many could vote when it started. A record for its result, never a rule:
+   * who may vote is asked of `voters.ts`. Left out by apps from before 29 Dec 2026, and when it was not known.
+   */
+  couldVote?: number;
   ballotAt?: string;
   changes: VoteChange[];
 }
@@ -110,7 +157,7 @@ export interface VotePlanV1 {
  * The plan of a members vote (`v: 2`): every member on the community's list when it started may
  * vote. An app from before it cannot read it, so it offers no ballot and rewrites nothing.
  */
-export interface VotePlanV2 extends Omit<VotePlanV1, 'v'> {
+export interface VotePlanV2 extends Omit<VotePlanV1, 'v' | 'couldVote'> {
   v: 2;
   who: 'members';
   /** How many members the community had when the vote started: the first `listed` of its list may vote. */
@@ -139,6 +186,8 @@ export interface StageLogEntry {
   offBallotBallots?: number;
   /** A members vote: ballots from people who were not on its list. They are not counted. */
   notOnListBallots?: number;
+  /** Leaving Problem: how many members the community had. */
+  members?: number;
   ended?: 'atClose' | 'allVoted' | 'byMover';
 }
 
@@ -195,7 +244,7 @@ export interface VoteBarProps {
 }
 
 export interface ShareMessageButtonProps {
-  kind: 'tellMembers' | 'remindMover' | 'remindPeople' | 'askBackers';
+  kind: 'tellMembers' | 'remindMover' | 'remindPeople' | 'askBackers' | 'askSeconders';
   issueId: string;
   communityId: string;
   stage: Step;
@@ -223,6 +272,11 @@ export interface IssueCardProps {
   createdAt?: number;
   /** People who can vote, when the page knows it: the Vote count reads "7 of 12 voted" instead of "7 people voted". */
   canVote?: number | null;
+  /**
+   * The issue follows the short pathway (three steps and a result). Absent or false: five steps.
+   * Null: could not be read, so the card names the step without a number.
+   */
+  short?: boolean | null;
   /** False while the list has not read the issue's stage: the step line waits, and nothing is read. Default true. */
   stepKnown?: boolean;
   /** An example card (demo sample feed): not a link, reads nothing. */

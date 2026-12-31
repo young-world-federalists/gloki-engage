@@ -127,9 +127,9 @@ list only their own layer through `communitiesForMode`.
 |---|---|
 | `/` (Home), `/stage/:stageId`, `/organization` | **two states** (same component; real vs demo communities) |
 | `/identity/communities`, `/identity/hidden` | **two states** (separate demo variant, `Communities.demo.tsx`) |
-| `/community/:communityId` (feed), `…/members` | **two states** (the community is looked up in the page's layer) |
+| `/community/:communityId` (feed), `…/members`, `…/create-initiative` | **two states** (the community is looked up in the page's layer) |
 | `/initiative/…/:initiativeId` (the issue page), `…/discussion` (the same page, at its Causes heading), `/mandate/:communityId/:mandateId` | **two states** (with "not found") |
-| `/welcome/*`, `/identity/profile`, `/identity/join`, `/identity/verification`, `…/request`, `…/approve`, `/create-community`, `/community/:id/create-initiative`, `/community/:id/identity` | **real only** |
+| `/welcome/*`, `/identity/profile`, `/identity/join`, `/identity/verification`, `…/request`, `…/approve`, `/create-community`, `/community/:id/identity` | **real only** |
 | `/forum` (beta) | **two states** (the network's forum vs the seeded demo thread) |
 | `/community/:id/collab`, `collab/:collabId`, `chat`, `chat/:topicId`, `currency`, `settings`, `write-together`; `/identity/verification/invite`, `call`, `daily`; `/identity/notifications`; `…/:initiativeId/suggest`, `…/collaboration` | **demo only** |
 | `/rounds`, `/round/:host/:agent/:communityId/:roundId/*`, `/result/*` (pilot round; not in the beta) | **two states** |

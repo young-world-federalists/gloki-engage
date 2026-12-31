@@ -17,6 +17,146 @@ words "solution" and "mandate" are **presentation vocabulary only**; the wire
 names stay `proposal`. (e.g. the add-solution popup calls `add_proposal`.)
 
 
+## 2026-12-29: after the voting bug hunt, no contract or node change
+
+`get_config` of an issue with a secret vote (app adapter) also returns `count` (`'unread'` when the ballot
+did not answer, `'unusable'` when asking again would not help), `roll`, `cast`, `counted`, `spoiled`,
+`results` and `missed` (this device's own ballot, from its own storage), all from one reading. For an open
+vote it returns `by_itself`. `get_stage` answers `mandate` once a kept closing time has passed, though the
+ledger still says `vote`.
+
+Two app-side fields came in during the review:
+
+- `vote_plan` of a new vote of verified members (`v: 1`) now carries `couldVote`: how many could vote when it
+  started, when the starter's app knew it. An open vote's result reads it (`ResultReach`); an older plan without it says "not recorded".
+- `castSecretVote` can also answer `'closed'`: every ballot box that answered said the poll is closed, so
+  the ballot is not sent again.
+
+**Wishes for a future contract or client version. They ask nothing of you now.**
+
+- An open ballot with a time: `Ballot` with a timestamp, or `allocate` refusing after the kept close.
+- In the client, `approve` with a deadline, or giving back its window.
+- A contract that refuses to change `vote_plan` once the issue is at the Vote, and `secret_ballot` once it
+  is set.
+- The gas limit of an unsigned `get_vote`: with 250 ballots it ran out at 4,120 voters (3,120 passed).
+
+## 2026-12-27: a result shows by itself, no contract or node change
+
+Eston: after a secret vote closed and was counted he still had to press "Publish the result". Now an
+issue whose vote closes at a kept time (a secret vote, or an open one with a fixed close) is at its
+Result for every reader once that time has passed. Nobody writes anything at the close.
+
+- The ledger's stage stays `vote`. `set_stage` is in the issue source's `exclude` list (it always asks
+  for a passkey), so the app cannot move it on by itself, and it does not need to.
+- The issue adapter (`glokiEngageInitiative.ts`) and the demo layer answer `get_stage` with
+  `shownStage(stage, properties)` (`services/pathway/plan.ts`); an open vote's `get_config` says
+  `closed` from then on. Every screen follows, as before, from that one read.
+- A secret vote's `get_config` now also says where its count stands (`count`: `out`, `counting`,
+  `failed`) and how many were on its roll (`roll`), so the result knows who could vote without the
+  `stage_log` entry a mover used to write.
+- Limit: an open vote's contract still takes a ballot after the closing time from a client that skips
+  the app's checks (the contract keeps no closing time). Before, the same was true until someone
+  published. A vote with only a planned close, or none, still ends by a mover's hand.
+- A members vote's result also says how many of the people who could vote are verified, read from
+  the verification list as the reader may (`get_trust` for ids they hold). Nothing new is asked of it.
+
+## 2026-12-26: public pages and messages (`PersonCard.sol`, `Inbox.sol`, `Conversation.sol`, `Backup.sol`, new)
+
+Four new contracts, no change to any old one. How they are used, the limits and the checks:
+[MESSAGES.md](./MESSAGES.md). Sources in `services/contractSources.ts` (`PEOPLE_SOURCES`), in
+`TRUSTED_SOURCES` only in a build that shows the parts. All are used by the owner and guests; all answer
+`approve_partner` with false; no write returns a value and none emits.
+
+No function of the four is on an `exclude` list, `set_messages` included: the node's page would show
+2,500 characters of hex nobody can judge, a passkey does not stop a dishonest node, and readers are
+protected by the key each device pins and the warning when it changes.
+
+| Contract | Functions |
+|---|---|
+| `PersonCard` (public, no guests) | `set_page(text, urls)`, `set_messages(record, box, next, deviceRecord)`, `set_device(next, deviceRecord)`, `put_notes(next, sealedNotes)`, `get_card()` (anyone), `get_notes()` and `get_device()` (owner) |
+| `Inbox` | `introduce(data)` (never reverts), `set_open(on)`, `get_state()` and `get_intros(from, limit <= 20)` (owner) |
+| `Conversation(peer, thread, epoch1, first)` | `send(seq, envelope)`, `new_epoch(n, record)`, `get_state()`, `get_epochs(from, limit <= 4)`, `get_messages(from, limit <= 50)` (the two) |
+| `Backup(key)` (no one joins) | `add(index, chunk)`, `set_open(on)`, `get_state()`, `get_chunks(from, limit <= 10)` (owner) |
+
+`from` counts from 0 in all three paged views (slots in the inbox, so order by `serial`; arrival order in a
+conversation). The client returns a view with several outputs as an array in their order, and `uint64`
+values as decimal strings.
+
+**A guest sees every record's event** (action, result, selector, revert text, state root), not only its
+own calls'. The comment in `CommunityDoor.sol` and the Doors section below say otherwise; that source is
+not edited, since a changed source would stop newcomers joining the doors already made. A door's guests
+see that others knock, not who or with what.
+
+## 2026-12-26: the short pathway, no contract or node change
+
+New issues can carry one more property, `timetable` (JSON `{ v: 1, kind, agreeBy, solutionsUntil, voteUntil }`,
+times in ISO 8601), written with the existing `set_property` (silent, authors only) and read in `get_properties`.
+Such an issue shows three steps; see [SHORT_PATHWAY.md](SHORT_PATHWAY.md).
+
+- **Two `set_stage` calls in a row.** "Open solutions" moves `problem` to `discussion` and then to `proposals`,
+  under one hold, each with the passkey. An issue left at `discussion` is a normal state: members add and back
+  solutions there, and the app offers to make the second call later.
+- **Causes are written at the problem stage** (`add_comment`, `vote_comment`), and solutions may be added and
+  backed at `discussion`. The contract already takes both. Please tell us before that changes.
+- The contract checks none of the dates or the agree rule, and any author can rewrite the property.
+
+## 2026-12-26: pledges, updates, aim and review date on a result, no contract or node change
+
+A result page (`/mandate/:communityId/:mandateId`) now takes pledges. Everything is written with methods the
+issue contract already has (`add_comment` with a category, `set_property`); **no file in `sol/` changed**.
+
+**Three comment categories** (`services/pathway/pledges.ts`), the comment's `text` being this JSON:
+
+- `pledge`, a top-level comment:
+  `{ "v": 1, "part": 0, "text": "…", "scope": "…", "cond": "…", "by": "2027-03-01", "every": "3m", "show": "full" }`.
+  `part` is the step's index in the winning solution's list, or -1 for the result as a whole; `scope` and
+  `cond` may be missing; `every` is `1m`, `3m`, `6m` or `once`; `show` is `full`, `first` or `member`.
+- `pledge-update`, a reply to a pledge:
+  `{ "v": 1, "status": "underway", "text": "…", "count": "…", "link": "https://…", "logged": true }`.
+  `status` is `done`, `underway`, `stuck` or `notstarted`; `count` and `link` may be missing; `logged` is there
+  only when the starter or a co-author writes it for the pledger.
+- `pledge-change`, a reply to a pledge: `{ "v": 1, "kind": "date", "to": "2027-04-01", "why": "…" }`.
+  `kind` is `date`, `pause` or `end`; `end` has no `to`; `why` may be missing.
+
+These are never counted or listed as causes.
+
+**Issue properties**, a new key for every change (`services/pathway/resultDates.ts`), the latest wins:
+
+- `aim_<ms>_<writer8>` = `{ "v": 1, "aim": "…", "setAt": "<ISO>", "by": "<agent id>", "n": 2 }` (`n`: one more than the aim it replaces; it settles which is latest)
+- `review_<ms>_<writer8>` = `{ "v": 1, "on": "2027-06-01", "setAt": "<ISO>", "by": "<agent id>", "n": 2 }`. Any
+  day from tomorrow to two years ahead, earlier or later than before; the page lists every change. `n` works as for the
+  aim, and a number more than one above the highest valid one is ignored. A value without `n` is still read.
+
+**`stage_log`**: the entry for leaving Problem may carry `members`, the number of members the community had
+then. A result without it says the number was not recorded.
+
+**These rules are kept by the app, not the contract.** The contract takes a comment with any category and any
+reply from anyone who may comment, and a property from any co-author. The app ignores what breaks the rules (an
+update by someone who is neither the pledger nor, with `logged`, a mover; a change by anyone but the pledger;
+JSON it cannot read). A person with their own tool can still write such a comment, or a pledge in an open
+community, and a co-author can put any id in `by`. "A member" or a first name changes only what the page shows:
+the comment keeps its author's id. The next update day is also kept in the reader's browser
+(`services/pledgeDue.ts`) for home; it is never sent anywhere. The same holds for what a result waits for from its
+authors (`services/resultTodo.ts`).
+
+**Pledges from accounts that are not members** are shown apart and counted nowhere, when the page holds the community's
+member list. No request was added for this.
+
+**A fact we found: one read returns the whole discussion, and the node's gas limits stop it.** `get_discussion` gives every
+comment in one call; ibc-go allows an unsigned read 10,000,000 gas and a signed one 100,000,000 (`common/state.go`).
+Measured on the present source:
+
+| Average comment | Unsigned read fails at | Signed read fails at |
+|---|---|---|
+| 230 characters | 250 comments | not reached at 2,000 |
+| 400 characters | 195 comments | 1,650 comments |
+| 650 characters | 145 comments | 1,250 comments |
+
+Two comments of 100 KB are enough for the unsigned limit, since the source sets no length limit. The first to meet it are
+people whose node does not hold the issue yet. The app tells an issue's authors above 120 comments and points to a
+follow-up issue. A paged read (comments after an id) and a length limit in a future issue source would lift it. Nothing is
+needed now.
+
 ## 2026-12-26: news after a vote, no contract or node change
 
 - Under a result, the issue's author and co-authors can post short dated notes ("Sent to the council
@@ -272,7 +412,10 @@ approval window. Not audited.
   contract id (`identityKeyFor` in `services/ballot/identity.ts`); each replacement has its own
   key. What a member can copy to another device is that one community's key.
 - Set-up (`setUpSecretVote`): reads the papers from the author's own copy of the community, takes
-  the current paper of each member who may vote, writes them forty at a time, opens the poll.
+  the current paper of each member who may vote, writes them forty at a time, waits until every ballot
+  box has agreed to carry the ballot (where two or more seal ballots between them), then opens the poll.
+  A contract that refused to change `vote_plan` once the issue is at the Vote, and `secret_ballot` once
+  it is set, would close the last second in which two authors can still cross.
 - Before a ballot is made, the device holds the roll against the community's papers, read from
   the member's own copy (`crowd` in `services/ballot/crowd.ts`): fellow voters are members who may
   vote whose current paper is on the roll; fewer than three, no ballot; entries it cannot place,

@@ -9,6 +9,7 @@ const sw: Dictionary = {
   'pilot.vote.votes.one': "Kura 1",
   'pilot.vote.votes.many': "Kura {n}",
   'pilot.vote.credits.one': "pointi 1",
+  'pilot.vote.credits.zero': "pointi 0",
   'pilot.vote.credits.many': "pointi {n}",
   'pilot.vote.decides': "Inaamua matokeo",
   'pilot.vote.compares': "Ya kulinganisha",
@@ -146,6 +147,20 @@ const sw: Dictionary = {
   'pilot.vote.start.why': "Kwa nini kura mbili, na zinaenda wapi?",
   'pilot.vote.receipt.kept': "Chaguo zako zimehifadhiwa kwenye kivinjari hiki. Mtu yeyote anayekitumia kwenye kifaa hiki anaweza kuzifungua hapa.",
   'pilot.vote.noPaper.neither': "Kama hakuna kati ya hayo linalokuhusu, mwambie mwandaaji. Huenda haupo kwenye orodha ya wapiga kura.",
+  'pilot.vote.late.both': "Upigaji kura ulifungwa kabla kura zako mbili hazijafika.",
+  'pilot.vote.late.one': "Upigaji kura ulifungwa kabla kura hii haijafika: {ballot}.",
+  'pilot.vote.late.bothBody': "Masanduku ya kura hayapokei tena kura za upigaji kura huu. Kwa kadiri kifaa hiki kinavyojua, hakuna hata moja kati ya hizo mbili inayohesabiwa. Kuzituma tena hakutabadilisha hilo.",
+  'pilot.vote.late.oneBody': "Masanduku ya kura hayapokei tena kura za upigaji kura huu. Kwa kadiri kifaa hiki kinavyojua, kura hii haihesabiwi. Kuituma tena hakutabadilisha hilo.",
+  'pilot.vote.late.deciding': "Hii ndiyo kura inayoamua.",
+  'pilot.vote.late.comparison': "Hii ni ya kulinganisha tu. Kura yako inayoamua imefika.",
+  'pilot.vote.receipt.tooLate': "Upigaji kura ulifungwa kabla kura moja haijaweza kutumwa tena. Sanduku la kura liliipokea hapo awali, kwa hiyo bado inaweza kuhesabiwa. Ukurasa huu utasema hivyo baada ya kusoma upigaji kura uliofungwa.",
+  'pilot.vote.badList.title': "Orodha ya wapiga kura ya raundi hii haiwezi kuaminika",
+  'pilot.vote.badList.body': "Orodha ambayo kifaa hiki kilipewa ina mpiga kura yuleyule mara mbili. Kwa hiyo kifaa hiki hakitayarishi kura.",
+  'pilot.vote.badList.next': "Tafadhali mwambie mwandaaji kwamba unaona ukurasa huu, na usipige kura kwa sasa.",
+  'pilot.vote.unknownVoter.title': "Kifaa hiki bado hakiwezi kukagua orodha ya wapiga kura",
+  'pilot.vote.unknownVoter.body': "Orodha ina mpiga kura ambaye kifaa hiki hakimjui. Huenda nakala yake ya jumuiya bado haijasasishwa.",
+  'pilot.vote.unknownVoter.next': "Kagua tena baada ya dakika chache. Ujumbe huu ukiendelea kuonekana, mwambie mwandaaji, na usipige kura hadi uondoke.",
+  'pilot.vote.late.refused': "Hii haikukubaliwa kutoka kifaa hiki: {ballot}. Kama ulipiga kura kwa kifaa kingine, kura hiyo bado inaweza kuhesabiwa.",
 };
 
 export default sw;

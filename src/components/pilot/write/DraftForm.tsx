@@ -3,9 +3,10 @@ import { Banner, Button, useToast } from '../../shared';
 import { addDraft, listDrafts, reviseDraft, rules, type Draft, type DraftText } from '../../../services/pilot';
 import { useRound } from '../../../pages/pilot/RoundContext';
 import { useI18n } from '../../../i18n';
-import { Field, Section, errorCode, errorText, whenText } from '../shared';
+import { Field, Section, errorCode, errorText, isUnsure, whenText } from '../shared';
 import { removesCosignatures } from './carry';
-import { forgetKept, readKept, useKeptName, useKeptText, useMe, type KeptText } from './writing';
+import { lookAgain } from './lookAgain';
+import { forgetKept, readKept, sameText, savedTwin, useKeptName, useKeptText, useMe, type KeptText } from './writing';
 import styles from './write.module.scss';
 
 interface DraftFormProps {
@@ -17,8 +18,6 @@ interface DraftFormProps {
   onCancel: () => void;
 }
 
-const sameText = (a: DraftText, b: DraftText) => rules.joinDraftText(a) === rules.joinDraftText(b);
-
 /** Write a draft, or a new version of one's own. The text stays on this device until it is saved. */
 const DraftForm: React.FC<DraftFormProps> = ({ draft, drafts, onSaved, onCancel }) => {
   const { t, tn, locale } = useI18n();
@@ -26,11 +25,16 @@ const DraftForm: React.FC<DraftFormProps> = ({ draft, drafts, onSaved, onCancel 
   const { ref: address, round: { settings } } = useRound();
   const me = useMe();
   const name = useKeptName(draft ? `draft-${draft.rootId}` : 'new');
+  const twin = (words: DraftText) => (draft ? undefined : savedTwin(drafts, me, words));
   const start = { title: draft?.title ?? '', body: draft?.body ?? '', base: draft?.id ?? 0 };
   // Whether this page opened with text from an earlier visit.
   const [restored, setRestored] = useState(() => {
     const kept = readKept(name);
-    return !!kept && !sameText(kept, start);
+    if (!kept || sameText(kept, start)) return false;
+    if (!twin(kept)) return true;
+    // It is saved already: forgotten before the form reads it below, so that the page starts empty.
+    forgetKept(name);
+    return false;
   });
   // The text put away by "Start with an empty page", so that one tap never loses it.
   const [putAway, setPutAway] = useState<KeptText | null>(null);
@@ -40,6 +44,7 @@ const DraftForm: React.FC<DraftFormProps> = ({ draft, drafts, onSaved, onCancel 
   const [failed, setFailed] = useState<unknown>();
   const titleId = useId();
   const bodyId = useId();
+  const lost = useRef(false);
   const here = useRef(true);
   useEffect(() => {
     here.current = true;
@@ -56,12 +61,10 @@ const DraftForm: React.FC<DraftFormProps> = ({ draft, drafts, onSaved, onCancel 
   else if (tried && problem === 'too-long') bodyError = t('pilot.write.form.tooLong', 'Shorten the text, then save again.');
   else if (tried && unchanged) bodyError = t('pilot.write.form.unchanged', 'You have not changed anything yet.');
 
-  /** After an answer that got lost: the draft may be saved all the same, and saving again would make a second one. */
-  const savedAnyway = async (error: unknown): Promise<number | null> => {
-    const code = errorCode(error);
-    if (code && code !== 'failed' && code !== 'unreachable') return null;
+  /** After an answer that got lost: the draft may be saved all the same, and saving again would make a second one. Throws when it cannot look. */
+  const savedAnyway = async (): Promise<number | null> => {
     const known = new Set(drafts.map((d) => d.id));
-    const now = await listDrafts(address).catch(() => []);
+    const now = await listDrafts(address);
     return now.find((d) => !known.has(d.id) && rules.sameAgent(d.author, me) && sameText(d, text))?.id ?? null;
   };
 
@@ -73,12 +76,29 @@ const DraftForm: React.FC<DraftFormProps> = ({ draft, drafts, onSaved, onCancel 
     }
     setSaving(true);
     setFailed(undefined);
-    let id: number | null;
+    // The same text once more after a lost answer: it may have arrived since. Not sent while nobody can tell.
+    let id: number | null = twin(text)?.id ?? null;
+    if (id === null && lost.current) {
+      try {
+        id = await savedAnyway();
+      } catch (error) {
+        console.error('[Pilot] could not look for a draft whose answer got lost', error);
+        setFailed('pilot/no-answer: the drafts could not be read');
+        setSaving(false);
+        return;
+      }
+    }
     try {
-      id = draft ? await reviseDraft(address, draft.id, text) : await addDraft(address, text);
+      id ??= draft ? await reviseDraft(address, draft.id, text) : await addDraft(address, text);
     } catch (error) {
       console.error('[Pilot] could not save a draft', error);
-      id = await savedAnyway(error);
+      id = null;
+      const look = async () => (id = await savedAnyway().catch(() => null)) !== null;
+      // Only a lost answer is worth the seconds that several looks take.
+      if (isUnsure(error)) {
+        lost.current = true;
+        await lookAgain(look);
+      } else if (['failed', 'unreachable'].includes(errorCode(error) ?? 'failed')) await look();
       if (id === null) {
         setFailed(error);
         setSaving(false);
@@ -174,7 +194,7 @@ const DraftForm: React.FC<DraftFormProps> = ({ draft, drafts, onSaved, onCancel 
           </Banner>
         )}
         {failed !== undefined && (
-          <Banner tone="error" title={t('pilot.write.form.failed', 'Your draft was not saved')}>
+          <Banner tone="error" title={isUnsure(failed) ? undefined : t('pilot.write.form.failed', 'Your draft was not saved')}>
             {errorText(t, failed)} {t('pilot.write.keptHere', 'Your text is still here.')}
           </Banner>
         )}

@@ -10,3 +10,8 @@
 .suggest {
   align-self: flex-start;
 }
+
+// A small button with the 44px touch floor: two classes, so it beats the size's own.
+.engage .suggest {
+  min-height: $touch-target-min;
+}

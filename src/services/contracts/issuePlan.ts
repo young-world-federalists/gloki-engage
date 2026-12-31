@@ -17,6 +17,7 @@ import {
   VOTE_PLAN_PROPERTY,
   asOpenVote,
   extendClose,
+  logEntryFor,
   parseStageLog,
   parseVotePlan,
   stageLogValue,
@@ -26,8 +27,10 @@ import {
   votePlanValue,
   withBallot,
   withLogEntry,
+  withSecretClose,
   type VotePlanRead,
 } from '../pathway/plan';
+import { SECRET_BALLOT_PROPERTY } from './secretBallot';
 
 /** A plan write this app refuses, by its reason (for the screen to word). */
 export class PlanRefused extends Error {
@@ -79,19 +82,71 @@ export async function readIssuePlans(serverUrl: string, publicKey: string, issue
   };
 }
 
-/** The vote plan as stored, whatever the issue's step (to rewrite one). */
+/**
+ * The vote plan as stored now, whatever the issue's step (to rewrite one). Refused with
+ * `alreadySetUp` once the issue links a secret ballot: its poll holds the solutions and the closing
+ * time then, and a plan that says something else would end the vote for its readers too early.
+ */
 async function storedPlan(serverUrl: string, publicKey: string, issueId: string): Promise<VotePlan> {
-  const read = parseVotePlan((await properties(serverUrl, publicKey, issueId))[VOTE_PLAN_PROPERTY]);
+  const props = await properties(serverUrl, publicKey, issueId);
+  if (props[SECRET_BALLOT_PROPERTY]) throw new PlanRefused('alreadySetUp');
+  const read = parseVotePlan(props[VOTE_PLAN_PROPERTY]);
   if (read.kind !== 'plan') throw new PlanRefused(read.kind === 'none' ? 'noPlan' : 'unreadable');
   return read.plan;
 }
 
 /**
  * Writes the vote plan, before the move to Vote (`makeVotePlan`). A plan left by a failed move
- * is overwritten by the next try.
+ * is overwritten by the next try. The issue is read again just before: once it is at the Vote
+ * (someone else started it) this refuses with `alreadyMoved`, so a sheet left open never rewrites
+ * a vote that is running. Resolves with the value it replaced, for `settleStart`.
  */
-export async function saveVotePlan(serverUrl: string, publicKey: string, issueId: string, plan: VotePlan): Promise<void> {
+export async function saveVotePlan(serverUrl: string, publicKey: string, issueId: string, plan: VotePlan): Promise<string | null> {
+  const [props, stage] = await Promise.all([
+    properties(serverUrl, publicKey, issueId),
+    contractRead({ serverUrl, publicKey, contractId: issueId, method: { name: 'get_stage', values: {} } as IMethod }),
+  ]);
+  if (stage === 'vote' || stage === 'mandate') throw new PlanRefused('alreadyMoved');
+  if (typeof stage !== 'string' || !STEPS.includes(stage)) throw new PlanRefused('unreadable');
+  if (props[SECRET_BALLOT_PROPERTY]) throw new PlanRefused('alreadySetUp');
   await setProperty(serverUrl, publicKey, issueId, VOTE_PLAN_PROPERTY, votePlanValue(plan));
+  return props[VOTE_PLAN_PROPERTY] ?? null;
+}
+
+const samePlan = (a: VotePlan, b: VotePlan): boolean => a.setAt === b.setAt && a.setBy === b.setBy;
+
+/**
+ * Whose start of the vote stands, once `mine` was written and the move was sent. Two people can start
+ * at the same moment: both plans are written, and one move goes through.
+ * - `moved` (this app saw its own move go through): the plan on the issue has to be `mine`; another
+ *   mover's, written over it in between, is put right.
+ * - else: `mine` when the issue is at the Vote with `mine` and no other mover is on record; `other`
+ *   when someone else started it, and then the plan `mine` replaced (`before`) is put back if it is
+ *   theirs; `none` while the issue is not at the Vote.
+ */
+export async function settleStart(
+  serverUrl: string, publicKey: string, issueId: string, mine: VotePlan, before: string | null, moved: boolean,
+): Promise<'mine' | 'other' | 'none'> {
+  const [props, stage] = await Promise.all([
+    properties(serverUrl, publicKey, issueId),
+    contractRead({ serverUrl, publicKey, contractId: issueId, method: { name: 'get_stage', values: {} } as IMethod }),
+  ]);
+  const stored = parseVotePlan(props[VOTE_PLAN_PROPERTY]);
+  const isMine = stored.kind === 'plan' && samePlan(stored.plan, mine);
+  const linked = !!props[SECRET_BALLOT_PROPERTY];
+  if (moved) {
+    if (!isMine && !linked) await setProperty(serverUrl, publicKey, issueId, VOTE_PLAN_PROPERTY, votePlanValue(mine));
+    return 'mine';
+  }
+  if (stage !== 'vote' && stage !== 'mandate') return 'none';
+  const mover = logEntryFor(parseStageLog(props[STAGE_LOG_PROPERTY]), 'vote')?.by ?? null;
+  const byOther = mover !== null && mover.toLowerCase() !== publicKey.toLowerCase();
+  if (isMine && !byOther && stage === 'vote') return 'mine';
+  const theirs = parseVotePlan(before);
+  if (isMine && byOther && theirs.kind === 'plan' && theirs.plan.setBy.toLowerCase() === mover.toLowerCase()) {
+    await setProperty(serverUrl, publicKey, issueId, VOTE_PLAN_PROPERTY, votePlanValue(theirs.plan));
+  }
+  return 'other';
 }
 
 /**
@@ -113,11 +168,36 @@ export async function saveCloseChange(serverUrl: string, publicKey: string, issu
   return next.plan;
 }
 
+/**
+ * An author's choice, while no secret ballot is linked: the vote planned as secret is held as an
+ * open one that closes at `closesAt`. One write, so no reader ever sees it open with the old time.
+ * `ballotAt` puts the plan on record (an open plan that is not would stop counting after a day);
+ * the ballot is as it was, so it is the time the plan was made.
+ */
+export async function makeVoteOpen(serverUrl: string, publicKey: string, issueId: string, closesAt: string): Promise<VotePlan> {
+  const next = withSecretClose(await storedPlan(serverUrl, publicKey, issueId), closesAt);
+  if (!next.ok) throw new PlanRefused(next.why);
+  const plan: VotePlan = { ...asOpenVote(next.plan), ballotAt: next.plan.ballotAt ?? next.plan.setAt };
+  await setProperty(serverUrl, publicKey, issueId, VOTE_PLAN_PROPERTY, votePlanValue(plan));
+  return plan;
+}
+
 /** Makes a secret plan open: the secret set-up failed because someone voted openly first. */
 export async function saveOpenVote(serverUrl: string, publicKey: string, issueId: string): Promise<VotePlan> {
   const plan = asOpenVote(await storedPlan(serverUrl, publicKey, issueId));
   await setProperty(serverUrl, publicKey, issueId, VOTE_PLAN_PROPERTY, votePlanValue(plan));
   return plan;
+}
+
+/**
+ * Sets a secret plan's closing time again, before its ballot is set up (`withSecretClose`).
+ * Refused with `alreadySetUp` once the issue links a secret ballot: its poll holds the time then.
+ */
+export async function saveSecretClose(serverUrl: string, publicKey: string, issueId: string, closesAt: string): Promise<VotePlan> {
+  const next = withSecretClose(await storedPlan(serverUrl, publicKey, issueId), closesAt);
+  if (!next.ok) throw new PlanRefused(next.why);
+  await setProperty(serverUrl, publicKey, issueId, VOTE_PLAN_PROPERTY, votePlanValue(next.plan));
+  return next.plan;
 }
 
 /** Writes a planned date for Causes or Solutions (`makeStagePlan`); never touches the vote plan. */

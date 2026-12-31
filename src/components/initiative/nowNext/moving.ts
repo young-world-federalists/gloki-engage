@@ -3,12 +3,13 @@
 // Mandate keeps (PLAN.md 5.5.2: counts only; a secret vote's from the poll).
 import type { TFunction } from '../../../i18n';
 import { SECRET_VOTE_NOT_COUNTED } from '../../../services/contracts/secretBallot';
-import { errorKind, errorText } from '../../../services/errorText';
+import { errorCode, errorKind, errorText } from '../../../services/errorText';
 import { canParticipate } from '../../../services/trustModel';
 import { everyoneVoted, voteClosedNow } from '../../../services/pathway/moveEffects';
 import { ballotsOf, type Allocations } from '../../../services/pathway/ballotRule';
 import { endCounts } from '../../../services/pathway/voters';
 import type { ProgressInput, StageLogEntry, Step } from '../../../types/pathway';
+import { pathStage } from '../../../services/pathway/shortPath';
 import type { BoxFacts, NowNextState } from './useProgressInput';
 
 export interface MoveFailure {
@@ -16,6 +17,12 @@ export interface MoveFailure {
   /** The move may have happened: offer "Check again" before another try. */
   unsure: boolean;
 }
+
+/** An answer was lost: the move may have happened. */
+export const moveUnsure = (t: TFunction): MoveFailure => ({
+  text: t('pathway.nowNext.moveUnsure', 'We could not confirm that the issue moved on. Check before you try again.'),
+  unsure: true,
+});
 
 /** Why a move did not go through, in the reader's words. */
 export function moveFailure(err: unknown, t: TFunction): MoveFailure {
@@ -27,12 +34,13 @@ export function moveFailure(err: unknown, t: TFunction): MoveFailure {
     };
   }
   const kind = errorKind(err);
-  if (kind === 'declined' || kind === 'popupBlocked' || kind === 'signedOut') return { text: errorText(err, t), unsure: false };
-  return {
-    text: t('pathway.nowNext.moveUnsure', 'We could not confirm that the issue moved on. Check before you try again.'),
-    unsure: true,
-  };
+  if (kind === 'declined' || kind === 'popupBlocked' || kind === 'signedOut' || kind === 'clock') return { text: errorText(err, t), unsure: false };
+  return moveUnsure(t);
 }
+
+/** The contract itself said no, so this press moved nothing. (The demo layer answers in its words alone.) */
+export const wasRefused = (err: unknown): boolean =>
+  errorCode(err) === 'refused' || (err instanceof Error && /only advance one step at a time/i.test(err.message));
 
 const STEPS: readonly Step[] = ['problem', 'discussion', 'proposals', 'vote', 'mandate'];
 /** Whether `a` comes after `b`. */
@@ -50,7 +58,9 @@ export function countedBallots(state: Pick<NowNextState, 'voters' | 'canVoteIds'
 /**
  * The log entry for a move to `stage`. For the Mandate it adds the vote's
  * counts: from the open ballots read when the confirmation opened, or for a
- * secret vote from the poll's numbers the page passed in.
+ * secret vote from the poll's numbers the page passed in. The entry of the move
+ * that leaves Problem (`leavesProblem`) says how many members the community had,
+ * for "{n} of {m} members" on the result.
  */
 export function logEntry(
   stage: Step,
@@ -60,8 +70,11 @@ export function logEntry(
   state: Pick<NowNextState, 'secret' | 'votePlan' | 'canVoteIds' | 'trust'>,
   allocations: Allocations | null,
   facts: BoxFacts,
+  leavesProblem = stage === 'discussion',
 ): StageLogEntry {
-  const entry: StageLogEntry = { stage, at, by };
+  const entry: StageLogEntry & { members?: number } = { stage, at, by };
+  // 0 is a list that could not be counted, not a community without members.
+  if (leavesProblem && input.counts.members > 0) entry.members = input.counts.members;
   if (stage !== 'mandate') return entry;
   const ended: StageLogEntry['ended'] = voteClosedNow(input) ? 'atClose' : everyoneVoted(input) ? 'allVoted' : 'byMover';
   if (state.secret) {
@@ -89,16 +102,20 @@ export function logEntry(
 
 /** How long a move made here counts as this reader's own, once it is sent. */
 const OWN_MOVE_MS = 2 * 60_000;
-const ownMoves = new Map<string, { stage: Step; at: number }>();
+// By issue, each step with when it was asked for: opening a short issue's solutions makes two moves in a row.
+const ownMoves = new Map<string, Map<Step, number>>();
 
 /** Called just before this page asks to move `issueId` to `stage`. */
 export function markOwnMove(issueId: string, stage: Step): void {
-  ownMoves.set(issueId, { stage, at: Date.now() });
+  const marks = ownMoves.get(issueId) ?? new Map<Step, number>();
+  marks.set(stage, Date.now());
+  ownMoves.set(issueId, marks);
 }
 
-/** Forgets the mark: the move failed, or someone else moved the issue first. */
-export function clearOwnMove(issueId: string): void {
-  ownMoves.delete(issueId);
+/** Forgets the marks, or one step's: the move failed, or someone else moved the issue first. */
+export function clearOwnMove(issueId: string, stage?: Step): void {
+  if (stage) ownMoves.get(issueId)?.delete(stage);
+  else ownMoves.delete(issueId);
 }
 
 /**
@@ -106,6 +123,26 @@ export function clearOwnMove(issueId: string): void {
  * Only a hint: the live notice also asks the move's record who made it.
  */
 export function isOwnMove(issueId: string, stage: Step): boolean {
-  const own = ownMoves.get(issueId);
-  return !!own && own.stage === stage && Date.now() - own.at < OWN_MOVE_MS;
+  const at = ownMoves.get(issueId)?.get(stage);
+  return at !== undefined && Date.now() - at < OWN_MOVE_MS;
+}
+
+/**
+ * The issue moved to another step than the one on screen. A short issue going from `discussion` to
+ * `proposals` did not: both are Solutions there.
+ */
+export function heldBack({ snapshot, short }: Pick<NowNextState, 'snapshot' | 'short'>): boolean {
+  return pathStage(snapshot.liveStage, !!short) !== pathStage(snapshot.shownStage, !!short);
+}
+
+/**
+ * A short issue's sentence may open with its movers ("{by} can start the vote …"). With no name to
+ * show they are "the issue's author", which takes a capital there; a name is left as its person wrote it.
+ */
+export function openWithCapital(text: string, short: ProgressInput['short']): string {
+  if (!short || short.starter || !short.moversOr) return text;
+  const by = short.moversOr;
+  const capital = by.charAt(0).toUpperCase() + by.slice(1);
+  const start = text.startsWith(by) ? capital + text.slice(by.length) : text;
+  return start.replace(`. ${by}`, () => `. ${capital}`);
 }

@@ -1,0 +1,18 @@
+@use '../../styles/variables' as *;
+
+// A community's name in running text: the sentence's own colour and weight, with a quiet
+// underline that darkens on hover. A link in a sentence is exempt from the 44px floor (WCAG inline).
+.name {
+  color: inherit;
+  font-weight: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: $control-border;
+  text-underline-offset: 0.18em;
+
+  &:hover {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: currentColor;
+  }
+}

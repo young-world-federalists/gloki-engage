@@ -11,7 +11,8 @@
 //   stops counting a day after it was written. It names no member. A vote of
 //   every member (`v: 2`) also holds how many members there were when it started, and
 //   how many of them had just joined; `v: 1` is a vote of verified members, for good
-//   (who may vote: services/pathway/voters.ts).
+//   (who may vote: services/pathway/voters.ts), and says how many could vote then (`couldVote`),
+//   for the result alone.
 // - `stage_plan` (StagePlanV1): an advisory date for Causes or Solutions. It
 //   counts only while its step is the issue's step, and never touches `vote_plan`.
 // - `stage_log` (StageLogEntry[]): when the issue moved on, and by whom; the
@@ -22,6 +23,7 @@
 import type { StageLogEntry, StagePlanV1, Step, VoteChange, VotePlan, VotePlanV1, VotePlanV2, VoteRules } from '../../types/pathway';
 import type { BallotResult } from './ballotRule.ts';
 import { VOTE_MIN_HOURS } from './decisions.ts';
+import { voteNow } from './voteClock.ts';
 
 export const VOTE_PLAN_PROPERTY = 'vote_plan';
 export const STAGE_PLAN_PROPERTY = 'stage_plan';
@@ -141,7 +143,9 @@ function votePlanOf(v: unknown): VotePlan | null {
     ...(v.ballotAt !== undefined ? { ballotAt: v.ballotAt } : {}),
     changes: changes as VoteChange[],
   };
-  return list ? { ...plan, v: 2, ...list } : plan;
+  if (list) return { ...plan, v: 2, ...list };
+  // Only a record: a count that cannot be read is dropped, and never makes the vote unreadable.
+  return isCount(v.couldVote) && v.couldVote <= MAX_LISTED ? { ...plan, couldVote: v.couldVote } : plan;
 }
 
 /** Reads a `vote_plan` value (the property's string), whatever the issue's step. */
@@ -153,6 +157,12 @@ export function parseVotePlan(raw: unknown): VotePlanRead {
 
 type Properties = Readonly<Record<string, string>> | null | undefined;
 
+/** The issue points to its secret ballot: the set-up was finished. */
+function ballotLinked(properties: Properties): boolean {
+  const link = properties?.[BALLOT_LINK_PROPERTY];
+  return typeof link === 'string' && link.trim() !== '';
+}
+
 /**
  * The move to the Vote that `plan` was written for is on record: the stage log holds a move to
  * Vote (or Mandate) made at or after the plan was written, or the plan or the issue was changed
@@ -161,8 +171,7 @@ type Properties = Readonly<Record<string, string>> | null | undefined;
  */
 export function planOnRecord(plan: VotePlan, properties: Properties): boolean {
   if (plan.ballotAt || plan.changes.length > 0) return true;
-  const link = properties?.[BALLOT_LINK_PROPERTY];
-  if (typeof link === 'string' && link.trim() !== '') return true;
+  if (ballotLinked(properties)) return true;
   const setAt = ms(plan.setAt);
   return parseStageLog(properties?.[STAGE_LOG_PROPERTY]).some((e) => (e.stage === 'vote' || e.stage === 'mandate') && ms(e.at) >= setAt);
 }
@@ -185,9 +194,9 @@ function planCounts(plan: VotePlan, properties: Properties, now: number): boolea
 /**
  * The vote plan that counts for an issue: none unless the issue is in Vote or Mandate, and none
  * when it is an open plan gone stale (`planCounts`; a secret or a members plan never goes stale). An issue in Vote with no plan votes as before
- * (`legacyBallot`, today's tally, no closing time). `now` in ms (the clock by default).
+ * (`legacyBallot`, today's tally, no closing time). `now` in ms (the corrected clock by default, voteClock.ts).
  */
-export function votePlanFor(properties: Properties, stage: Step | null | undefined, now: number = Date.now()): VotePlanRead {
+export function votePlanFor(properties: Properties, stage: Step | null | undefined, now: number = voteNow()): VotePlanRead {
   if (!stage || !PLANNED_VOTE_STEPS.includes(stage)) return NONE;
   const read = parseVotePlan(properties?.[VOTE_PLAN_PROPERTY]);
   return read.kind === 'plan' && !planCounts(read.plan, properties, now) ? NONE : read;
@@ -208,7 +217,7 @@ export function plannedMode(raw: unknown): 'open' | 'secret' | null {
  * ballot while a secret vote is set up: read leniently (a value this app cannot read in full
  * but that names "secret" counts). A secret plan never goes stale (`planCounts`).
  */
-export function plannedSecret(properties: Properties, now: number = Date.now()): boolean {
+export function plannedSecret(properties: Properties, now: number = voteNow()): boolean {
   const raw = properties?.[VOTE_PLAN_PROPERTY];
   if (plannedMode(raw) !== 'secret') return false;
   const read = parseVotePlan(raw);
@@ -242,11 +251,13 @@ export interface MakeVotePlanInput {
   listed?: number;
   /** A members vote: how many of them joined in the 7 days before now, when that is known. */
   recent?: number;
+  /** A vote of verified members: how many can vote now (`useVoters` ids), when that is known. */
+  couldVote?: number;
 }
 
 /** A new vote plan, or why the vote cannot start with it. A vote with nothing on its ballot never starts. */
 export function makeVotePlan(input: MakeVotePlanInput): { ok: true; plan: VotePlan } | { ok: false; why: MakeVotePlanRefusal } {
-  const { who = 'verified', listed, recent, mode, rules, closesAt, setAt, setBy, ballot } = input;
+  const { who = 'verified', listed, recent, couldVote, mode, rules, closesAt, setAt, setBy, ballot } = input;
   if (ballot.ballot.length === 0) return { ok: false, why: 'emptyBallot' };
   if (rules.close === 'fixed') {
     if (!closesAt) return { ok: false, why: 'noClose' };
@@ -270,8 +281,9 @@ export function makeVotePlan(input: MakeVotePlanInput): { ok: true; plan: VotePl
     if (!members) throw new Error('Not a valid vote plan');
     return { ok: true, plan: members };
   }
-  if (!votePlanOf(plan)) throw new Error('Not a valid vote plan');
-  return { ok: true, plan };
+  const verified = votePlanOf({ ...plan, ...(couldVote !== undefined ? { couldVote } : {}) });
+  if (!verified) throw new Error('Not a valid vote plan');
+  return { ok: true, plan: verified };
 }
 
 /**
@@ -286,6 +298,17 @@ export function withBallot(plan: VotePlan, ballot: BallotResult, at: string): { 
 /** A secret plan made open: the set-up failed because someone voted openly before the secret ballot was ready. */
 export function asOpenVote(plan: VotePlan): VotePlan {
   return plan.mode === 'open' ? plan : { ...plan, mode: 'open' };
+}
+
+/**
+ * A secret plan's closing time, chosen again by an author before the secret ballot is set up (the
+ * set-up card). Nobody can vote before then, so the time may move either way; once the ballot is
+ * made its poll holds the time for good, and the caller must not write this any more.
+ */
+export function withSecretClose(plan: VotePlan, closesAt: string): { ok: true; plan: VotePlan } | { ok: false; why: 'notSecret' | 'notATime' } {
+  if (plan.mode !== 'secret') return { ok: false, why: 'notSecret' };
+  if (!isTime(closesAt)) return { ok: false, why: 'notATime' };
+  return { ok: true, plan: { ...plan, closesAt } };
 }
 
 /**
@@ -317,10 +340,73 @@ export function lastChange(plan: VotePlan): VoteChange | null {
 }
 
 /** Whether a planned vote's closing time has passed. False when no time was set. */
-export function hasClosed(plan: VotePlan, now: number): boolean {
+export function hasClosed(plan: VotePlan, now: number = voteNow()): boolean {
   const close = closingTime(plan);
   return close !== null && now >= ms(close);
 }
+
+/**
+ * The closing time a vote is held to, or null. A vote planned as secret has none until its ballot is linked:
+ * nobody can have voted, and an author can still set it up with a new time, or make it open.
+ */
+function keptClose(plan: VotePlan, properties: Properties): string | null {
+  if (plan.mode === 'secret') return ballotLinked(properties) ? closingTime(plan) : null;
+  return plan.rules.close === 'fixed' ? closingTime(plan) : null;
+}
+
+/**
+ * The result shows by itself (Eston, 27 Dec 2026: "the vote went through and I published the
+ * results, seems like that step should be automatic"). An issue whose vote closes at a time that is
+ * kept, a secret vote or an open one with a fixed closing time, is at its Result for every reader
+ * once that time has passed: nobody has to publish it. The ledger's stage stays "vote" (moving it is
+ * a signed step that always asks for a passkey); every reader of the app shows "mandate" instead.
+ * A vote with no closing time, or one only planned to close then, still ends when a mover ends it; a
+ * secret one that was never set up stays at the Vote (`keptClose`).
+ */
+export function resultIsOut(properties: Properties, stage: Step | null | undefined, now: number = voteNow()): boolean {
+  if (stage !== 'vote') return false;
+  const read = votePlanFor(properties, stage, now);
+  if (read.kind !== 'plan') return false;
+  return keptClose(read.plan, properties) !== null && hasClosed(read.plan, now);
+}
+
+/** The step an issue shows: its ledger stage, or its Result once the vote's kept closing time has passed. */
+export function shownStage<S extends string | null | undefined>(stage: S, properties: Properties, now: number = voteNow()): S | 'mandate' {
+  return stage === 'vote' && resultIsOut(properties, 'vote', now) ? 'mandate' : stage;
+}
+
+/** When a vote's result will show by itself (its kept closing time), or null when it will not. */
+export function resultDueAt(properties: Properties, stage: Step | null | undefined, now: number = voteNow()): string | null {
+  if (stage !== 'vote') return null;
+  const read = votePlanFor(properties, stage, now);
+  return read.kind === 'plan' ? keptClose(read.plan, properties) : null;
+}
+
+/** The longest the ballots of a closed secret vote can still be opened (24 hours from the poll's round, which comes just after the close). */
+const COUNT_ENDS_MS = 25 * HOUR;
+/**
+ * How long after the close a list says the ballots are being counted. They can be opened from the poll's round,
+ * a minute after the close (SEAL_MARGIN_SECONDS), and a box looks for polls to count every 15 seconds
+ * (tools/ballot-box/box.mjs TICK_MS), so a count is normally out within two or three minutes. A slow node is allowed for.
+ */
+const COUNTING_MS = 10 * 60_000;
+
+/**
+ * Until when the ballots of a secret vote that shows its Result may still be being opened, or null. The
+ * issue does not say when its count is out, so until then a list, which reads nothing more to find out,
+ * uses words that are true before the count and after it.
+ */
+export function countDueBy(properties: Properties, shown: Step | null | undefined, now: number = voteNow()): string | null {
+  if (shown !== 'mandate') return null;
+  const read = votePlanFor(properties, 'vote', now);
+  if (read.kind !== 'plan' || read.plan.mode !== 'secret') return null;
+  const close = keptClose(read.plan, properties);
+  const by = close === null ? null : ms(close) + COUNT_ENDS_MS;
+  return by !== null && now < by ? new Date(by).toISOString() : null;
+}
+
+/** Until when a list says that the ballots are being counted, from `countDueBy`'s time. After it the count is probably out, and the list cannot know. */
+export const countingUntil = (countBy: string): string => new Date(ms(countBy) - COUNT_ENDS_MS + COUNTING_MS).toISOString();
 
 export type ExtendRefusal = 'notFixed' | 'secret' | 'noClose' | 'closed' | 'notLater';
 
@@ -378,7 +464,7 @@ const ENDINGS = ['atClose', 'allVoted', 'byMover'] as const;
 function logEntryOf(v: unknown): StageLogEntry | null {
   if (!isObj(v) || !isStep(v.stage) || !isTime(v.at) || !isId(v.by)) return null;
   const entry: StageLogEntry = { stage: v.stage, at: v.at, by: v.by };
-  for (const field of ['eligible', 'voters', 'nonVerifiedBallots', 'offBallotBallots', 'notOnListBallots'] as const) {
+  for (const field of ['eligible', 'voters', 'nonVerifiedBallots', 'offBallotBallots', 'notOnListBallots', 'members'] as const) {
     const value = v[field];
     if (value === undefined) continue;
     if (!isCount(value)) return null;

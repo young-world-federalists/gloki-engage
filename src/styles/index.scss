@@ -88,6 +88,9 @@
   --region-mena: #{$region-mena};
   --region-other: #{$region-other};
 
+  // An iPhone turned on its side must not enlarge some paragraphs by itself.
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -204,6 +207,33 @@ select {
 ::placeholder {
   color: $text-soft;
   opacity: 1;
+}
+
+// Date and time fields on iPhone and iPad (26 Dec 2026). WebKit draws them as
+// buttons: it gives them a minimum width, switches them to content-box and
+// centres the value, so a field set to the full width of a sheet ran past its
+// right edge once a date was picked, and the screen could be panned or zoomed
+// out sideways. Without the native drawing they size like every other field;
+// the native picker still opens. `-webkit-touch-callout` exists only on iOS,
+// so desktop browsers keep their own calendar button.
+@supports (-webkit-touch-callout: none) {
+  input[type='date'],
+  input[type='time'],
+  input[type='datetime-local'],
+  input[type='month'],
+  input[type='week'] {
+    -webkit-appearance: none;
+    appearance: none;
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
+    text-align: left;
+  }
+  ::-webkit-date-and-time-value {
+    margin: 0;
+    text-align: left;
+    min-height: 1lh; // an empty field keeps its line
+  }
 }
 
 // Dark mode: theme the app shell so every page inherits a dark surface.

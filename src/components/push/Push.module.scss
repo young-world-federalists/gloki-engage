@@ -1,0 +1,175 @@
+@use '../../styles/variables' as *;
+
+// ─── The settings page ──────────────────────────────────────────────────────
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-2xl;
+  max-width: 38rem;
+  padding-block: $spacing-lg $spacing-xl;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-md;
+}
+
+.heading {
+  @include section-heading;
+}
+
+.text,
+.warning {
+  margin: 0;
+  font-size: $text-base;
+  line-height: $leading-read;
+  color: $text;
+}
+
+.warning {
+  color: $warning-text;
+}
+
+.list,
+.steps {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  font-size: $text-base;
+  line-height: $leading-read;
+  color: $text;
+}
+
+// Rows between hairlines, no box round them.
+.switches {
+  border-top: 1px solid $line;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: $spacing-md;
+  width: 100%;
+  min-height: $touch-target-min;
+  padding: $spacing-md 0;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid $line;
+  text-align: left;
+  color: $text;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: $focus-ring-width solid $focus-ring;
+    outline-offset: 2px;
+  }
+}
+
+.switchText {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-xs;
+  flex: 1;
+  min-width: 0;
+}
+
+.switchLabel {
+  @include control-label;
+  font-size: $text-base;
+}
+
+.switchHint {
+  font-size: $text-sm;
+  line-height: $leading-ui;
+  color: $text-soft;
+}
+
+.spinner {
+  flex-shrink: 0;
+  animation: spin 1s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.track {
+  position: relative;
+  flex-shrink: 0;
+  width: 40px;
+  height: 22px;
+  border-radius: $radius-full;
+  background: $control-border;
+  transition: background $transition-base;
+}
+
+.knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: $radius-full;
+  background: $surface;
+  box-shadow: $shadow-sm;
+  transition: transform $transition-base;
+}
+
+.on {
+  .track {
+    background: $primary;
+  }
+
+  .knob {
+    transform: translateX(18px);
+  }
+}
+
+@include dark {
+  .knob {
+    background: $dark-text;
+  }
+}
+
+// ─── The ask card on the issue page (pathway type roles) ────────────────────
+
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+  padding: $spacing-lg;
+  background: $surface;
+  border: 1px solid $line;
+  border-radius: $radius-lg;
+}
+
+.askTitle {
+  @include type-heading;
+}
+
+.askText,
+.askDone,
+.askError {
+  margin: 0;
+  @include type-note;
+}
+
+.askError {
+  color: $error-text;
+}
+
+.askActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
+}

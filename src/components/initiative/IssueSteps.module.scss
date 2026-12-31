@@ -16,7 +16,11 @@
   gap: $spacing-xs $spacing-md;
   width: 100%;
   min-height: $touch-target-min;
-  padding: 0;
+  // The chevron stands outside the wrapping line, on the words' line: when the
+  // segments go under them (320px in French or Swahili) it does not follow.
+  position: relative;
+  align-content: flex-start;
+  padding: calc((#{$touch-target-min} - 20px) / 2) calc(20px + #{$spacing-md}) calc((#{$touch-target-min} - 20px) / 2) 0;
   background: none;
   border: 0;
   border-radius: $radius-md;
@@ -44,6 +48,10 @@
   margin-left: auto;
 }
 
+.segmentsShort {
+  grid-template-columns: repeat(3, 1fr);
+}
+
 .segment {
   display: block;
   height: 4px;
@@ -55,8 +63,15 @@
   background: $text;
 }
 
+// A short issue's result is no step: its name keeps the row's line, with no bar of its own.
+.segmentNone {
+  background: none;
+}
+
 .chevron {
-  flex-shrink: 0;
+  position: absolute;
+  top: calc((#{$touch-target-min} - 20px) / 2);
+  right: 0;
   color: $text;
 }
 
@@ -166,6 +181,10 @@
   gap: $spacing-xs;
 }
 
+.namesShort {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 .name {
   display: flex;
   flex-direction: column;
@@ -183,6 +202,12 @@
     @include type-label;
     color: $text;
   }
+}
+
+// A short issue's dates, under the steps on every width.
+.dates {
+  margin: $spacing-xs 0 0;
+  @include type-note;
 }
 
 .srOnly {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import {
   fetchCollaborations,
@@ -7,10 +7,16 @@ import {
   fetchCommunityActiveMembers,
   fetchInitiativeStage,
 } from '../store/slices/communitiesSlice';
+import { useListRereads } from './useListRereads';
 import { useContractSyncMany } from '../components/collaboration/flows/shared/useContractSync';
 import { communitiesForMode, isDemoDataMode } from '../services/dataMode';
+import { useSnapshotsInList } from './useIssueSnapshot';
 import { displayNameFor } from '../utils/displayName';
+import { useCloseWatch } from './useCloseWatch';
 import { useI18n } from '../i18n';
+import { pathStage, waitsForMovers } from '../services/pathway/shortPath';
+import { stepOf } from '../components/initiative/IssueCard.facts';
+import { oncePerIssue } from '../services/contracts/issueListing';
 import type { Collaboration } from '../services/contracts/community';
 
 // Who has seen every list load once (person and data layer): their feeds never spin again.
@@ -20,8 +26,14 @@ interface InitiativeWithMeta extends Collaboration {
   communityId: string;
   communityName: string;
   authorName?: string;
-  /** Resolved pipeline stage; `'_unknown'` until the read resolves (or if it fails). */
+  /** The step to show; `'_unknown'` until the read resolves (or if it fails). A short issue at `discussion` is at Solutions. */
   stage?: string;
+  /** A short issue (three steps and a result); null when its properties could not be read. */
+  short: boolean | null;
+  /** When its open vote closes, as last read; null when no time is set, or at another step. */
+  closesAt: string | null;
+  /** A short issue that the reader, its starter or a co-author, may have to move on now. No request of its own. */
+  waitsForYou: boolean;
 }
 
 export interface UseAllInitiativesResult {
@@ -34,9 +46,15 @@ export interface UseAllInitiativesResult {
    * have, and nothing is swapped for a spinner (O2 2.6 C1).
    */
   isLoading: boolean;
-  /** True when at least one community's list of issues was asked for and did not arrive. */
+  /** True when a community's list of issues, or a listed issue or its step, was asked for and did not arrive. */
   hasError: boolean;
-  /** Asks again for the lists that did not arrive. Call it from a click only, never from an effect. */
+  /** What did not arrive: whole communities (perhaps issues too), or only issues; null when `hasError` is false. */
+  notLoaded: 'communities' | 'issues' | null;
+  /** A `retry` is under way. `hasError` stays as it was until the answers are in. */
+  isRetrying: boolean;
+  /** Every list, issue and step is in: only then can a page say that there is nothing (else). */
+  isComplete: boolean;
+  /** Asks again for what did not arrive. Call it from a click only, never from an effect. */
   retry: () => void;
 }
 
@@ -53,7 +71,7 @@ export interface UseAllInitiativesResult {
 export function useAllInitiatives(): UseAllInitiativesResult {
   const dispatch = useAppDispatch();
   const { contracts, serverUrl, publicKey } = useAppSelector((s) => s.user);
-  const { communityCollaborations, communityProperties, communityMembers, communityActiveMembers } =
+  const { communityCollaborations, collaborationsMissing, communityProperties, communityMembers, communityActiveMembers } =
     useAppSelector((s) => s.communities);
   const profiles = useAppSelector((s) => s.communities.profiles);
   const { hidden } = useAppSelector((s) => s.preferences);
@@ -106,8 +124,8 @@ export function useAllInitiatives(): UseAllInitiativesResult {
 
   // Collect all initiatives across communities, newest first.
   const { locale } = useI18n();
-  const baseInitiatives: InitiativeWithMeta[] = useMemo(() => {
-    const result: InitiativeWithMeta[] = [];
+  const baseInitiatives = useMemo(() => {
+    const result: Omit<InitiativeWithMeta, 'stage' | 'short' | 'closesAt' | 'waitsForYou'>[] = [];
     for (const c of communityContracts) {
       const collabs = communityCollaborations[c.id] ?? [];
       const name = communityProperties[c.id]?.name || c.name || c.id.slice(0, 8);
@@ -124,7 +142,8 @@ export function useAllInitiatives(): UseAllInitiativesResult {
         }
       }
     }
-    return result.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    // One that two of the reader's communities list shows once, under the first that listed it.
+    return oncePerIssue(result).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   }, [communityContracts, communityCollaborations, communityProperties, profiles, locale]);
 
   // Resolve each initiative's pipeline stage into the SAME Redux slot
@@ -133,28 +152,63 @@ export function useAllInitiatives(): UseAllInitiativesResult {
   // that only in reaction to a contract_write SSE event (below), never by
   // directly refetching after our own action.
   const reduxStages = useAppSelector((s) => s.communities.initiativeStages);
+  const reduxShort = useAppSelector((s) => s.communities.initiativeShort);
+  const timetables = useAppSelector((s) => s.communities.initiativeTimetables);
   useEffect(() => {
     if (!serverUrl || !publicKey || baseInitiatives.length === 0) return;
     baseInitiatives.forEach((item) => {
-      if (reduxStages[item.id] || !askOnce(`stage ${item.id}`)) return;
+      // A move made on the issue's page writes the stage alone: the steps are asked for then too.
+      const known = reduxStages[item.id] && (reduxStages[item.id] === '_unknown' || reduxShort[item.id] !== undefined);
+      if (known || !askOnce(`stage ${item.id}`)) return;
       dispatch(fetchInitiativeStage({ serverUrl, publicKey, initiativeId: item.id }));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serverUrl, publicKey, baseInitiatives, reduxStages, dispatch]);
+  }, [serverUrl, publicKey, baseInitiatives, reduxStages, reduxShort, dispatch]);
 
   // Re-read an initiative's stage whenever ANY write lands on it — including
-  // a stage advance from someone else's client.
+  // a stage advance from someone else's client — and when events may have been lost
+  // (a phone cuts the stream of an app in the background).
   const initiativeIds = useMemo(() => baseInitiatives.map((i) => i.id), [baseInitiatives]);
   useContractSyncMany(initiativeIds, (changedId) => {
     if (serverUrl && publicKey) {
       dispatch(fetchInitiativeStage({ serverUrl, publicKey, initiativeId: changedId }));
     }
-  });
+  }, { catchUp: true });
+  // The communities' own writes: a new issue shows on an open page.
+  const communityIds = useMemo(() => communityContracts.map((c) => c.id), [communityContracts]);
+  useContractSyncMany(communityIds, (contractId) => {
+    if (serverUrl && publicKey) dispatch(fetchCollaborations({ serverUrl, publicKey, contractId }));
+  }, { catchUp: true });
+  useSnapshotsInList();
 
-  const initiatives = useMemo(
-    () => baseInitiatives.map((i) => ({ ...i, stage: reduxStages[i.id] })),
-    [baseInitiatives, reduxStages],
-  );
+  // No write lands on an issue when its vote closes: that moment is watched for.
+  useCloseWatch(initiativeIds);
+
+  // Nor when a new issue's dates come in, for a reader whose node does not hold it: read again soon after.
+  const reduxRounds = useAppSelector((s) => s.communities.initiativeRounds);
+  const voteEnds = useAppSelector((s) => s.communities.initiativeVoteEnds);
+  useListRereads(useMemo(
+    () => baseInitiatives.map(({ id, createdAt }) => ({ id, createdAt, stage: reduxStages[id], short: reduxShort[id], round: reduxRounds[id] })),
+    [baseInitiatives, reduxStages, reduxShort, reduxRounds],
+  ));
+
+  const [openedAt] = useState(() => Date.now());
+  const initiatives = useMemo(() => {
+    const me = publicKey?.toLowerCase() ?? '';
+    return baseInitiatives.map((i): InitiativeWithMeta => {
+      const step = stepOf(reduxStages[i.id]);
+      const short = reduxShort[i.id] ?? null;
+      const dates = short ? timetables[i.id] : undefined;
+      const mine = !!me && [i.author, ...(i.coAuthors ?? [])].some((id) => id?.toLowerCase() === me);
+      return {
+        ...i,
+        stage: step ? pathStage(step, short === true) : reduxStages[i.id],
+        short,
+        closesAt: step === 'vote' ? voteEnds[i.id] ?? null : null,
+        waitsForYou: mine && !!step && !!dates && waitsForMovers(dates, step, openedAt),
+      };
+    });
+  }, [baseInitiatives, reduxStages, reduxShort, timetables, voteEnds, publicKey, openedAt]);
 
   // "Loading" must stay true until every community's collaborations AND
   // every initiative's stage have actually been fetched at least once —
@@ -187,12 +241,39 @@ export function useAllInitiatives(): UseAllInitiativesResult {
       .map((c) => c.id),
     [communityContracts, communityCollaborations, collaborationsLoading],
   );
+  // Issues a list named that did not load (their starter's node is off, or slow), and issues whose step did not.
+  // One that loaded through another community that lists it is there.
+  const partIds = useMemo(() => {
+    const here = new Set(baseInitiatives.map((i) => i.id.toLowerCase()));
+    return communityContracts.filter((c) => collaborationsMissing[c.id]?.some((id) => !here.has(id.toLowerCase()))).map((c) => c.id);
+  }, [communityContracts, collaborationsMissing, baseInitiatives]);
+  const stageless = useMemo(
+    () => baseInitiatives.filter((i) => reduxStages[i.id] === '_unknown').map((i) => i.id),
+    [baseInitiatives, reduxStages],
+  );
+  const notLoaded = failedIds.length > 0 ? 'communities' : partIds.length > 0 || stageless.length > 0 ? 'issues' : null;
+
   // The asked-once keys stay as they are, so the effect above still never asks twice: only this
   // call, made on a click, reads again.
+  const [retried, setRetried] = useState<'reading' | 'read' | null>(null);
   const retry = useCallback(() => {
     if (!serverUrl || !publicKey) return;
-    failedIds.forEach((contractId) => dispatch(fetchCollaborations({ serverUrl, publicKey, contractId })));
-  }, [serverUrl, publicKey, failedIds, dispatch]);
+    setRetried('reading');
+    void Promise.all([
+      ...[...failedIds, ...partIds].map((contractId) => dispatch(fetchCollaborations({ serverUrl, publicKey, contractId }))),
+      ...stageless.map((initiativeId) => dispatch(fetchInitiativeStage({ serverUrl, publicKey, initiativeId }))),
+    ]).then(() => setRetried('read'));
+  }, [serverUrl, publicKey, failedIds, partIds, stageless, dispatch]);
+  // Until the steps of the issues it brought are in too.
+  const isRetrying = retried === 'reading' || (retried === 'read' && !stagesLoaded);
 
-  return { initiatives, isLoading, hasError: failedIds.length > 0, retry };
+  return {
+    initiatives,
+    isLoading,
+    hasError: notLoaded !== null,
+    notLoaded,
+    isRetrying,
+    isComplete: !loadingNow && notLoaded === null && !isRetrying,
+    retry,
+  };
 }

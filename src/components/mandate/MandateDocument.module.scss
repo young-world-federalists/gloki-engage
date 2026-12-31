@@ -48,7 +48,16 @@
   color: $text-soft;
 }
 
-/* ----- Who decided it, of how many; that it binds nobody ----- */
+// The community's name under the title and in the lines about the vote, a link: a
+// 44px tap area. Padding on an inline box moves no text.
+.caption a,
+.leadNote a,
+.votedNote a {
+  position: relative; // over the lines above and below, or their text takes part of the tap
+  padding-block: calc((#{$touch-target-min} - 1.2em) / 2);
+}
+
+/* ----- A vote with no winner: the line that says so, and who voted ----- */
 .lead {
   display: flex;
   flex-direction: column;
@@ -56,8 +65,7 @@
   max-width: 66ch;
 }
 
-.leadFirst,
-.decision {
+.outcome {
   margin: 0;
   font-size: $text-base;
   line-height: 1.6;
@@ -91,11 +99,27 @@
   }
 }
 
-// Backing, sharing, printing: on screen only, never on paper.
-.actions {
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-lg;
+// A result with a winner. Its parts come from several files, some shared with the issue page,
+// where an h2 is smaller: here every h2 is one size, so the h3 under it reads as under it.
+.result {
+  h2 {
+    @include section-heading;
+  }
+
+  > * + * {
+    padding-top: $spacing-xl;
+    border-top: 1px solid $line;
+  }
+
+  // The line under the title belongs to it.
+  > .masthead {
+    gap: $spacing-sm;
+  }
+
+  // What happened next: nothing at all until there is a note, or an author to write one.
+  > .slot:empty {
+    display: none;
+  }
 }
 
 .section {
@@ -134,119 +158,11 @@
   line-height: $leading-heading;
 }
 
-.subTitle {
-  @include card-title;
-  margin: 0;
-}
-
-.assessments {
+/* ----- Who took part, and how the vote went ----- */
+.howVoted {
   display: flex;
   flex-direction: column;
   gap: $spacing-sm;
-  padding-top: $spacing-sm;
-}
-
-.articles {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  counter-reset: article;
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-lg;
-}
-
-// A plain numeral in the margin, as in a printed text: no coloured circle.
-.article {
-  position: relative;
-  counter-increment: article;
-  padding-left: $spacing-2xl;
-
-  &::before {
-    content: counter(article);
-    position: absolute;
-    left: 0;
-    top: 0;
-    color: $text;
-    font-family: $font-display;
-    font-size: $text-lg;
-    font-weight: $font-semibold;
-    line-height: 1.35;
-    @include tabular-nums;
-  }
-}
-
-.articleTitle {
-  @include card-title;
-  margin: 0 0 $spacing-xs;
-}
-
-.articleBody {
-  margin: 0;
-  font-size: $text-base;
-  line-height: 1.6;
-  color: $text;
-  max-width: 66ch;
-}
-
-.indicators {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-// Each measure is a ruled row: the name, then its target and how it is measured.
-.indicator {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: $spacing-xs $spacing-md;
-  padding: $spacing-md 0;
-  border-top: 1px solid $line;
-}
-
-.indicatorLabel {
-  margin: 0;
-  flex: 1 1 12rem;
-  font-size: $text-base;
-  line-height: 1.5;
-  color: $text;
-}
-
-.indicatorTarget {
-  margin: 0 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-  font-family: $font-display;
-  font-size: $text-sm;
-  font-weight: $font-semibold;
-  text-align: right;
-  color: $text;
-}
-
-.indicatorMeta {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-}
-
-.indicatorMetaItem {
-  font-family: $font-body;
-  font-size: $text-xs;
-  font-weight: $font-normal;
-  color: $text-soft;
-}
-
-/* ----- How this was decided ----- */
-.decided {
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-sm;
-  padding-top: $spacing-xl;
-  border-top: 1px solid $text;
 }
 
 .options,
@@ -285,7 +201,7 @@
   overflow-wrap: anywhere;
 }
 
-.decidedNote {
+.votedNote {
   margin: 0;
   max-width: 66ch;
   font-size: $text-sm;
@@ -307,6 +223,9 @@
 // The quiet switch between the text and its data form.
 .dataLink {
   align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
   background: none;
   border: 0;
   padding: 0;
@@ -321,6 +240,10 @@
   &:hover {
     color: $text;
   }
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
 }
 
 .printOnly {
@@ -437,8 +360,8 @@
   border: 0;
 }
 
-// On paper: the whole text, measures included, no switches, and a last line that
-// says where and when the copy was made.
+// On paper: the vote's record, what we count and the steps, no switches and nobody's pledge, and a
+// last line that says where and when the copy was made.
 @media print {
   .document {
     border: 0;
@@ -446,17 +369,29 @@
     padding: 0;
   }
 
+  // A fold is open on paper: its row is a heading there.
+  .onPaper:not(.quoteFold) > summary {
+    min-height: 0;
+    margin-top: 6pt;
+    text-decoration: none;
+
+    svg {
+      display: none;
+    }
+  }
+
+  // The line to quote it by says so itself.
+  .quoteFold > summary,
   .dataLink,
   .verifyInfo,
-  .actions,
-  .copyBtn {
+  .screenOnly,
+  .slot,
+  .spec {
     display: none;
   }
 
-  .article,
-  .indicator,
   .option,
-  .decidedNote {
+  .votedNote {
     break-inside: avoid;
   }
 
@@ -470,14 +405,5 @@
     font-size: 9pt;
     color: #000;
     overflow-wrap: anywhere;
-  }
-
-  .specCode {
-    max-height: none;
-    overflow: visible;
-    white-space: pre-wrap;
-    background: none;
-    color: #000;
-    border-color: #000;
   }
 }
