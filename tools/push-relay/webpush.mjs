@@ -114,7 +114,6 @@ export function vapidSigner(jwk, subject, clock = Date.now) {
   };
 }
 
-/** A keyed hash, for counting without keeping what is counted. */
 /** Keeps a map of counts from growing without end: a Map gives its oldest keys first. */
 export function dropOldest(map, most) {
   for (const key of map.keys()) {
@@ -123,4 +122,5 @@ export function dropOldest(map, most) {
   }
 }
 
+/** A keyed hash, for counting without keeping what is counted. */
 export const keyedHash = (key, value) => createHmac('sha256', key).update(value).digest('base64url');

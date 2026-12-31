@@ -527,6 +527,9 @@ test('one IPv6 network counts as one sender', () => {
   assert.equal(networkOf('2001:db8:1:1ff::1'), '2001:db8:1:100');
   assert.equal(networkOf('2001:db8::1'), '2001:db8:0:0');
   assert.equal(networkOf('::1'), '0:0:0:0');
+  assert.equal(networkOf('2001::1:2:3:4:5'), '2001:0:0:0');
+  assert.equal(networkOf('::2:3:4:5:6:7'), '0:0:2:0');
+  assert.equal(networkOf('::zz:%'), '0:0:0:0');
   assert.equal(networkOf('::ffff:192.0.2.7'), '192.0.2.7');
   assert.equal(networkOf('192.0.2.7'), '192.0.2.7');
 });

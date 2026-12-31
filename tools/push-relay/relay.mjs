@@ -162,13 +162,9 @@ const isLoopback = (address) => address === '::1' || /^(::ffff:)?127\./.test(add
 export function networkOf(address) {
   const plain = address.toLowerCase().replace(/^::ffff:(?=\d+\.)/, '').replace(/%.*$/, '');
   if (!plain.includes(':')) return plain;
-  const [head, tail] = plain.split('::');
-  const groups = head ? head.split(':') : [];
-  if (tail !== undefined) {
-    const rest = tail ? tail.split(':').length + (tail.includes('.') ? 1 : 0) : 0;
-    while (groups.length + rest < 8) groups.push('0');
-  }
-  const [a, b, c, d] = groups.map((group) => parseInt(group, 16) || 0);
+  const [head, tail] = plain.split('::').map((part) => (part ? part.split(':') : []));
+  const groups = tail ? [...head, ...Array(Math.max(0, 8 - head.length - tail.length)).fill('0'), ...tail] : head;
+  const [a = 0, b = 0, c = 0, d = 0] = groups.map((group) => parseInt(group, 16) || 0);
   return [a, b, c, d & 0xff00].map((group) => group.toString(16)).join(':');
 }
 

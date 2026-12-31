@@ -72,7 +72,8 @@ The daily counts (of addresses, only a scrambled form) are kept in memory and st
 ## Install on a small Ubuntu server
 
 You need a server, a DNS name that points at it (here
-`push.example.org`; an A record alone, because IPv6 addresses are cheap to have many of), Node 22 in `/usr/bin/node`, and Caddy.
+`push.example.org`; an A record alone, because IPv6 addresses are cheap to have many of), Node 22 or newer in `/usr/bin/node`
+(an older one there: see the override further down), and Caddy.
 
 1. Make a user and the folders, and copy this folder to the server:
 

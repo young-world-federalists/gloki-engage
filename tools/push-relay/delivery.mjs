@@ -24,6 +24,7 @@ export function makeDelivery({ store, limits, authorize, clock }) {
   let active = 0;
   let refused = 0;
   let accepted = -Infinity;
+  let saidRefused = false;
   let waiting = [];
   let stopped = false;
 
@@ -89,7 +90,8 @@ export function makeDelivery({ store, limits, authorize, clock }) {
     }
     if (status === 401 || status === 403) {
       refused += 1;
-      if (keyRefused() && refused === OWN_KEY_REFUSALS) console.error(`the push services refuse this relay's key (${status})`);
+      if (keyRefused() && !saidRefused) console.error(`the push services refuse this relay's key (${status})`);
+      saidRefused = keyRefused();
     } else if (status !== 0) refused = 0;
     if (status >= 200 && status < 300) accepted = clock();
     if ((status === 404 || status === 410) && current(job)) {
