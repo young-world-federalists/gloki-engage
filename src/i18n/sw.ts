@@ -60,6 +60,8 @@ const sw: Dictionary = {
 
   // App shell — loader, error boundary, 404
   'app.validatingSession': 'Inakuingiza…',
+  'app.slowList.arriving': 'Mtandao wako ni wa polepole. Bado inapakia…',
+  'app.slowList.waiting': 'Hii inachukua muda mrefu kuliko kawaida. Bado tunasubiri nodi yako…',
   'errorBoundary.message': 'Sehemu hii ya ukurasa haikupakia. Ulichotuma awali hakijaathirika.',
   'errorBoundary.appMessage': 'Gloki imesimama kwenye ukurasa huu. Pakia ukurasa upya ili kuendelea. Ulichotuma awali hakijaathirika.',
   'notFound.title': 'Ukurasa haukupatikana',
@@ -1792,6 +1794,8 @@ const sw: Dictionary = {
   'signin.error.declined.body': 'Hujaingia. Unaweza kujaribu tena.',
   'signin.error.clock.title': 'Angalia tarehe na saa ya kifaa hiki',
   'signin.error.clock.body': 'Zinaonekana si sahihi, kwa hiyo Gloki haikuweza kupakia akaunti yako. Weka tarehe na saa zijirekebishe zenyewe kwenye mipangilio ya kifaa chako, kisha pakia ukurasa huu upya. Kama ziko sahihi, tuandikie kwa {email}.',
+  'signin.error.slowLine.title': 'Mtandao wako ni dhaifu sana kwa sasa',
+  'signin.error.slowLine.body': 'Akaunti yako ilianza kupakia, kisha mtandao ukakatika kwa muda mrefu. Hili hutokea mtandao ukiwa dhaifu au umekatika upande wako. Akaunti yako haina tatizo. Jaribu tena ukiwa kwenye Wi-Fi au mahali penye mtandao bora zaidi.',
   'signin.error.again.title': 'Tafadhali ingia tena',
   'signin.error.again.body': 'Kipindi chako kwenye kifaa hiki kimeisha.',
   'signin.error.generic.title': 'Kuingia hakukufanikiwa',

@@ -13,7 +13,7 @@ import type { TFunction } from '../i18n';
 export type ErrorKind = 'network' | 'windowClosed' | 'popupBlocked' | 'signedOut' | 'notFound' | 'alreadyVoted' | 'declined' | 'refused' | 'unsure' | 'noAnswer' | 'otherAccount' | 'clock' | 'generic';
 
 /** The codes thrown errors carry (`coded` below). */
-export type ErrorCode = 'blocked' | 'closed' | 'dismissed' | 'signed-out' | 'not-found' | 'refused' | 'unreachable' | 'no-answer' | 'other-account' | 'forum-not-open' | 'too-late' | 'time-ran-out' | 'clock';
+export type ErrorCode = 'blocked' | 'closed' | 'dismissed' | 'signed-out' | 'not-found' | 'refused' | 'unreachable' | 'no-answer' | 'other-account' | 'forum-not-open' | 'too-late' | 'time-ran-out' | 'clock' | 'slow-line';
 
 /** An Error with a code a screen can act on. The message stays for the console. */
 export function coded(message: string, code: ErrorCode, cause?: unknown): Error & { code: ErrorCode } {
@@ -45,6 +45,16 @@ export function isWrongTime(err: unknown): boolean {
 }
 
 /**
+ * Whether an answer from the node started to arrive and then stopped: the connection on the
+ * person's side is too weak or broke on the way (`ibc.ts`, the list of contracts). It is also
+ * unreachable (`isUnreachable`): the session is as good as before. Also true for the text of
+ * such an error, which is all the store keeps.
+ */
+export function isSlowLine(err: unknown): boolean {
+  return errorCode(err) === 'slow-line' || /\bslow line\b/i.test(err instanceof Error ? err.message : String(err ?? ''));
+}
+
+/**
  * Whether an error says that the node could not be reached: no connection, no
  * answer in time, or an answer that is not the node's own (the proxy in front
  * of it answers a restart with an empty page, which the client cannot read as
@@ -52,7 +62,7 @@ export function isWrongTime(err: unknown): boolean {
  * Also true for the text of such an error, which is all the store keeps.
  */
 export function isUnreachable(err: unknown): boolean {
-  if (err instanceof TypeError || err instanceof SyntaxError || errorCode(err) === 'unreachable' || isWrongTime(err)) return true;
+  if (err instanceof TypeError || err instanceof SyntaxError || errorCode(err) === 'unreachable' || isWrongTime(err) || isSlowLine(err)) return true;
   const message = err instanceof Error ? err.message : String(err ?? '');
   return /failed to fetch|networkerror|load failed|timed? ?out|in time|\bunreachable\b|^SyntaxError\b/i.test(message);
 }
@@ -65,6 +75,7 @@ const BY_CODE: Record<string, ErrorKind> = {
   'not-found': 'notFound',
   refused: 'refused',
   unreachable: 'network',
+  'slow-line': 'network',
   'no-answer': 'noAnswer',
   'other-account': 'otherAccount',
   clock: 'clock',

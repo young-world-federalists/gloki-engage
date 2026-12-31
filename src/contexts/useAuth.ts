@@ -8,6 +8,8 @@ export interface AuthContextType {
   isSigningIn: boolean;
   /** A stored session could not be resumed because the node gave no answer: it is kept, and can be tried again. */
   resumeFailed: boolean;
+  /** Why: the answer started to arrive and then stopped, so the connection on this side is too weak (errorText.ts `isSlowLine`). */
+  resumeSlow: boolean;
   /** Tries the stored session again. */
   retryResume: () => void;
   /** Goes to the sign-in page instead. The stored session stays until someone signs in. */

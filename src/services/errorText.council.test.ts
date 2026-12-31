@@ -1,7 +1,7 @@
 // What an error says to the person, and which errors mean "the node was not reached" (npm run test:council).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { coded, errorKind, errorText, failureText, isUnreachable, isWrongTime } from './errorText.ts';
+import { coded, errorKind, errorText, failureText, isSlowLine, isUnreachable, isWrongTime } from './errorText.ts';
 
 const english = (_key: string, words?: string) => words ?? '';
 
@@ -56,4 +56,17 @@ test('one that was only late is a node that could not be reached', () => {
 
 test('other words about time are not the clock', () => {
   for (const err of [new Error('timed out'), new Error('The proposal has expired'), new Error('query already used'), new Error('Please sign in again.'), null]) assert.equal(isWrongTime(err), false, String(err));
+});
+
+test('an answer that stopped on its way is the person\'s connection: unreachable, so the session stays, also as stored text', () => {
+  const stopped = coded('The list of contracts stopped arriving: slow line, timed out', 'slow-line');
+  for (const err of [stopped, `unreachable: ${String(stopped)}`]) {
+    assert.equal(isSlowLine(err), true, String(err));
+    assert.equal(isUnreachable(err), true, String(err));
+  }
+  assert.equal(errorKind(stopped), 'network');
+  assert.equal(isWrongTime(stopped), false);
+  for (const err of [new Error('The node did not answer: timed out'), coded('no answer', 'unreachable'), coded('query expired', 'clock')]) {
+    assert.equal(isSlowLine(err), false, String(err));
+  }
 });
