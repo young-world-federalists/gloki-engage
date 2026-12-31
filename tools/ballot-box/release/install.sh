@@ -120,14 +120,14 @@ if [ -f "$FOUND_UNIT" ]; then
   OLD_USER="$(sed -n 's/^User=//p' "$FOUND_UNIT" | head -1)"
   OLD_EXEC="$(sed -n 's/^ExecStart=//p' "$FOUND_UNIT" | head -1)"
   [[ "$OLD_EXEC" =~ box\.mjs[[:space:]]+serve[[:space:]]+([^[:space:]]+)([[:space:]]+([0-9]+))? ]] \
-    || die "cannot read the box's folder and port from $UNIT (ExecStart: $OLD_EXEC). Make that line \"… box.mjs serve <folder> <port>\", then run this again. Nothing was changed"
+    || die "cannot read the box's folder and port from $FOUND_UNIT (ExecStart: $OLD_EXEC). Make that line \"… box.mjs serve <folder> <port>\", then run this again. Nothing was changed"
   DIR="${BASH_REMATCH[1]}"
   PORT="${BASH_REMATCH[3]:-2700}" # box.mjs listens on 2700 when the unit names no port
-  [[ "$DIR" = /* ]] || die "the unit names the box's folder as \"$DIR\": write its full path in $UNIT, then run this again. Nothing was changed"
-  [ -n "$OLD_USER" ] || die "the box has run as root so far ($UNIT has no User= line), and its keys belong to root. When no vote is running: stop it, make a user (useradd --system --home-dir $DIR --shell /usr/sbin/nologin ballot-box), give it the folder (chown -R ballot-box: $DIR), add \"User=ballot-box\" to the unit, start it (systemctl daemon-reload && systemctl start ballot-box), then run this again. Nothing was changed"
+  [[ "$DIR" = /* ]] || die "the unit names the box's folder as \"$DIR\": write its full path in $FOUND_UNIT, then run this again. Nothing was changed"
+  [ -n "$OLD_USER" ] || die "the box has run as root so far ($FOUND_UNIT has no User= line), and its keys belong to root. When no vote is running: stop it, make a user (useradd --system --home-dir $DIR --shell /usr/sbin/nologin ballot-box), give it the folder (chown -R ballot-box: $DIR), add \"User=ballot-box\" to the unit, start it (systemctl daemon-reload && systemctl start ballot-box), then run this again. Nothing was changed"
   BOX_USER="$OLD_USER"
   OLD_HOST="$(sed -n 's/^Environment=.*BOX_HOST=\([^" ]*\).*/\1/p' "$FOUND_UNIT" | head -1)"
-  case "$OLD_HOST" in ''|127.0.0.1|localhost) ;; *) die "the box listens on $OLD_HOST (BOX_HOST in $UNIT); this installer's box listens on 127.0.0.1. Point your web front there first and take the line out. Nothing was changed" ;; esac
+  case "$OLD_HOST" in ''|127.0.0.1|localhost) ;; *) die "the box listens on $OLD_HOST (BOX_HOST in $FOUND_UNIT); this installer's box listens on 127.0.0.1. Point your web front there first and take the line out. Nothing was changed" ;; esac
   say "taking over the existing box: user $BOX_USER, folder $DIR, port $PORT"
 fi
 
@@ -146,6 +146,7 @@ if [ "$BESIDE" -eq 0 ]; then
   for f in /etc/systemd/system/*.service /usr/local/lib/systemd/system/*.service /usr/lib/systemd/system/*.service /lib/systemd/system/*.service; do
     [ -f "$f" ] || continue
     [ "${f##*/}" = ballot-box.service ] && continue
+    case "$OTHERS" in *"the unit ${f##*/} "*) continue ;; esac # /lib and /usr/lib are one folder on most servers
     grep -qE '^ExecStart=.*(^|[/[:space:]=])box\.mjs[[:space:]]+serve([[:space:]]|$)' "$f" 2>/dev/null || continue
     OTHERS+="  the unit ${f##*/} ($f)"$'\n'
   done
