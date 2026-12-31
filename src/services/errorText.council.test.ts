@@ -1,7 +1,7 @@
 // What an error says to the person, and which errors mean "the node was not reached" (npm run test:council).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { coded, errorKind, errorText, failureText, isUnreachable, isWrongTime } from './errorText.ts';
+import { coded, errorKind, errorText, failureText, isUnreachable, isWrongTime, resumeFailure } from './errorText.ts';
 
 const english = (_key: string, words?: string) => words ?? '';
 
@@ -45,6 +45,14 @@ test('a request turned away for its time never ends a session, and sends the per
   assert.match(errorText(new Error(said), english), /date or time on this device/);
   // Nothing went through, and that is known.
   assert.match(failureText(coded(said, 'clock'), english, (error) => `It was not sent. ${error}`), /^It was not sent\. The date/);
+});
+
+test('a kept session that a wrong clock stops is told apart from a node that is away, and from one that ended', () => {
+  const said = 'query expired, or its time is wrong: check the clock';
+  // With its code, and as the text the store hands on (store/slices/userSlice.ts `fetchContracts`).
+  for (const err of [coded(said, 'clock'), `unreachable: Error: ${said}`, `unreachable: could not read the profile: Error: ${said}`]) assert.equal(resumeFailure(err), 'clock', String(err));
+  for (const err of [new TypeError('Failed to fetch'), 'unreachable: TypeError: Failed to fetch', String(coded('The request reached the node too late: timed out', 'unreachable', new Error(said)))]) assert.equal(resumeFailure(err), 'unreachable', String(err));
+  for (const err of [new Error('Please sign in again.'), coded('no', 'refused')]) assert.equal(resumeFailure(err), null, String(err));
 });
 
 test('one that was only late is a node that could not be reached', () => {

@@ -57,6 +57,17 @@ export function isUnreachable(err: unknown): boolean {
   return /failed to fetch|networkerror|load failed|timed? ?out|in time|\bunreachable\b|^SyntaxError\b/i.test(message);
 }
 
+/**
+ * Why a kept session could not be resumed, or null when the session itself ended. A wrong clock counts
+ * as "not reached" for the session (`isUnreachable`), but the person has something to put right, so the
+ * words differ (components/identity/ResumeFailed.tsx).
+ */
+export type ResumeFailure = 'clock' | 'unreachable';
+export function resumeFailure(err: unknown): ResumeFailure | null {
+  if (isWrongTime(err)) return 'clock';
+  return isUnreachable(err) ? 'unreachable' : null;
+}
+
 const BY_CODE: Record<string, ErrorKind> = {
   blocked: 'popupBlocked',
   closed: 'windowClosed',

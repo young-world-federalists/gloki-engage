@@ -9,7 +9,7 @@ import { buildNotificationsScope, hydrateNotifications } from '../store/slices/n
 import { hydratePreferences } from '../store/slices/preferencesSlice';
 import { eventStreamService } from '../services/eventStream';
 import { endSession, resume, signIn, signOut } from '../services/ibc';
-import { isUnreachable } from '../services/errorText';
+import { isUnreachable, resumeFailure, type ResumeFailure } from '../services/errorText';
 import { KEY_FORGOTTEN_KEY, parseStoredUser, readStoredUser, type StoredUser } from '../services/storedUser';
 import { forgetInvite } from '../utils/inviteMessage';
 // The one small module, not the pilot's whole facade: this file is in every build's first load.
@@ -86,14 +86,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     };
   }, [dispatch]);
 
-  // The stored session could not be resumed because the node gave no answer (ResumeFailed.tsx).
-  const [resumeFailed, setResumeFailed] = useState(false);
+  // The stored session could not be resumed because the node gave no answer, or this device's clock is wrong (ResumeFailed.tsx).
+  const [resumeFailed, setResumeFailed] = useState<ResumeFailure | null>(null);
 
   // Restores the stored session: silently, if this browser's app still acts for
   // the stored agent on the stored node. If not, falls back to the login page, which
   // shows why (its `loginError`); while the node gives no answer, to a page that tries again.
   const resumeSession = useCallback((storedUser: StoredUser) => {
-    setResumeFailed(false);
+    setResumeFailed(null);
     setIsLoading(true);
     resume(storedUser.serverUrl, storedUser.publicKey)
       .then(async (ok) => {
@@ -110,10 +110,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         // A node that does not answer is not a session that ended: the stored
         // session stays, and can be tried again once the node is back. Any other
         // failure drops it. (The same test as the sign-in page's "unreachable".)
-        if (!isUnreachable(err) && !replaced) store('user', null);
-        if (isUnreachable(err) && !replaced) {
+        const failure = resumeFailure(err);
+        if (!failure && !replaced) store('user', null);
+        if (failure && !replaced) {
           console.error('[AuthContext] The stored session was not resumed:', err);
-          setResumeFailed(true);
+          setResumeFailed(failure);
         } else if (!replaced) {
           store('loginError', message);
           store('loginErrorFrom', null);
@@ -136,9 +137,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const retryResume = useCallback(() => {
     const kept = readStoredUser();
     if (kept) resumeSession(kept);
-    else setResumeFailed(false);
+    else setResumeFailed(null);
   }, [resumeSession]);
-  const leaveResume = useCallback(() => setResumeFailed(false), []);
+  const leaveResume = useCallback(() => setResumeFailed(null), []);
 
   // The browser is online again: once more by itself.
   useEffect(() => {
