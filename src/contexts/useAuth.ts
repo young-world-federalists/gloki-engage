@@ -7,7 +7,7 @@ export interface AuthContextType {
   isLoading: boolean;
   /** A click sign-in is waiting for the node's window. The signed-out page stays on screen. */
   isSigningIn: boolean;
-  /** A stored session could not be resumed, because the node gave no answer or this device's clock is wrong: it is kept, and can be tried again. */
+  /** A stored session could not be resumed, because the node gave no answer, the line was too slow or this device's clock is wrong: it is kept, and can be tried again. */
   resumeFailed: ResumeFailure | null;
   /** Tries the stored session again. */
   retryResume: () => void;

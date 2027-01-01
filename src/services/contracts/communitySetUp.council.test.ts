@@ -37,6 +37,7 @@ const never = () => { throw new Error('not expected here'); };
 const c = await loadStubbed<typeof import('./glokiEngageCommunity.ts')>('./glokiEngageCommunity.ts', import.meta.url, {
   '/ibc': {
     currentAgent: () => ME,
+    publicRead: async () => { throw new Error('not expected here'); },
     myContracts: async () => [{ id, role: 'partner', pid: deployer, contract: ROOT, abis: { [ROOT]: functions.map((name) => ({ name })) } }],
     deploy: async (what: { args: Record<string, unknown> }) => { deployed = what.args; return id; },
     read: async () => {

@@ -39,7 +39,7 @@ const AGENT = /^0x[0-9a-fA-F]{40}$/;
 /** A contract's id on an ibc-go node: 32 bytes as hex. */
 const CONTRACT = /^0x[0-9a-fA-F]{64}$/;
 /** A link's key, as its fragment gives it; what a chat app left after it (".", ")") is passed over. */
-const KEY_IN_HASH = /^#k=([0-9a-f]{64})(?![0-9a-zA-Z])/;
+const KEY_IN_HASH = /^#(?:.*&)?k=([0-9a-f]{64})(?![0-9a-zA-Z])/;
 const NAME_LIMIT = 80;
 /** No honest invitation is longer; anything above is not read at all. */
 const CODE_LIMIT = 2000;
@@ -116,9 +116,21 @@ export function parseInvite(code: string | null | undefined, hash = ''): Invite 
   return { server: origin, agent, contract, name: plainWords(name), by: plainWords(by), door: doorId, edition, key: KEY_IN_HASH.exec(hash)?.[1] ?? '' };
 }
 
-/** The page that opens an invitation, inside the app. */
+/**
+ * The page that opens an invitation, inside the app. The invitation stands after the `#`, as its key
+ * does: a browser never sends that part to the site, so a reload, or an address opened from a chat
+ * app, tells the site's host neither the community's name nor the inviter's (release test, 31 December
+ * 2026, S5-T3-1). An address from before, with `?invite=`, still opens (inviteCodeIn).
+ */
 export function invitePath(invite: Invite): string {
-  return `/identity/join?${INVITE_PARAM}=${encodeInvite(invite)}${invite.key ? `#k=${invite.key}` : ''}`;
+  return `/identity/join#${INVITE_PARAM}=${encodeInvite(invite)}${invite.key ? `&k=${invite.key}` : ''}`;
+}
+
+/** The invitation code an address names (`location.search` and `.hash`): after the `#`, or as `?invite=` in an address from before; null when none. */
+export function inviteCodeIn(search: string, hash: string): string | null {
+  const inQuery = new URLSearchParams(search).get(INVITE_PARAM);
+  if (inQuery !== null) return inQuery;
+  return hash.startsWith('#') ? new URLSearchParams(hash.slice(1)).get(INVITE_PARAM) : null;
 }
 
 /**
@@ -131,18 +143,18 @@ export function inviteLink(invite: Invite): string {
 
 /**
  * The words that go with an invitation's link: who invites the person where, and for a link with a
- * key, that it lets in one person and for how long (`days`, INVITATION_DAYS). Never the key itself.
+ * key, that it lets in one person and for how long (`hours`, INVITATION_HOURS). Never the key itself.
  */
-export function inviteWords(t: TFunction, { name, by, key }: Pick<Invite, 'name' | 'by' | 'key'>, days: number): string {
+export function inviteWords(t: TFunction, { name, by, key }: Pick<Invite, 'name' | 'by' | 'key'>, hours: number): string {
   if (!key) {
     return name
       ? t('council.d.invite.open', 'Join {name} on Gloki. Open this link and press Join:', { name })
       : t('council.d.invite.openUnnamed', 'Join my community on Gloki. Open this link and press Join:');
   }
-  const vars = { by, name: name || t('council.d.invite.aCommunity', 'a community'), n: days };
+  const vars = { by, name: name || t('council.d.invite.aCommunity', 'a community'), n: hours };
   return by
-    ? t('council.d.invite.key', '{by} invites you to {name} on Gloki. Open the link and press Join. The link is for you alone and works for {n} days.', vars)
-    : t('council.d.invite.keyNoName', 'You are invited to {name} on Gloki. Open the link and press Join. The link is for you alone and works for {n} days.', vars);
+    ? t('council.d.invite.key', '{by} invites you to {name} on Gloki. Open the link and press Join. The link is for you alone and works for {n} hours.', vars)
+    : t('council.d.invite.keyNoName', 'You are invited to {name} on Gloki. Open the link and press Join. The link is for you alone and works for {n} hours.', vars);
 }
 
 /**
@@ -151,8 +163,8 @@ export function inviteWords(t: TFunction, { name, by, key }: Pick<Invite, 'name'
  * through signing in and back to joining. A link may carry a key: this goes by copy or by the
  * phone's share sheet, never inside another web address (a `wa.me` link would send the key to a server).
  */
-export function inviteMessage(t: TFunction, invite: Invite, days: number): string {
-  return `${inviteWords(t, invite, days)}\n${inviteLink(invite)}`;
+export function inviteMessage(t: TFunction, invite: Invite, hours: number): string {
+  return `${inviteWords(t, invite, hours)}\n${inviteLink(invite)}`;
 }
 
 /**
@@ -164,8 +176,12 @@ export function inviteFromText(text: string): Invite | null {
   const short = shortCodeIn(text, '/j');
   const ref = short ? decodeInviteRef(short) : null;
   if (ref) return parseInvite(encodeInvite(ref), ref.key ? `#k=${ref.key}` : '');
-  const link = /[?&]invite=([\w-]+)(?:&[^#\s]*)?(#k=[0-9a-f]{64}(?![0-9a-zA-Z]))?/.exec(text);
-  if (link) return parseInvite(link[1], link[2]);
+  // A long link: the code after `?invite=` or `#invite=`, its key after `#k=` or `&k=` in the same address.
+  const link = /[?&#]invite=([\w-]+)(\S*)/.exec(text);
+  if (link) {
+    const key = /[#&]k=([0-9a-f]{64})(?![0-9a-zA-Z])/.exec(link[2])?.[1];
+    return parseInvite(link[1], key ? `#k=${key}` : '');
+  }
   const to = text.lastIndexOf('}');
   const from = text.lastIndexOf('{', to);
   if (from < 0 || to <= from) return null;
@@ -192,10 +208,10 @@ export function pastedInvitePath(text: string, base: string): string | null {
   return invite && `${base.replace(/\/$/, '')}${invitePath(invite)}`;
 }
 
-/** Whether an address (`location.pathname`, `.search`) is the join page with an invitation that cannot be read: a link that was cut off. */
-export function isCutInvite(pathname: string, search: string): boolean {
+/** Whether an address (`location.pathname`, `.search`, `.hash`) is the join page with an invitation that cannot be read: a link that was cut off. */
+export function isCutInvite(pathname: string, search: string, hash = ''): boolean {
   if (!/\/identity\/join\/?$/.test(pathname)) return false;
-  const code = new URLSearchParams(search).get(INVITE_PARAM);
+  const code = inviteCodeIn(search, hash);
   return code !== null && !parseInvite(code);
 }
 

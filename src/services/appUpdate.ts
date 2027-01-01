@@ -196,6 +196,37 @@ export function writeEnded(): void {
   writes = Math.max(0, writes - 1);
 }
 
+/** Secret ballots being made or handed to the ballot boxes on this page. */
+let ballots = 0;
+/** While a ballot is on its way, the browser asks before the page is closed or reloaded by hand. */
+function holdPage(event: BeforeUnloadEvent) {
+  event.preventDefault();
+  // Older browsers show the question only when this is set.
+  event.returnValue = '';
+}
+
+/**
+ * A secret ballot is being made or sent (castSecretVote). Until it ends the page is never
+ * reloaded, by itself or by "Reload the page", and the browser asks before the person
+ * closes or reloads it: a reload then would cut the ballot off with nothing on the screen
+ * to say so (release test, 31 December 2026, S1-T3-5).
+ */
+export function ballotStarted(): void {
+  ballots += 1;
+  writeStarted();
+  if (ballots === 1 && typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('beforeunload', holdPage);
+  listeners.forEach((l) => l());
+}
+export function ballotEnded(): void {
+  if (ballots === 0) return;
+  ballots -= 1;
+  writeEnded();
+  if (ballots === 0 && typeof window !== 'undefined' && typeof window.removeEventListener === 'function') window.removeEventListener('beforeunload', holdPage);
+  listeners.forEach((l) => l());
+}
+/** True while a secret ballot is on its way from this page. */
+export const sendingBallot = (): boolean => ballots > 0;
+
 /** Called once, before the app is drawn (main.tsx). */
 export function watchForUpdate(): void {
   // The original error still reaches whoever asked for the file: no preventDefault.
@@ -224,6 +255,8 @@ export const isOutOfDate = (): boolean => newer;
  * nobody is left on the browser's error page; false when it did not.
  */
 export async function reloadNow(): Promise<boolean> {
+  // A ballot on its way is not cut off: the notice says to wait for it.
+  if (ballots > 0) return false;
   const answer = await (asking ?? askSite());
   if (answer === 'none') {
     set('offline');

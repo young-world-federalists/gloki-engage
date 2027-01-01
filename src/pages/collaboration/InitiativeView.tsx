@@ -14,6 +14,7 @@ import NotFound from '../NotFound';
 import PageUnreachable from '../PageUnreachable';
 import IssuePage, { IssueLoading, IssueMembersOnly } from './IssuePage';
 import { issueAccess, linkHost, type IssueAccess } from './IssuePage.access';
+import { OpenJoinContext, openJoinPath, rememberOpenJoin } from '../../components/initiative/nowNext/join';
 
 /** Renders the page only once the initiative is found in the page's data layer. */
 const IfInitiativeFound: React.FC<{ initiativeId: string; loading?: React.ReactNode; children: React.ReactNode }> = ({
@@ -135,29 +136,39 @@ const IssueRoute: React.FC<{
     ? { kind: 'open', host: { server: linkServer, agent: linkAgent }, holdsCommunity: true, membersOnly: false }
     : answer?.key === key ? answer.access : null;
 
+  // A reader of an open community's issue who has not joined it: every "Join" on the page, and on its
+  // result's page, joins that community.
+  const openJoin = access?.kind === 'open' && access.visitor ? openJoinPath(communityId, access.host, access.visitor) : null;
+  useEffect(() => {
+    if (openJoin) rememberOpenJoin(communityId, openJoin);
+  }, [communityId, openJoin]);
+
   if (!access) return <IssueLoading communityId={communityId} />;
   if (access.kind === 'membersOnly') return <IssueMembersOnly communityId={communityId} />;
   if (access.kind === 'missing') return <NotFound />;
   if (access.kind === 'unreachable') return <PageUnreachable error={access.error} onRetry={() => setAttempt((n) => n + 1)} />;
   return (
-    <IfInitiativeFound
-      initiativeId={issueId}
-      loading={<IssueLoading communityId={communityId} title={titleHint} communityName={access.communityName} />}
-    >
-      <IssuePage
-        // One page per issue: what the sections told the box never carries over to another issue.
-        key={`${communityId}/${issueId}`}
-        issueId={issueId}
-        communityId={communityId}
-        host={access.host.server}
-        agent={access.host.agent}
-        holdsCommunity={access.holdsCommunity}
-        membersOnly={access.membersOnly}
-        communityName={access.communityName}
-        focus={focus}
-        titleHint={titleHint}
-      />
-    </IfInitiativeFound>
+    <OpenJoinContext.Provider value={openJoin}>
+      <IfInitiativeFound
+        initiativeId={issueId}
+        loading={<IssueLoading communityId={communityId} title={titleHint} communityName={access.communityName} />}
+      >
+        <IssuePage
+          // One page per issue: what the sections told the box never carries over to another issue.
+          key={`${communityId}/${issueId}`}
+          issueId={issueId}
+          communityId={communityId}
+          host={access.host.server}
+          agent={access.host.agent}
+          holdsCommunity={access.holdsCommunity}
+          membersOnly={access.membersOnly}
+          communityName={access.communityName}
+          focus={focus}
+          titleHint={titleHint}
+          visitor={access.visitor}
+        />
+      </IfInitiativeFound>
+    </OpenJoinContext.Provider>
   );
 };
 

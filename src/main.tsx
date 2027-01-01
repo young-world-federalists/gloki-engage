@@ -23,7 +23,7 @@ healViewportOnIos()
 const cutShort = expandShortLinkInPlace(invitePath)
 // Back never returns to an invitation opened before a sign-out. Before the router, which reads the same address.
 watchInviteEntries(import.meta.env.BASE_URL, hasUnsentText)
-const cutLink = cutShort ?? (isCutInvite(window.location.pathname, window.location.search) ? 'invite' : null)
+const cutLink = cutShort ?? (isCutInvite(window.location.pathname, window.location.search, window.location.hash) ? 'invite' : null)
 // A publish while a page is open: reload once, or ask (services/appUpdate.ts).
 watchForUpdate()
 // Whether a vote is over is judged by the site's clock, not only this device's (services/pathway/voteClock.ts).

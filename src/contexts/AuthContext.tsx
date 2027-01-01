@@ -88,7 +88,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     };
   }, [dispatch]);
 
-  // The stored session could not be resumed because the node gave no answer, or this device's clock is wrong (ResumeFailed.tsx).
+  // The stored session could not be resumed because the node gave no answer, the line was too slow, or this device's clock is wrong (ResumeFailed.tsx).
   const [resumeFailed, setResumeFailed] = useState<ResumeFailure | null>(null);
 
   // Restores the stored session: silently, if this browser's app still acts for

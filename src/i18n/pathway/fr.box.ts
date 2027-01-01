@@ -20,6 +20,7 @@ const fr: Dictionary = {
   'pathway.box.voteYouVoted': "Vous avez voté.",
   'pathway.box.voteYouVotedResults': "Vous avez voté. Voyez les résultats à ce stade.",
   'pathway.box.voteYouVotedSecret': "Vous avez voté. Résultats après le {date}.",
+  'pathway.box.voteBallotWaiting': "Votre bulletin n’est pas encore arrivé. Voyez pourquoi sur le bulletin.",
   'pathway.box.mandateYou': "Vous pouvez dire que vous êtes d'accord avec le résultat. Cela n'utilise pas vos points.",
   'pathway.box.join': "Pour participer, rejoignez {community}.",
   'pathway.box.organisation': "Les organisations peuvent lire, mais seules les personnes participent. Chaque personne a une voix égale.",

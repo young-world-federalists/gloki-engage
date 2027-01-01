@@ -3278,3 +3278,28 @@ New strings, French and Swahili:
 |---|---|---|---|
 | `council.c.keeps.browserMore` (sentence before the last added) | A random number, changed at each sign-out, keeps the Back button from opening an earlier invitation again. | Un nombre au hasard, changé à chaque déconnexion, empêche le bouton Retour de rouvrir une ancienne invitation. | Nambari ya nasibu, inayobadilishwa kila mtu anapotoka kwenye akaunti, huzuia kitufe cha Rudi kufungua tena mwaliko wa zamani. |
 | `council.c.keeps.browserMore` (last sentence added) | The invitation’s link can stay in your browser’s own history, which Gloki cannot clear. | Le lien de l’invitation peut rester dans l’historique de votre navigateur, que Gloki ne peut pas effacer. | Kiungo cha mwaliko kinaweza kubaki kwenye historia ya kivinjari chako, ambayo Gloki haiwezi kuifuta. |
+
+## A community that does not open, and the way in for a person who is not a member (2026-12-31)
+
+One sentence ("It may still be loading, or the link may be wrong") served every reason a community's page did
+not open. Each reason now has its own words (`components/community/CommunityNotOpened.tsx`), and a result link
+opened by a person who has not joined says how to get in. `community.notIn.cutTitle` in French ("Vous n’avez
+pas fini de rejoindre") and `community.notIn.notLetInTitle` ("Un membre ne vous a pas encore laissé entrer")
+avoid a gendered past participle; please confirm they read naturally.
+
+New strings, French and Swahili:
+
+| Key | English | French | Swahili |
+|---|---|---|---|
+| `community.notIn.title` | This community is not in your list | Cette communauté n’est pas dans votre liste | Jumuiya hii haimo kwenye orodha yako |
+| `community.notIn.body` | You have not joined this community, so its page does not open for you. | Vous n’avez pas rejoint cette communauté, donc sa page ne s’ouvre pas pour vous. | Hujajiunga na jumuiya hii, kwa hiyo ukurasa wake haufunguki kwako. |
+| `community.notIn.way` | The way in is an invitation from a member. If the community is open to anyone, a link to one of its issues also lets you read it and join. | On y entre sur invitation d’un membre. Si la communauté est ouverte à tous, le lien de l’un de ses sujets vous permet aussi de lire ce sujet et de la rejoindre. | Njia ya kuingia ni mwaliko kutoka kwa mwanachama. Ikiwa jumuiya iko wazi kwa wote, kiungo cha mojawapo ya masuala yake pia kinakuwezesha kulisoma suala hilo na kujiunga. |
+| `community.notIn.withInvitation` | Join with an invitation | Rejoindre avec une invitation | Jiunge kwa mwaliko |
+| `community.notIn.membersOnly` | This community is for members only. The way in is an invitation from a member: ask one to send you one. | Cette communauté est réservée à ses membres. On y entre sur invitation d’un membre : demandez-en une à un membre. | Jumuiya hii ni ya wanachama pekee. Njia ya kuingia ni mwaliko kutoka kwa mwanachama: mwombe mmoja akutumie. |
+| `community.notIn.openTitle` | An open community | Une communauté ouverte | Jumuiya iliyo wazi |
+| `community.notIn.open` | This community is open to anyone. You have not joined it yet. Join to take part. | Cette communauté est ouverte à tous. Vous ne l’avez pas encore rejointe. Rejoignez-la pour participer. | Jumuiya hii iko wazi kwa wote. Bado hujajiunga nayo. Jiunge ili kushiriki. |
+| `community.notIn.cutTitle` | Joining was not finished | Vous n’avez pas fini de rejoindre | Kujiunga hakukukamilika |
+| `community.notIn.cut` | Joining this community stopped half way. Open your invitation again and press Join to finish. | Votre entrée dans cette communauté s’est arrêtée à mi-chemin. Ouvrez de nouveau votre invitation et appuyez sur Rejoindre pour finir. | Kujiunga na jumuiya hii kulisimama katikati. Fungua mwaliko wako tena na ubonyeze Jiunge ili kumaliza. |
+| `community.notIn.notLetInTitle` | You are not let in yet | Un membre ne vous a pas encore laissé entrer | Bado hujaruhusiwa kuingia |
+| `community.notIn.notLetIn` | This community is for members only, and a member has to let you in. If you were let in a moment ago, try again in a minute. | Cette communauté est réservée à ses membres, et un membre doit vous laisser entrer. Si c’est fait depuis un instant, réessayez dans une minute. | Jumuiya hii ni ya wanachama pekee, na mwanachama lazima akuruhusu kuingia. Ikiwa umeruhusiwa sasa hivi, jaribu tena baada ya dakika moja. |
+| `council.r.notIn.body` | It is from a community you have not joined, and this link alone cannot find it. Ask the person who sent it for the link to the issue: anyone can read an open community's issue and join from there. If the community is for members only, ask a member for an invitation. | Il vient d'une communauté que vous n'avez pas rejointe, et ce lien seul ne permet pas de le trouver. Demandez le lien du sujet à la personne qui vous l'a envoyé : tout le monde peut lire un sujet d'une communauté ouverte et la rejoindre depuis ce sujet. Si la communauté est réservée à ses membres, demandez une invitation à un membre. | Yanatoka katika jumuiya ambayo hujajiunga nayo, na kiungo hiki peke yake hakiwezi kuyapata. Mwombe aliyekitumia akupe kiungo cha suala: yeyote anaweza kusoma suala la jumuiya iliyo wazi na kujiunga nayo kutoka hapo. Ikiwa jumuiya ni ya wanachama pekee, mwombe mwanachama akupe mwaliko. |

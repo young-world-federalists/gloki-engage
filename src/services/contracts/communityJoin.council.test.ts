@@ -17,6 +17,7 @@ const community = await loadStubbed<typeof import('./glokiEngageCommunity.ts')>(
     currentAgent: () => ME,
     myContracts: async () => [],
     read: async () => { throw new Error('not expected here'); },
+    publicRead: async () => { throw new Error('not expected here'); },
     write: async (_c: string, method: string, _v: unknown, options?: { quiet?: boolean }) => step(method, options),
     join: async (_c: string, _h: unknown, _s: unknown, options?: { quiet?: boolean; guest?: boolean }) => step(options?.guest ? 'join as a guest' : 'join', options),
     leave: async (_c: string, options?: { quiet?: boolean }) => step('leave', options),

@@ -102,6 +102,15 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   runs), anything else (cannot tell); only 0 lets an update or `install.sh` go on. A release's 48 hours run
   from when the box first saw its signed manifest. Never loosen a rule by a setting that is not a number:
   `configTrouble` refuses it. Put the signers in `allowed_signers` before tagging a release.
+  (31 Dec 2026, release test) "You voted" only when the ballot is on the ledger, or every box took it and the
+  page has heard that none is away now (`ballotIsIn`; `boxesAway` null means not heard yet). Every page
+  showing an open vote looks at each box's `/health` once a minute and when it comes back into view, the
+  same for every reader; a device that reaches no box keeps what it last knew. After the close the hook
+  (never a component that only some readers mount) asks each box `GET /carried/<contract>/<poll>` once per
+  count of ballots cast, and the result says when ballots the boxes took are missing (`ballotsLost`); a box
+  answers 425 to that until it knows the poll closed. While a box is away, "Hand it in yourself" offers the
+  box that is up the text sealed to it (`handInCodes`, Eston's yes to the fixes). A ballot being made or sent
+  holds every reload (`ballotStarted`/`ballotEnded` in `services/appUpdate.ts`).
 - **Members-only communities** (2026-12-13; `docs/FOR_OURI_seam.md` has the contract changes and the
   limits): a community is created "Members only" or "Anyone", for good. A members-only community is
   not public and joins only people a member has let in (`let_in`); its issues take the community's
@@ -115,7 +124,10 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   opens the let-in page. A knock lets no one in, only the owner reads knocks, the door takes no
   partners and is never public. Older invitations without a door still work by sending a link.
   Invitations (22 Dec 2026, later): making one is the member's approval, with their passkey, of one
-  person for 7 days (`invite`). The link carries a key after its `#` (never put it in a query, a log
+  person for 6 hours since 31 Dec 2026 (`INVITATION_HOURS`; while it is open a stranger with the link can
+  see member accounts and their nodes, and the invite words say so). The join address carries the
+  invitation after the `#` too (`/identity/join#invite=…&k=…`, `invitePath`, `inviteCodeIn`): an old
+  `?invite=` address still opens and is rewritten. The link carries a key after its `#` (never put it in a query, a log
   or a QR code); the newcomer signs their agent id with it (`accept_invitation`, `utils/invitationKey.ts`)
   and is in with no one at the other end. A second person with the same link knocks at the door.
   While an invitation is open anyone may be a guest, so a members-only community's deploy says its
@@ -267,6 +279,10 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   and the place reached are stored in one transaction before anything is shown or sent; never put a device key
   or a session in the copy. Checks: `npm run test:messages`,
   `npm run check:people-i18n`; on nodes, `tools/ibc-check/messages.mjs` and `tools/messages-check/`.
+- **Slow lines** (31 Dec 2026, release test S4-T4-2): the first list of a person's contracts carries every source.
+  `contractsAsTheyArrive` in `services/ibc.ts` makes the client's `get_contracts` request itself and gives up only
+  after 30 s with no byte arriving (`utils/idleLimit.ts`), error `slow-line`. When `@ouripoupko/ibc` changes, check
+  that request against the client's (a test pins its address).
 - **Dates:** home lists open votes at the top; an issue card names the closing time. A card of a secret vote never
   knows that its reader voted: same requests, same words. The calendar file (`services/calendar.ts`) of a
   members-only community names neither the issue nor the community.

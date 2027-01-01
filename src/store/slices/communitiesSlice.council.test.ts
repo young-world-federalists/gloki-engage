@@ -34,7 +34,7 @@ const read = async (contract: string, method: string): Promise<unknown> => {
 const never = () => { throw new Error('not expected here'); };
 const slice = await loadStubbed<typeof import('./communitiesSlice.ts')>('./communitiesSlice.ts', import.meta.url, {
   '/ibc': {
-    read, write: never, deploy: never, join: never, leave: never, currentAgent: () => AUTHOR, writesSeen: () => 0,
+    read, publicRead: never, write: never, deploy: never, join: never, leave: never, currentAgent: () => AUTHOR, writesSeen: () => 0,
     myContracts: async () => [],
   },
   '/contractSources': { DIGITAL_AGENT: {}, COMMUNITY: {}, COMMUNITY_BEFORE: {}, INITIATIVE: {} },

@@ -24,7 +24,7 @@ export { consentText } from './consentText';
 export { newRoundSettings } from './newRound';
 export { boxKeepers } from './boxKeepers';
 /** How long a link for one person lets its person in, in days. */
-export { INVITATION_DAYS as PERSONAL_INVITE_DAYS } from '../contracts/glokiEngageCommunity';
+export { INVITATION_HOURS as PERSONAL_INVITE_HOURS } from '../contracts/glokiEngageCommunity';
 export { inAppBrowser } from './inAppBrowser';
 export type { ConsentText } from './consentText';
 

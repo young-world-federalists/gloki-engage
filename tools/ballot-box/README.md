@@ -257,7 +257,22 @@ What this does and does not give:
 Files a box keeps for this: `held.json` (sealed ballots waiting to be passed
 on) and `pool.json` (checked ballots waiting to be handed in). Both empty
 themselves; neither holds an address or a time of arrival. (`pool.json` is in
-the order ballots were opened; a box hands them in shuffled.)
+the order ballots were opened; a box hands them in shuffled.) Since 1.0.3 a box
+also keeps `carried.json`: per poll, how many voters gave it a sealed ballot to
+carry (one per ticket), and the poll's close, for 30 days after it. After the
+close anyone may ask `GET /carried/<contract>/<poll>` and gets `{ "voters": n }`;
+before the box knows the poll has closed every such question gets 425, whether
+it carried anything or not. The app takes the most any box says, less the
+ballots on the ledger, and says under the result that at least that many
+ballots the boxes took did not reach the count (release test of 31 December
+2026, R2-T2-1). A voter who seals a ballot that does not open is counted there
+too: the number is a warning, not a proof.
+
+"By hand" while a box is away (Eston's yes of 31 December 2026 to the release
+test's fixes, R2-T2-2): the member's page offers the box that is still up the
+text sealed to it, which that box opens and hands in alone, and says that the
+box then sees where the member connects from unless they use Tor Browser. The
+device itself still never sends a ballot unsealed or through one box.
 
 Limits, a minute and over all senders (the box keeps nothing per sender): 600
 sealed ballots taken, 600 direct ballots checked, 120 requests from the

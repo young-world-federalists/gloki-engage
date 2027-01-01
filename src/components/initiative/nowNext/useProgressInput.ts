@@ -74,8 +74,10 @@ export interface BoxFacts {
   communityName?: string;
   /** The reader's answer to the problem, when the page has a newer one (just answered). */
   seconded?: 'up' | 'down' | null;
-  /** Secret vote: this device sent a ballot (its own receipts). */
+  /** Secret vote: this device's ballot is in, or every box took it and none is away now (its own receipts). */
   voted?: boolean;
+  /** Secret vote: this device made a ballot that is not in yet (not handed in, or waiting for a box that is away). */
+  ballotWaiting?: boolean;
   /** Secret vote: ballots so far. */
   voters?: number | null;
   /** Secret vote: people on the voter list. */
@@ -502,6 +504,7 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
       me: {
         seconded: mySecond,
         voted: secret ? facts.voted === true : !!allocations && hasVoted(allocations, publicKey),
+        ballotWaiting: secret && facts.ballotWaiting === true,
         vouches: trust.currentUserVouchCount,
         vouchesNeeded: registry.required,
         agreed: facts.agreed,
@@ -547,7 +550,7 @@ export function useProgressInput(issueId: string, communityId: string, { facts =
     };
   }, [
     status, actRule, pageMember, publicKey, members, trust.currentUserTrust, trust.currentUserVouchCount, voteRule, isOrganization, movers,
-    secret, ballotLink, stage, facts.onList, facts.seconded, facts.voted, facts.voters, facts.roll, facts.closesAt, facts.resultsAt, facts.closed,
+    secret, ballotLink, stage, facts.onList, facts.seconded, facts.voted, facts.ballotWaiting, facts.voters, facts.roll, facts.closesAt, facts.resultsAt, facts.closed,
     facts.counted, facts.counting, facts.outcome, facts.agreed, facts.pledged, isStarter, atVote, activeCount, plan, shown, starterFirst, registry.required,
     snapshot.tally, canVoteIds, voters, membersVote, nameOf, properties, communityName, now,
     short, timetable, contractStage, moversOr, starterName, starterId,

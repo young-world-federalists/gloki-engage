@@ -38,7 +38,7 @@ const sw: Dictionary = {
   'council.r.agree.mine': 'Unakubaliana na matokeo',
   'council.r.box.agreed': 'Unakubaliana na matokeo.',
   'council.r.missing.title': 'Hatukuweza kufungua matokeo haya',
-  'council.r.missing.body': 'Hujajiunga na jumuiya ya matokeo haya, au kiungo hakijakamilika. Mwombe aliyekitumia akupe kiungo cha suala lenyewe.',
+  'council.r.notIn.body': 'Yanatoka katika jumuiya ambayo hujajiunga nayo, na kiungo hiki peke yake hakiwezi kuyapata. Mwombe aliyekitumia akupe kiungo cha suala: yeyote anaweza kusoma suala la jumuiya iliyo wazi na kujiunga nayo kutoka hapo. Ikiwa jumuiya ni ya wanachama pekee, mwombe mwanachama akupe mwaliko.',
   'council.r.agree.undo': 'Batilisha',
   'council.r.agree.failed': 'Hatukuweza kuthibitisha kwamba imehifadhiwa. {detail}',
   'council.r.agree.loadFailed': 'Idadi ya watu wanaokubaliana haikupakia.',
