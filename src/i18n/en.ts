@@ -21,7 +21,7 @@ const en: Dictionary = {
   'approval.say.mark_merged_into': 'Merge this issue into another',
   'approval.say.vouch': 'Vouch for this person',
   'approval.say.register': 'Get verified with the vouches I received',
-  'approval.say.reset_candidate': 'Start my verification request again',
+  'approval.say.free_place': 'Free the verification place',
   'approval.say.let_in': 'Let the people I chose into the community',
   'approval.say.invite': 'Make an invitation to the community',
   'approval.say.replace_ballot_paper': 'Take a new ballot paper',

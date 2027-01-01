@@ -1,7 +1,9 @@
 // When the steward is asked to look at the one verification place (council
 // plan, December 2026). While fewer than four people are verified, only one
-// person can be verified at a time, and only the steward can free the place.
-// Nothing frees it by itself: the steward sees a dot and decides.
+// person can be verified at a time: the first vouch gives a person the place
+// (asking does not, since 31 Dec 2026), and it is theirs until they register.
+// If they never do, only the steward can free it: the steward sees a dot and
+// decides.
 // Pure, so it is tested on its own (stewardWatch.council.test.ts).
 import type { RegistryStatus } from './verificationRegistry';
 

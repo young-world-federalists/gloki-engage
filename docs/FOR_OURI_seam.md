@@ -17,6 +17,159 @@ words "solution" and "mandate" are **presentation vocabulary only**; the wire
 names stay `proposal`. (e.g. the add-solution popup calls `add_proposal`.)
 
 
+## 2026-12-31: who starts the verified list, who takes the one place, and limits on what a guest may write (`ApplicationSettings.sol`, `GlokiVerification.sol`, source changed)
+
+**Why.** Both contracts took text of any length from any guest. Enough long entries made the public
+read of the settings, and from four verified people on the read of the list, run out of gas, and past
+a few entries the owner's reset ran out too. No names and no votes were readable this way:
+verification would have stopped. Three reviews of the first repair then found that, right after a
+deploy or a reset, any stranger could still decide where the list is; that while fewer than four are
+verified a script could hold the one place for ever; and that 100 free accounts could hide a real
+request. Found on a local node; nothing of the kind was seen on the live network. These contracts
+cannot be changed later without starting the list again, so all of it is in this one change. Not
+audited. Every earlier signature and every rule about who reads what is kept.
+
+**`ApplicationSettings`: only the named founder starts the list.**
+
+- `set_founder(address)`, the application account only. `get_founder()`, public: the zero address
+  while nobody is named.
+- The first `register_verification` (no list recorded, also after `reset_verification`) is taken from
+  the founder alone: "Only the named founder can start verification". While nobody is named, nobody
+  can start it. So the first host, the one the app reads from, is always the founder's.
+- Afterwards the agent who started the list may change their own node's address, by the same call with
+  the same id. Everyone else is refused ("Only the founder's node holds the list"), and another id is
+  refused as before. The list takes no partners, so no other node ever holds it: there is one host
+  entry, or none.
+- Naming another founder while a list is recorded changes nothing about it. It counts at the next
+  start, after a reset. A reset keeps the name.
+- `server` at most 200 bytes, `contract_id` at most 100 ("Too long"). `set_forum`: id at most 100.
+
+**`GlokiVerification` while fewer than four are verified: the first vouch takes the one place, asking does not.**
+
+- Anyone may ask any verified person at any time (`request_vouch`), also while someone else is being
+  verified. Asking makes nobody the candidate.
+- The first `vouch` for a person makes them the candidate. Until they register or the steward resets
+  them, a vouch for anyone else is refused ("Someone else is being verified right now"). Other
+  people's requests stay as they are and can be answered once the place is free.
+- `get_summary`'s `candidate_taken` and `get_mine`'s `candidateTaken` say that someone holds a first
+  vouch; `candidate` that it is the reader. `candidateSince` is the time of that first vouch.
+- `decline_vouch` never frees the place: a candidate always has a vouch, so the steward decides.
+  Someone who was declined and is then vouched for after all is the candidate and can register.
+- `reset_candidate` drops the candidate's requests and vouches and frees the place. Nobody else's
+  requests change. They may ask again.
+- New: `free_place(address expected)`, the steward only, does the same for one named person. If somebody
+  else has the place by now ("Someone else holds the place now"), or nobody ("Nobody holds the place
+  now"), nothing changes, so a late tap cannot drop a new candidate. The app uses this one, with the
+  person its page showed, and the node asks for the passkey each time, as for `reset_candidate`.
+
+**Requests, in every phase.**
+
+- A node's address at most 200 bytes, a profile id at most 100 (constructor, `request_vouch`,
+  `register`). One person asks at most 50 people at a time ("You have asked as many people as you
+  can"). New: `withdraw_request(approver)` takes back a request that is waiting or was declined, and
+  makes room for another; not one that was answered with a vouch ("This person has vouched for you").
+- A verified person reads the newest 100 requests that wait on them, in the order they were made, and
+  always the candidate's. Asking again makes a request the newest and moves nobody else's, so a real
+  person whom strangers have buried is seen again.
+- There is no cap on how many requests wait on one approver, on purpose: strangers could use it to
+  keep a real person out. No read or write walks a list that strangers can grow.
+- New reads for verified people only: `get_verified(from)`, `get_vouches(from)` and
+  `get_requests(approver, from)`, 100 a page (the last in no order), `get_asked(requester)`, and
+  `get_waiting()`: the same requests, in the same order, as `get_status` gives the reader, alone, so a
+  verified person can still see who waits on them when `get_status` has grown too large to answer. The
+  app does not call any of them yet. **`get_status` still returns everyone verified and holds for about 1,000
+  people.** Measured in the node's EVM library: with addresses of the usual length and four vouchers
+  each it ran out of gas between 2,200 and 2,600, with the longest addresses between 1,200 and 1,600,
+  and with 50 vouchers each between 400 and 600. The app must page with `get_verified` and read
+  `get_waiting` before then.
+
+**Deploying it.** In this order, in one sitting:
+
+1. End every vote of verified members that a person must end by hand and that is still at the Vote,
+   also one that people think of as over: those with a `v: 1` plan or none, in open communities and
+   on older issues. Ended after the switch, such a vote records for good that hardly anyone could
+   vote. An open or secret vote of verified members that still runs has no voters until people are
+   verified again, so let none run.
+2. On the node: `node tools/setup-application.mjs <node url> <the same key file> <founder's agent id>`.
+   Use the tool of this version: the one published on main before it ignores a founder's id or `--reset`
+   and does an ordinary run. Check that it prints "account: already registered" and "Forum: already
+   deployed". If it says "made a new key", the path of the key file is wrong and it has made a new, empty
+   account: do not use the settings it prints.
+   The founder finds their agent id on their profile page in the app. Same account, the same forum
+   (its posts stay), a new `ApplicationSettings` and so a new `VITE_APPLICATION_SETTINGS_CONTRACT`. The
+   tool reads the founder back unsigned and says who may start the list, or that nobody can. Copy the
+   id with its capital letters: they are its check, and the tool warns when there are none.
+3. Set the new value for staging, main and the pilot site. Publish staging.
+4. The founder presses "Get verified" there ("For the project team") and sees that they are verified. At
+   this first press their node opens its own page once, to ask them to trust the new sources.
+5. Check with an unsigned `get_verification` that the settings name that list and the founder's node
+   (running the setup tool again, with nothing after the key file, prints both).
+6. Publish main and the pilot site, and check the value in each published site: one left on the old
+   value keeps showing the old list, which people could still join.
+
+**Starting the list again later.** `node tools/setup-application.mjs <node url> <key file> --reset` takes
+the recorded list out of the settings and does nothing else; it prints what it did and reads it back
+unsigned. It cannot be undone: in a page loaded after it nobody is verified until the founder presses "Get
+verified" again. **Everyone reloads first, the founder too**: a page that was open keeps showing and using
+the old list until it is reloaded, so the founder finds no button there, and a request, vouch or registration
+made there goes to the old list and is lost. To change the founder, name the new one first (the same command with their
+agent id in place of `--reset`), then reset; the other way round the old founder could start in between.
+While a list started by someone else is recorded, the tool says that the new name counts only after a
+reset. The founder's button never brings back a list that was in use: `becomeFounder` takes up a list this
+person deployed earlier only if it is of today's source, visitors can still read it, nobody else is on it or
+waiting, and it lists them under the node and profile they have now; otherwise it deploys a new one. So
+after a reset, or with a new `ApplicationSettings`, the list is a new one, or the same one again if the
+founder was alone on it and nobody else was waiting (a request the founder had declined stays declined
+there, and that person may ask again). This deploy always makes a new one, because the list's source changed.
+
+**The founder's node moves.** The contract lets the founder change the address recorded for the list, but
+neither the app nor a tool offers it. Until then the app reads the list at the old address. The way out today
+is a reset and a new list.
+
+**What people notice.** The list of verified people starts again, and nobody is told so: tell the ones
+who were on it. The first four are verified one at a time, each with a vouch from everyone verified so
+far. People who used the app before see no badges and no "k of m members are verified" until their own
+node trusts the new source: it asks them once, the first time they do something on "Get verified". Until
+people are verified again, open communities and older issues (`v: 1` or no plan) have no voters, and on
+their results nobody can agree or pledge; a result's "Verified: k of m" is read live, so it falls and
+comes back. **Pilot rounds are not affected**: a member votes there with a ballot paper, verified or not
+([PILOT.md](PILOT.md)). Communities, issues, the forum and ballots are not touched. A member letting in
+someone who asked a different verified person to vouch no longer learns that person's name from the
+list: the page uses the name in the link, or says "Let them in".
+
+**In the app.** "Get verified" and the request page say when nobody is verified yet. The founder's
+button asks the settings first and tells anyone else why it is refused, before anything is deployed.
+While someone else holds the place a person can already ask, and a verified person sees that they can
+say yes later, on the let-in page too. The menu's dot and number count the requests a person can say yes to
+now, and the steward's "held for more than a day" comes before them. "Ask again" is offered after an hour without an answer, "Take back" at 50 requests. Each
+new refusal has its own sentence in English, French and Swahili (`services/errorText.ts`).
+
+**Still open.** `Forum.sol`, `GlokiEngageInitiative.sol` and `GlokiEngageCommunity.sol` take text without
+a length limit from guests or members; changing the forum's source would start the forum again.
+A refused call is still recorded by the node, whatever its size, and every write is sent to every guest.
+
+- **The first people decide.** While fewer than four are verified, one verified person who will not vouch,
+  or who keeps vouching for a throwaway account, can hold everyone up. The steward's reset does not help
+  for long, because that person can give the place away again at once. The only way out is the owner's
+  reset and a new list. So the first three people after the founder should be chosen with care.
+- **Nothing is taken back.** Nobody can be removed from the list and no vouch can be taken back. This is
+  unchanged from before.
+- **Requests can still be pushed out of view.** A hundred free accounts can push a request out of an
+  approver's view until the person asks again, which the app offers after an hour. The contract lets a
+  verified person look up one asker (`get_asked`) and vouch for a request that is out of view (`vouch`);
+  the app has no way yet to open a request by the asker's id.
+- **Each request names a node, and the app contacts it.** To show a name, the app of a verified person
+  reads the profile at the node address given in each request it shows. Whoever runs that node sees the
+  reader's network address and when they looked, and one that never answers delays the names.
+- **`free_place` names a person, not a turn.** A tap from a page that is out of date is refused when somebody
+  else holds the place by now, but if the same person lost it and holds it again, it frees their later turn.
+  They can ask again.
+- **The settings cannot tell whether an id is a list.** A founder who calls `register_verification` by hand
+  could record an id that is not one. Only the owner's reset corrects that. The app deploys the list itself
+  and records that id.
+
+Check: `tools/ibc-check/verification.mjs` (117).
+
 ## 2026-12-29: after the voting bug hunt, no contract or node change
 
 `get_config` of an issue with a secret vote (app adapter) also returns `count` (`'unread'` when the ballot
@@ -513,14 +666,14 @@ best for the GDI values"); nothing here needs a node change. Not audited.
 | Function | Who | Answers |
 |---|---|---|
 | `get_summary()` | anyone, unsigned too | `(steward, verified_count, candidate_taken)` |
-| `get_status()` | a verified sender only ("Only verified people can read the list") | the whole list, as before |
+| `get_status()` | a verified sender only ("Only verified people can read the list") | the whole list, as before. Since 2026-12-31: every verified person, the requests that wait on the reader (the newest 100) plus the candidate's, and the newest 100 vouches; `get_waiting` gives those requests alone, the paged reads the rest |
 | `get_mine()` | any signed sender ("Sign in to read this") | `{steward, verifiedCount, verified, candidateTaken, candidate, people, requests, vouches}`: the reader's own requests and vouches, and `people` = the verified people they asked, each with `vouchers` emptied |
 | `get_trust(address[] who)` | any signed sender | `bool[]`: whether each id is verified. Nothing about people on their way |
 
 In the sequential phase the candidate must ask every verified person, so `get_mine` gives the
 candidate all of them, but only once one verified person has vouched for them. Asking alone opens
-nothing: anyone can ask, and so anyone can make themself the candidate (the steward's
-`reset_candidate` frees the slot, as before).
+nothing: anyone can ask. (Since 2026-12-31 that first vouch is also what makes a person the candidate;
+before, asking did.)
 
 **How a person finds someone to ask.** There is no directory any more. A verified person's hub shows
 their own link, `/identity/verification/request?ask=<agent id>` (`utils/vouchRequest.ts`), which they
@@ -540,7 +693,8 @@ phase the others show once the first has vouched.
   moment into one `get_trust` read (50 ids a read) and asks again when the contract changes.
   `vouchCountOf` answers for other people only to a verified reader.
 - Everything read is one person's: the hook and the service drop it when another person signs in.
-- `becomeFounder` reuses a list the person deployed earlier only if it is of today's source, and asks
+- `becomeFounder` reuses a list the person deployed earlier only if it is of today's source (since
+  2026-12-31 also only if nobody else came to it: section 2026-12-31), and asks
   the node (silently, where allowed) to stop showing an earlier list to visitors.
 - A guest join also settles from the node's own contract list: a page that reloads while its node is
   joining asks again, the answer names the first request, and the second wait ran its full two minutes.

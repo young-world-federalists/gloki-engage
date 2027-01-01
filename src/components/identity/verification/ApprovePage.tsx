@@ -8,7 +8,7 @@ import { formatTimeAgo } from '../../../utils/formatTimeAgo';
 import { useVerification } from '../../../hooks/useVerification';
 import { useRequesterSummaries, useVerificationRegistry } from '../../../hooks/useVerificationRegistry';
 import { respondToRequest, type VouchRequest } from '../../../services/verification';
-import { resetCandidate } from '../../../services/verificationRegistry';
+import { freePlace as freePlaceOf, mustWait as mustWaitFor } from '../../../services/verificationRegistry';
 import { inTap } from '../../../services/ibc';
 import { failureText, reportError } from '../../../services/errorText';
 import { nameOrNull, shortId } from './personName';
@@ -17,6 +17,8 @@ import styles from './ApprovePage.module.scss';
 
 const LEAVE_MS = 300; // matches $transition-slow
 const LOAD_PATIENCE_MS = 12_000;
+/** The contract shows a person the newest 100 that wait on them. */
+const SHOWN = 100;
 
 /**
  * /identity/verification/approve: requests waiting on the user. A vouch is
@@ -24,9 +26,11 @@ const LOAD_PATIENCE_MS = 12_000;
  * does the card slide out and the page say so. If the write fails the card
  * stays and says the answer was not saved. Requests only reach verified
  * people, so an unverified user sees the explanatory empty state.
- * A person this member said "Not now" to can still hold the one verification
- * place (fewer than four verified): the page says so, and the steward, who
- * alone can, may free it here.
+ * While fewer than four people are verified, the first vouch gives a person the
+ * one verification place: until it is free the others here can be told "Not
+ * now" but not vouched for. A person this member said "Not now" to can hold it,
+ * on someone else's vouch: the page says so, and the steward, who alone can,
+ * may free it here.
  */
 const ApprovePage: React.FC = () => {
   const t = useT();
@@ -40,7 +44,6 @@ const ApprovePage: React.FC = () => {
   const [leaving, setLeaving] = useState<string | null>(null);
   const [failed, setFailed] = useState<{ id: string; text: string } | null>(null);
   const [freeing, setFreeing] = useState(false);
-  const [freeFailed, setFreeFailed] = useState('');
   const [copied, setCopied] = useState<string | null>(null);
   const [waitedLong, setWaitedLong] = useState(false);
   const verified = trust === 'verified';
@@ -99,13 +102,13 @@ const ApprovePage: React.FC = () => {
   const holderName = nameOrNull(byKey.get(candidate), candidate);
   const freePlace = async () => {
     setFreeing(true);
-    setFreeFailed('');
     try {
-      await resetCandidate();
-      toast.show({ tone: 'success', message: t('council.b.held.freed', 'The place is free. Someone else can ask now.') });
+      await freePlaceOf(candidate);
+      toast.show({ tone: 'success', message: t('council.b.held.freed', 'The place is free. Someone else can be verified now.') });
     } catch (err) {
       reportError('ApprovePage.freePlace', err);
-      setFreeFailed(failureText(err, t, (error) => t('council.b.held.failed', 'The place was not freed. {error}', { error })));
+      // Not inside the card: the re-read below takes the card away when someone else holds the place by now.
+      toast.show({ tone: 'error', message: failureText(err, t, (error) => t('council.b.held.failed', 'The place was not freed. {error}', { error })) });
     } finally {
       await refetch().catch(() => undefined);
       setFreeing(false);
@@ -160,9 +163,6 @@ const ApprovePage: React.FC = () => {
               <p className={pages.intro}>
                 {t('council.b.held.note', 'If you free the place, their requests and any vouches they have are removed. They can ask again.')}
               </p>
-              {freeFailed && (
-                <Banner tone="error">{freeFailed}</Banner>
-              )}
               <div className={styles.actions}>
                 <Button size="md" variant="secondary" loading={freeing} disabled={!!answering} onClick={() => void inTap(freePlace)}>
                   {t('council.b.held.free', 'Free the place')}
@@ -175,6 +175,11 @@ const ApprovePage: React.FC = () => {
             </p>
           )}
         </Card>
+      )}
+      {pending.length >= SHOWN && (
+        <p className={pages.intro}>
+          {t('verification.approve.newest', 'This page shows the newest 100 requests. If someone you know is not here, ask them to press “Ask again” on their Get verified page.')}
+        </p>
       )}
       {pending.length === 0 ? (
         <EmptyState
@@ -200,6 +205,7 @@ const ApprovePage: React.FC = () => {
             const when = formatTimeAgo(t, request.at);
             const isLeaving = leaving === request.id;
             const mine = answering?.id === request.id;
+            const mustWait = mustWaitFor(registry.status, request.requester);
             return (
               <Card as="li" key={request.id} className={clsx(styles.card, isLeaving && styles.leaving)}>
                 <MemberCard
@@ -229,6 +235,11 @@ const ApprovePage: React.FC = () => {
                     {t('verification.approve.noNameHint', 'Check with the person you know before you vouch.')}
                   </p>
                 )}
+                {mustWait && !isLeaving && (
+                  <p className={styles.hint} id={`wait-${request.requester}`}>
+                    {t('verification.approve.wait', 'Someone else is being verified now. You can say yes to this person once the place is free.')}
+                  </p>
+                )}
                 {failed?.id === request.id && (
                   <Banner tone="error">
                     {failed.text}
@@ -247,7 +258,8 @@ const ApprovePage: React.FC = () => {
                         onClick={() => void respond(request, true)}
                         loading={mine && answering?.approve}
                         // The pressed button waits (and keeps focus); only the others are off.
-                        disabled={!!answering && !(mine && answering.approve)}
+                        disabled={mustWait || (!!answering && !(mine && answering.approve))}
+                        aria-describedby={mustWait ? `wait-${request.requester}` : undefined}
                       >
                         {t('verification.approve.approve', 'Yes, I know this person')}
                       </Button>

@@ -27,7 +27,7 @@ const sw: Dictionary = {
   'approval.say.mark_merged_into': 'Unganisha suala hili na jingine',
   'approval.say.vouch': 'Mdhamini mtu huyu',
   'approval.say.register': 'Thibitishwa kwa udhamini niliopokea',
-  'approval.say.reset_candidate': 'Anza upya ombi langu la uthibitisho',
+  'approval.say.free_place': 'Achilia nafasi ya uthibitisho',
   'approval.say.let_in': 'Waruhusu watu niliowachagua kuingia kwenye jumuiya',
   'approval.say.invite': 'Tengeneza mwaliko wa kujiunga na jumuiya',
   'approval.say.replace_ballot_paper': 'Chukua karatasi mpya ya kura',
@@ -1583,7 +1583,7 @@ const sw: Dictionary = {
   'verification.request.vouched': 'Amekudhamini',
   // Three-phase app-wide verification (verification contract)
   'verification.registry.error': 'Hatukuweza kupakia uthibitisho wako. Udhamini wako haujabadilika. Angalia muunganisho wako kisha ujaribu tena.',
-  'verification.founder.body': 'Kama wewe ni mtu wa kwanza kwenye mtandao huu, unaweza kujithibitisha hapa.',
+  'verification.founder.body': 'Kama timu ya mradi imekutaja kuwa mtu wa kwanza kwenye mtandao huu, unaweza kujithibitisha hapa. Mtu mwingine yeyote atakataliwa.',
   'verification.sequential.busyTitle': 'Mtu mwingine anathibitishwa sasa hivi',
   'verification.sequential.busyBody': 'Wakati Gloki ina watu waliothibitishwa wasiozidi watatu, mtu mmoja tu anaweza kuthibitishwa kwa wakati mmoja. Tafadhali rudi atakapomaliza.',
   'verification.sequential.progress': 'Watu {count} kati ya {threshold} waliothibitishwa wamekudhamini',
@@ -2009,6 +2009,23 @@ const sw: Dictionary = {
   'communities.starNamed': 'Weka nyota kwenye {name}',
   'communities.unstarNamed': 'Ondoa nyota kwenye {name}',
   'error.pageUnreachable.title': 'Hatukuweza kufungua ukurasa huu',
+  // 31 Dec 2026: the verified list takes one named founder, and the first vouch takes the one place.
+  'error.askLimit': 'Umeomba watu 50, idadi ya juu ambayo mtu mmoja anaweza kuomba kwa wakati mmoja. Ondoa ombi lako moja chini ya “Watu uliowaomba”, kisha uombe tena.',
+  'error.noFounder': 'Timu ya mradi bado haijamtaja mtu wa kwanza, kwa hiyo hakuna anayeweza kuanza.',
+  'error.notFounder': 'Mtu aliyetajwa na timu ya mradi pekee ndiye anayeweza kuanza hili, na si akaunti hii. Hakuna kilichobadilishwa.',
+  'error.notStarted': 'Bado hakuna aliyethibitishwa kwenye mtandao huu, kwa hiyo hakuna anayeweza kukudhamini. Rudi timu ya mradi ikishaanza.',
+  'error.alreadyStarted': 'Orodha ya watu waliothibitishwa tayari imeanzishwa, huenda kutoka dirisha lingine. Haikuanzishwa mara ya pili. Ukurasa huu unaonyesha hali ilivyo sasa.',
+  'error.placeTaken': 'Mtu mwingine anathibitishwa sasa. Wakati watu waliothibitishwa ni chini ya wanne, mtu mmoja tu anaweza kuthibitishwa kwa wakati mmoja. Jaribu tena nafasi ikiwa wazi.',
+  'error.tooLong': 'Maandishi au anwani moja ni ndefu kuliko mtandao unavyokubali, kwa hiyo hakuna kilichohifadhiwa.',
+  'verification.request.takeBack': 'Ondoa ombi',
+  'verification.request.takeBackFailed': 'Ombi lako halikuondolewa. {error}',
+  'verification.sequential.askNow': 'Tayari unaweza kumwomba mtu anayekujua akudhamini. Ataweza kukubali nafasi ikiwa wazi.',
+  'verification.approve.newest': 'Ukurasa huu unaonyesha maombi 100 ya karibuni zaidi. Kama mtu unayemjua hayupo hapa, mwambie abonyeze “Omba tena” kwenye ukurasa wake wa uthibitisho.',
+  'verification.approve.wait': 'Mtu mwingine anathibitishwa sasa. Unaweza kumkubali mtu huyu nafasi ikiwa wazi.',
+  'error.placeMoved': 'Mtu mwingine ameshikilia nafasi sasa, kwa hiyo hakuna kilichobadilishwa. Angalia ni nani kabla ya kuiachilia.',
+  'error.placeFree': 'Nafasi tayari iko wazi, kwa hiyo hakukuwa na cha kubadilisha.',
+  'verification.request.takenBack': 'Ombi lako limeondolewa.',
+  'members.letIn.vouchLater': 'Pia amekuomba umdhamini. Mtu mwingine anathibitishwa sasa, kwa hiyo unaweza kumdhamini nafasi ikiwa wazi. Ombi lake linabaki kwenye ukurasa wako wa “Pata uthibitisho”.',
 };
 
 export default sw;

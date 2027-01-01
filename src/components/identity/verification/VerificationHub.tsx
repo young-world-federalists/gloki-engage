@@ -7,11 +7,12 @@ import { isBeta, isPilot } from '../../../appMode';
 import { useDemoMode } from '../../../hooks/useDemoMode';
 import { useVerification, useVerifiedMembers } from '../../../hooks/useVerification';
 import { useRequesterSummaries, useVerificationRegistry } from '../../../hooks/useVerificationRegistry';
-import { becomeFounder, resetCandidate } from '../../../services/verificationRegistry';
+import { freePlace } from '../../../services/verificationRegistry';
 import PathwayCards from './PathwayCards';
 import SequentialVerification from './SequentialVerification';
 import ApprovalHistory from './ApprovalHistory';
 import HowToGetVouched from './HowToGetVouched';
+import NotStarted from './NotStarted';
 import AskedPeople from './AskedPeople';
 import ProfileFirst from './ProfileFirst';
 import { failureText, reportError } from '../../../services/errorText';
@@ -26,7 +27,7 @@ import styles from './VerificationHub.module.scss';
  * state for each phase, each with one picture (VouchFigure), one title and one
  * next step. What a person who is not verified sees depends on how many people
  * are verified app-wide (the verification contract, useVerificationRegistry):
- *   founder     nobody yet: wait for the project team (their button is tucked away)
+ *   founder     nobody yet: wait for the project team (NotStarted; their button is tucked away)
  *   sequential  1 to 3 verified: ask every verified person (SequentialVerification)
  *   open        4 or more: the status card and how to get vouched for
  * The number of vouches shown is always the registry's `required`, never a fixed four.
@@ -94,37 +95,7 @@ const VerificationHub: React.FC = () => {
   if (!verified && registry.phase === 'founder') {
     return (
       <div className={pages.page}>
-        <Card className={styles.statusCard}>
-          <div className={styles.status}>
-            <VouchFigure received={0} required={0} verified={false} className={`${styles.figure} ${styles.places0}`} />
-            <div className={styles.statusWords}>
-              <h2 className={styles.statusTitle}>{t('verification.founder.title', 'Nobody is verified on this network yet')}</h2>
-              <p className={styles.statusBody}>
-                {t(
-                  'verification.founder.wait',
-                  'The first verified person is someone from the project team. Come back once they have started. Then you can ask someone who knows you to vouch for you.',
-                )}
-              </p>
-              {pilotNote && <p className={styles.statusBody}>{pilotNote}</p>}
-            </div>
-          </div>
-        </Card>
-        {/* The first person's button is live for anyone signed in until someone
-            presses it (the contract has no lock yet). It is tucked away so a
-            tester does not meet it as the page's main action. */}
-        <details className={styles.team}>
-          <summary>{t('verification.founder.team', 'For the project team')}</summary>
-          <div className={styles.teamBody}>
-            <p className={styles.statusBody}>
-              {t('verification.founder.body', 'If you are the first person on this network, you can verify yourself here.')}
-            </p>
-            <ProfileFirst>
-              <Button variant="secondary" disabled={busy || !registry.me} onClick={() => void run(() => becomeFounder(registry.me!))}>
-                {t('gate.getVerified', 'Get verified')}
-              </Button>
-            </ProfileFirst>
-          </div>
-        </details>
+        <NotStarted />
       </div>
     );
   }
@@ -232,11 +203,11 @@ const VerificationHub: React.FC = () => {
               })}
             </p>
           )}
-          <Button variant="secondary" disabled={busy} onClick={() => void run(() => resetCandidate())}>
+          <Button variant="secondary" disabled={busy} onClick={() => void run(() => freePlace(candidate))}>
             {t('verification.steward.reset', 'Reset current candidate')}
           </Button>
           <p className={styles.note}>
-            {t('council.b.steward.reset', "Reset frees the place and removes this person's requests. They can ask again.")}
+            {t('council.b.steward.reset', "Reset frees the place and removes this person's requests and vouches. They can ask again.")}
           </p>
         </Card>
       )}

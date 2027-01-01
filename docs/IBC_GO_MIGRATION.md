@@ -188,6 +188,8 @@ until the cutover. The demo layer (`?demo=true`) is untouched throughout.
    - A popup blocker can still refuse the window; that error says to click again.
 
 2. **Anyone can claim verification in the settings contract (to discuss; left as is).**
+   *Closed on 2026-12-31: only the founder named by the application account can start it
+   (`docs/FOR_OURI_seam.md`, section 2026-12-31). Nobody else can record a host.*
    `ApplicationSettings.register_verification` is open to every signed-in agent, who joins as a guest.
    The old Python contract was just as open.
    - **Squatting:** the first call fixes the verification contract's id for the whole network, so a

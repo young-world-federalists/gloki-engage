@@ -3,6 +3,7 @@ import { useT } from '../../../i18n';
 import { useVerification, useVerifiedMembers } from '../../../hooks/useVerification';
 import { useVerificationRegistry } from '../../../hooks/useVerificationRegistry';
 import HowToGetVouched from './HowToGetVouched';
+import NotStarted from './NotStarted';
 import AskedPeople from './AskedPeople';
 import { useProfileState } from './useProfileState';
 import SequentialVerification from './SequentialVerification';
@@ -15,8 +16,8 @@ import pages from './VerificationPages.module.scss';
  * people they asked show below, each "Requested" until they answer. Their
  * vouch then shows here and in the hub (both re-read the contract). A person
  * with no profile yet is sent to make one first (the how-to card decides).
- * While fewer than four people are verified the sequential phase's page
- * stands here instead.
+ * While nobody is verified there is nobody to ask, and the page says so. While
+ * fewer than four people are, the sequential phase's page stands here instead.
  */
 const RequestPage: React.FC = () => {
   const t = useT();
@@ -29,6 +30,14 @@ const RequestPage: React.FC = () => {
     return (
       <div className={pages.page}>
         <p className={pages.intro}>{t('verification.ask.verified', 'You are already verified. Nothing to ask for.')}</p>
+      </div>
+    );
+  }
+
+  if (phase === 'founder') {
+    return (
+      <div className={pages.page}>
+        <NotStarted />
       </div>
     );
   }

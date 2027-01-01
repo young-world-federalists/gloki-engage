@@ -28,7 +28,7 @@ const fr: Dictionary = {
   'approval.say.mark_merged_into': 'Fusionner ce sujet avec un autre',
   'approval.say.vouch': 'Me porter garant de cette personne',
   'approval.say.register': 'Faire vérifier mon compte avec les garanties reçues',
-  'approval.say.reset_candidate': 'Recommencer ma demande de vérification',
+  'approval.say.free_place': 'Libérer la place de vérification',
   'approval.say.let_in': 'Faire entrer dans la communauté les personnes choisies',
   'approval.say.invite': 'Créer une invitation à la communauté',
   'approval.say.replace_ballot_paper': 'Prendre un nouveau bulletin',
@@ -1584,7 +1584,7 @@ const fr: Dictionary = {
   'verification.request.vouched': "A confirmé",
   // Three-phase app-wide verification (verification contract)
   'verification.registry.error': 'Impossible de charger votre vérification. Vos garants ne changent pas. Vérifiez votre connexion et réessayez.',
-  'verification.founder.body': 'Si vous êtes la première personne sur ce réseau, vous pouvez vérifier votre compte ici.',
+  'verification.founder.body': 'Si l’équipe du projet vous a désigné comme première personne de ce réseau, vous pouvez vérifier votre compte ici. C’est refusé à toute autre personne.',
   'verification.sequential.busyTitle': 'Quelqu’un d’autre est en cours de vérification',
   'verification.sequential.busyBody': 'Tant que Gloki compte moins de quatre personnes vérifiées, une seule personne peut être vérifiée à la fois. Revenez quand elle aura terminé.',
   'verification.sequential.progress': '{count} sur {threshold} personnes vérifiées se sont portées garantes de vous',
@@ -2011,6 +2011,23 @@ const fr: Dictionary = {
   'communities.starNamed': 'Mettre {name} en favori',
   'communities.unstarNamed': 'Retirer {name} des favoris',
   'error.pageUnreachable.title': 'Nous n’avons pas pu ouvrir cette page',
+  // 31 Dec 2026: the verified list takes one named founder, and the first vouch takes the one place.
+  'error.askLimit': 'Vous avez demandé à 50 personnes, le maximum à la fois pour une même personne. Retirez une de vos demandes sous « Personnes à qui vous avez demandé », puis demandez de nouveau.',
+  'error.noFounder': 'L’équipe du projet n’a pas encore désigné la première personne : personne ne peut donc commencer.',
+  'error.notFounder': 'Seule la personne désignée par l’équipe du projet peut commencer, et ce n’est pas ce compte. Rien n’a été modifié.',
+  'error.notStarted': 'Personne n’est encore vérifié sur ce réseau : personne ne peut donc se porter garant de vous. Revenez quand l’équipe du projet aura commencé.',
+  'error.alreadyStarted': 'La liste des personnes vérifiées a déjà été commencée, peut-être depuis une autre fenêtre. Elle n’a pas été commencée une deuxième fois. Cette page montre où en sont les choses maintenant.',
+  'error.placeTaken': 'Quelqu’un d’autre est en cours de vérification. Tant que moins de quatre personnes sont vérifiées, une seule personne peut être vérifiée à la fois. Réessayez quand la place sera libre.',
+  'error.tooLong': 'Un texte ou une adresse est plus long que ce que le réseau accepte : rien n’a été enregistré.',
+  'verification.request.takeBack': 'Retirer',
+  'verification.request.takeBackFailed': 'Votre demande n’a pas été retirée. {error}',
+  'verification.sequential.askNow': 'Vous pouvez déjà demander à quelqu’un qui vous connaît de se porter garant de vous. Cette personne pourra dire oui quand la place sera libre.',
+  'verification.approve.newest': 'Cette page affiche les 100 demandes les plus récentes. Si une personne que vous connaissez n’y est pas, dites-lui d’appuyer sur « Redemander » sur sa page de vérification.',
+  'verification.approve.wait': 'Quelqu’un d’autre est en cours de vérification. Vous pourrez dire oui à cette personne quand la place sera libre.',
+  'error.placeMoved': 'Quelqu’un d’autre occupe la place maintenant : rien n’a été modifié. Regardez de qui il s’agit avant de la libérer.',
+  'error.placeFree': 'La place est déjà libre : il n’y avait rien à modifier.',
+  'verification.request.takenBack': 'Votre demande est retirée.',
+  'members.letIn.vouchLater': 'Cette personne vous a aussi demandé de vous porter garant·e d’elle. Quelqu’un d’autre est en cours de vérification : vous pourrez le faire quand la place sera libre. Sa demande reste sur votre page « Se faire vérifier ».',
 };
 
 export default fr;

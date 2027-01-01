@@ -14,6 +14,7 @@ import { useUnreadMessages } from '../../hooks/useUnreadMessages';
 import { createRoundPath } from '../../services/pilot/paths';
 import { MenuSettings, SlideOutMenu, type SlideOutMenuItem } from '../shared';
 import { useVerificationRegistry } from '../../hooks/useVerificationRegistry';
+import { answerableRequests } from '../../services/verificationRegistry';
 import { useDoorKnocks } from '../../hooks/useDoorKnocks';
 import { letInPath } from '../../utils/joinRequest';
 import { mostWaiting } from '../../utils/waitingList';
@@ -54,12 +55,10 @@ const HomepageMenu: React.FC<HomepageMenuProps> = ({ isOpen, onClose, onNavigate
   const location = useLocation();
   const hiddenCount = useAppSelector((s) => s.preferences.hidden.length);
   // Requests waiting for the user's vouch, from the shared verification
-  // snapshot (no extra read). Only verified people receive requests.
+  // snapshot (no extra read), those they can say yes to now (AppHeader's dot is the same).
   const registry = useVerificationRegistry();
   const me = registry.me?.publicKey ?? '';
-  const vouchRequests = me && registry.isVerified(me)
-    ? (registry.status?.requests ?? []).filter((r) => r.approver === me && r.status === 'pending').length
-    : 0;
+  const vouchRequests = answerableRequests(registry.status, me);
   // What the "Get verified" row counts: those requests, and for the steward one more when somebody
   // has held the one verification place for more than a day (they can free it there).
   const verificationWaiting = vouchRequests + (registry.stewardShouldLook ? 1 : 0);

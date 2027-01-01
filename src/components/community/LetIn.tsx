@@ -7,7 +7,7 @@ import { agentInRequest, knockInParams, nameInParams, requestInParams } from '..
 import styles from './LetIn.module.scss';
 import { failureText, reportError } from '../../services/errorText';
 import { useRequesterSummaries, useVerificationRegistry } from '../../hooks/useVerificationRegistry';
-import { vouch } from '../../services/verificationRegistry';
+import { mustWait, vouch } from '../../services/verificationRegistry';
 import { refreshKnocks } from '../../hooks/useDoorKnocks';
 import { useContractSync } from '../collaboration/flows/shared/useContractSync';
 import { inTap } from '../../services/ibc';
@@ -161,16 +161,24 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
     setVouchOutcome(null);
     try {
       await vouch(admitted);
-      await registry.refresh().catch(() => undefined);
       setVouchOutcome({ tone: 'success', text: t('members.letIn.vouched', 'You vouched for them. They will see it on their Get verified page.') });
     } catch (err) {
       reportError('LetIn.vouch', err);
       setVouchOutcome({ tone: 'error', text: failureText(err, t, (error) => t('members.letIn.vouchFailed', 'Your vouch was not recorded. {error}', { error })) });
     } finally {
+      // Refused because someone else has just got the place: the page then says to wait.
+      await registry.refresh().catch(() => undefined);
       setVouching(false);
     }
   };
 
+  // While someone else holds the one verification place, a vouch for anyone but them is refused.
+  const waits = (who: string) => mustWait(registry.status, who);
+  const vouchLater = (
+    <p className={styles.help}>
+      {t('members.letIn.vouchLater', 'They also asked you to vouch for them. Someone else is being verified now, so you can vouch for them once the place is free. Their request stays on your “Get verified” page.')}
+    </p>
+  );
   const offerVouch = !!admitted && (asksVouch(admitted) || vouchOutcome !== null);
 
   return (
@@ -222,15 +230,15 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
           ? t('members.letIn.ctaNamed', 'Let {name} in', { name: requesterName })
           : t('members.letIn.cta', 'Let them in')}
       </Button>
-      {agent && !already && asksVouch(agent) && (
+      {agent && !already && asksVouch(agent) && (waits(agent) ? vouchLater : (
         <p className={styles.help}>
           {t('members.letIn.alsoVouch', 'They also asked you to vouch for them. You can do that right after letting them in.')}
         </p>
-      )}
+      ))}
       {outcome && (
         <Banner tone={outcome.tone} className={styles.outcome}>{outcome.text}</Banner>
       )}
-      {offerVouch && (
+      {offerVouch && (vouchOutcome?.tone !== 'success' && !vouching && waits(admitted) ? <div className={styles.vouch} role="status">{vouchLater}</div> : (
         <div className={styles.vouch}>
           <h3 className={styles.title}>
             {admittedName
@@ -249,7 +257,7 @@ const LetIn: React.FC<LetInProps> = ({ communityId, members }) => {
             <Banner tone={vouchOutcome.tone} className={styles.outcome}>{vouchOutcome.text}</Banner>
           )}
         </div>
-      )}
+      ))}
       {(open.length > 0 || takenBack) && (
         <div className={styles.vouch}>
           <h3 className={styles.title}>{t('members.invites.title', 'Your open invitations')}</h3>

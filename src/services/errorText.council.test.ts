@@ -67,6 +67,28 @@ test('other words about time are not the clock', () => {
   for (const err of [new Error('timed out'), new Error('The proposal has expired'), new Error('query already used'), new Error('Please sign in again.'), null]) assert.equal(isWrongTime(err), false, String(err));
 });
 
+test('what the verified list refuses has a sentence of its own, never "reload the page"', () => {
+  const says: [string, string, RegExp][] = [
+    ['You have asked as many people as you can', 'askLimit', /50 people.*Take back/],
+    ['No founder is named yet', 'noFounder', /has not named/],
+    ['Only the named founder can start verification', 'notFounder', /named can start/],
+    ['Verification has not started', 'notStarted', /Nobody is verified/],
+    ['Verification has already started', 'alreadyStarted', /already been started.*not started a second time/],
+    ['Someone else is being verified right now', 'placeTaken', /Someone else is being verified/],
+    ['Someone else holds the place now', 'placeMoved', /Someone else holds the place now, so nothing was changed/],
+    ['Nobody holds the place now', 'placeFree', /already free/],
+    ['Too long', 'tooLong', /longer than/],
+  ];
+  for (const [words, kind, sentence] of says) {
+    for (const err of [new Error(words), coded(words, 'refused'), new Error(`execution reverted: ${words}`)]) {
+      assert.equal(errorKind(err), kind);
+      assert.match(errorText(err, english), sentence);
+      assert.doesNotMatch(errorText(err, english), /Reload|did not go through/);
+    }
+  }
+  assert.equal(errorKind(coded('A label is too long', 'refused')), 'refused');
+});
+
 test('an answer that stopped on its way is the person\'s connection: unreachable, so the session stays, also as stored text', () => {
   const stopped = coded('The list of contracts stopped arriving: slow line, timed out', 'slow-line');
   for (const err of [stopped, `unreachable: ${String(stopped)}`]) {
