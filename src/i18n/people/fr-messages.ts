@@ -64,7 +64,7 @@ const fr: Dictionary = {
   'people.messages.notSent': 'Pas encore envoyé. Le serveur est injoignable. Le message reste sur ce téléphone et partira quand Gloki sera ouvert et que le serveur sera de retour.',
   'people.messages.notTold': '{name} ne saura pas si vous l’avez lu.',
   'people.messages.offLocked': 'Les messages sont chiffrés sur votre téléphone avant d’être envoyés. Les serveurs qui les conservent ne peuvent pas les ouvrir. Ils voient qui écrit à qui, quand, et à peu près la longueur de chaque message.',
-  'people.messages.offNew': 'Le chiffrement vient de Matrix, et des experts extérieurs en ont vérifié une version antérieure en 2022. La façon dont Gloki l’utilise est nouvelle, et aucun expert extérieur ne l’a encore vérifiée. N’envoyez rien qui pourrait mettre quelqu’un en danger.',
+  'people.messages.offNew': 'Le chiffrement vient de Matrix. N’envoyez rien qui pourrait mettre quelqu’un en danger.',
   'people.messages.offTitle': 'Les messages sont désactivés.',
   'people.messages.offWho': 'Les personnes qui partagent avec vous une communauté réservée aux membres peuvent vous envoyer une seule demande. Vous choisissez d’y répondre ou non.',
   'people.messages.oneMessage': 'Vous pouvez envoyer un seul message, de 500 caractères au plus. Vous pourrez écrire davantage si {name} accepte.',

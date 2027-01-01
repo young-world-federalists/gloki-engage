@@ -30,11 +30,11 @@ const PILOT_CARD =
 // The main site and the staging site (docs/STAGING_AND_MAIN.md) show communities, issues and votes,
 // so the beta's words are not true of them either. Staging also asks search engines to leave it out.
 const MAIN_DESCRIPTION =
-  'Gloki is the app of the Global Democracy Initiative, a project of Young World Federalists. Communities raise issues, weigh solutions and vote. An early version. Not audited.';
+  'Gloki is the app of the Global Democracy Initiative, a project of Young World Federalists. Communities raise issues, weigh solutions and vote. An early version.';
 const MAIN_CARD =
-  'Communities raise issues, weigh solutions and vote. An early version, not audited.';
+  'Communities raise issues, weigh solutions and vote. An early version.';
 const STAGING_CARD =
-  'The Gloki test site, where new parts are tried before they reach the main site. Not yet audited.';
+  'The Gloki test site, where new parts are tried before they reach the main site.';
 
 interface Preview {
   description: string;
@@ -65,7 +65,7 @@ const MAIN_PAGES: SitePage[] = [
   {
     path: 'identity/join',
     title: 'You are invited to a community on Gloki',
-    description: 'Open the link to make your account and join. Gloki is an early version, not audited.',
+    description: 'Open the link to make your account and join. Gloki is an early version.',
   },
   {
     // A verified person sends this link to someone who wants their vouch (src/utils/vouchRequest.ts).
@@ -79,8 +79,8 @@ const MAIN_PAGES: SitePage[] = [
 MAIN_PAGES.push(
   { ...MAIN_PAGES[0], path: 'j' },
   { ...MAIN_PAGES[1], path: 'v' },
-  { path: 'i', title: 'An issue on Gloki', description: 'Open the link to see it in Gloki. Gloki is an early version, not audited.' },
-  { path: 'r', title: 'A result on Gloki', description: 'Open the link to see who could vote, who did, and the result. Gloki is an early version, not audited.' },
+  { path: 'i', title: 'An issue on Gloki', description: 'Open the link to see it in Gloki. Gloki is an early version.' },
+  { path: 'r', title: 'A result on Gloki', description: 'Open the link to see who could vote, who did, and the result. Gloki is an early version.' },
 );
 const PILOT_TITLE = 'Gloki pilot round';
 const PILOT_PAGES: SitePage[] = [
@@ -94,7 +94,7 @@ const PILOT_PAGES: SitePage[] = [
 
 const MAIN_IMAGE = {
   image: 'og-main.png',
-  imageAlt: 'Raise an issue. Decide it together. Gloki, from the Global Democracy Initiative. Early version, not audited.',
+  imageAlt: 'Raise an issue. Decide it together. Gloki, from the Global Democracy Initiative. Early version.',
 };
 const PILOT_IMAGE = {
   image: 'og-pilot.png',

@@ -199,7 +199,7 @@ const MandateDocument: React.FC<MandateDocumentProps> = ({ data, issueId, commun
           <p>{t('mandate.verification.body', VERIFICATION_STATEMENT)}</p>
         </InfoDisclosure>
         <p className={styles.votedNote}>
-          {t('council.a.earlyNote', 'Gloki is the app. The Global Democracy Initiative is the volunteer team that makes it, a project of Young World Federalists. This is an early version. The software has not been audited.')}{' '}
+          {t('council.a.earlyNote', 'Gloki is the app. The Global Democracy Initiative is the volunteer team that makes it, a project of Young World Federalists. This is an early version.')}{' '}
           <a href="https://globaldemocracyinitiative.org" target="_blank" rel="noopener noreferrer">globaldemocracyinitiative.org</a>
         </p>
       </div>

@@ -282,7 +282,7 @@ function result(input: Extract<ShareInput, { kind: 'result' }>, { t, tn }: Trans
   const turnout = input.counted
     ? `${voted} ${t('council.v.shareCounted', 'Ballots counted: {counted} of {cast}.', { counted: input.counted.n, cast: input.counted.of })}`
     : voted;
-  const plainNote = t('council.d.result.note', 'Not audited, not binding.');
+  const plainNote = t('council.d.result.note', 'Not binding.');
   let parts: string[];
   if (input.membersOnly) {
     parts = [
@@ -296,8 +296,8 @@ function result(input: Extract<ShareInput, { kind: 'result' }>, { t, tn }: Trans
     if (input.outcome === 'winner') {
       if (input.winner.trim()) parts.push(t('council.d.result.winner', 'Most hearts: “{winner}”.', { winner: quoted(input.winner) }));
       parts.push(turnout, input.secret
-        ? t('council.d.result.noteSecret', 'Secret vote, not audited, not binding.')
-        : t('council.d.result.noteOpen', 'Open vote, not audited, not binding.'));
+        ? t('council.d.result.noteSecret', 'Secret vote, not binding.')
+        : t('council.d.result.noteOpen', 'Open vote, not binding.'));
     } else {
       parts.push(t('council.d.result.noWinner', 'No solution won.'), turnout, plainNote);
     }

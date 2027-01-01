@@ -21,9 +21,9 @@ const fr: Dictionary = {
   'council.d.result.turnout.other': "{n} personnes ont voté, sur {v} qui pouvaient voter.",
   'council.d.result.people.one': "{n} personne a voté.",
   'council.d.result.people.other': "{n} personnes ont voté.",
-  'council.d.result.noteOpen': "Vote ouvert, non audité, non contraignant.",
-  'council.d.result.noteSecret': "Vote secret, non audité, non contraignant.",
-  'council.d.result.note': "Non audité, non contraignant.",
+  'council.d.result.noteOpen': "Vote ouvert, non contraignant.",
+  'council.d.result.noteSecret': "Vote secret, non contraignant.",
+  'council.d.result.note': "Non contraignant.",
   'council.d.result.finished': "{community} a terminé un vote sur Gloki.",
   'council.d.result.membersRead': "Les membres peuvent lire le résultat ici :",
 };

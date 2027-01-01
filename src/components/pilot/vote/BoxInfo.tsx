@@ -9,7 +9,7 @@ const BoxInfo: React.FC = () => {
     <WhatIs question={t('pilot.vote.boxes.question', 'What are the ballot boxes and the public ledger?')}>
       <p>{boxText(t)}</p>
       <p>{t('pilot.vote.boxes.ledger', 'The boxes put the ballots on the public ledger, the round’s public record of ballots. Anyone can read it and, after voting closes, count the ballots there again.')}</p>
-      <p>{ballotCheckText(t)}</p>
+      {ballotCheckText(t) && <p>{ballotCheckText(t)}</p>}
     </WhatIs>
   );
 };
