@@ -3272,6 +3272,13 @@ New strings, French and Swahili:
 | `council.v.listClosed` | Voting has closed. Open it to see if the result is out. | Le vote est terminé. Ouvrez ce sujet pour voir si le résultat est disponible. | Upigaji kura umefungwa. Fungua suala hili uone kama matokeo yametoka. |
 | `council.v.listClosedLine` | Open it to see if the result is out. | Ouvrez ce sujet pour voir si le résultat est disponible. | Fungua suala hili uone kama matokeo yametoka. |
 
+## "What Gloki keeps": the invitation's link in the browser's history (2026-12-31)
+
+| Key | English | French | Swahili |
+|---|---|---|---|
+| `council.c.keeps.browserMore` (sentence before the last added) | A random number, changed at each sign-out, keeps the Back button from opening an earlier invitation again. | Un nombre au hasard, changé à chaque déconnexion, empêche le bouton Retour de rouvrir une ancienne invitation. | Nambari ya nasibu, inayobadilishwa kila mtu anapotoka kwenye akaunti, huzuia kitufe cha Rudi kufungua tena mwaliko wa zamani. |
+| `council.c.keeps.browserMore` (last sentence added) | The invitation’s link can stay in your browser’s own history, which Gloki cannot clear. | Le lien de l’invitation peut rester dans l’historique de votre navigateur, que Gloki ne peut pas effacer. | Kiungo cha mwaliko kinaweza kubaki kwenye historia ya kivinjari chako, ambayo Gloki haiwezi kuifuta. |
+
 ## A community that does not open, and the way in for a person who is not a member (2026-12-31)
 
 One sentence ("It may still be loading, or the link may be wrong") served every reason a community's page did

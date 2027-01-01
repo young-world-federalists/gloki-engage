@@ -83,8 +83,15 @@ let app: IbcApp | null = null;
 let sessionAgent: string | null = null;
 /** Counts signIn, resume and endSession, so that a slow resume never starts a session that is no longer wanted. */
 let sessionTurn = 0;
-let held: Map<string, ContractSummary> | null = null;
-let heldLoading: Promise<Map<string, ContractSummary>> | null = null;
+/** What the node lists: the contracts by id, and the rows still without one (`listed`). */
+interface Holdings {
+  found: Map<string, ContractSummary>;
+  unfinished: ContractSummary[];
+  /** When the list came. */
+  at: number;
+}
+let held: Holdings | null = null;
+let heldLoading: Promise<Holdings> | null = null;
 
 const eventListeners = new Set<(event: IbcEvent) => void>();
 let detach: (() => void) | null = null;
@@ -670,9 +677,18 @@ export async function signOut(): Promise<void> {
 
 // ─── Contracts the user holds ───────────────────────────────────────────────
 
-/** The user's contracts on their node (as a partner or a guest). */
-export async function myContracts(refresh = false): Promise<ContractSummary[]> {
-  return [...(await holdings(refresh)).values()];
+/**
+ * The user's contracts on their node (as a partner or a guest). `orMake`: the name of the Solidity
+ * contract the caller makes a new one of when the list has none. While the node lists one of those
+ * without its id, "has none" is not known, and this throws as a node that did not answer: a second
+ * profile or door is worse than trying again. Rows of other contracts stop nobody.
+ */
+export async function myContracts(refresh = false, orMake?: string): Promise<ContractSummary[]> {
+  const { found, unfinished } = await holdings(refresh);
+  if (orMake && unfinished.some((c) => (c.contract ? c.contract.split(':').pop() === orMake : !!c.name))) {
+    throw coded('Your node is still creating this contract', 'unreachable');
+  }
+  return [...found.values()];
 }
 
 /**
@@ -741,15 +757,40 @@ async function contractsAsTheyArrive(ibc: Ibc): Promise<ContractSummary[]> {
   }
 }
 
-async function holdings(refresh = false): Promise<Map<string, ContractSummary>> {
-  if (held && !refresh) return held;
+/** How often, and how far apart, the list is asked for again while the node is still creating a contract in it. */
+const UNFINISHED_LOOKS = 5;
+const UNFINISHED_LOOK_MS = 400;
+/** How long a list with a contract still unfinished after that is used, so that not every read waits for the looks. */
+const UNFINISHED_KEPT_MS = 10_000;
+
+/**
+ * The node's list. While it creates a contract (a join, a deploy), the node can list it for a moment
+ * without its id (ibc-go execution/queries.go `summarize`: only the fields written so far). Nothing can
+ * be done with such a row, and code that reads its id throws, so the list is asked for again until
+ * every row has one. The rows that stay without come apart, as `unfinished`.
+ */
+async function listed(): Promise<Holdings> {
+  const a = connected();
+  for (let look = 1; ; look++) {
+    const all = await signedNow(contractsAsTheyArrive(a.ibc!));
+    const hasId = (c: ContractSummary) => typeof c.id === 'string' && c.id !== '';
+    const unfinished = all.filter((c) => !hasId(c));
+    if (unfinished.length === 0 || look === UNFINISHED_LOOKS) {
+      return { found: new Map(all.filter(hasId).map((c) => [c.id, c])), unfinished, at: Date.now() };
+    }
+    await new Promise((resolve) => setTimeout(resolve, UNFINISHED_LOOK_MS));
+    stillActing(a);
+  }
+}
+
+async function holdings(refresh = false): Promise<Holdings> {
+  if (held && !refresh && (held.unfinished.length === 0 || Date.now() - held.at < UNFINISHED_KEPT_MS)) return held;
   if (!heldLoading) {
     // A list asked for before the session changed is not kept for the next one.
-    const loading: Promise<Map<string, ContractSummary>> = signedNow(contractsAsTheyArrive(connected().ibc!))
+    const loading: Promise<Holdings> = listed()
       .then((list) => {
-        const found = new Map(list.map((c) => [c.id, c]));
-        if (heldLoading === loading) held = found;
-        return found;
+        if (heldLoading === loading) held = list;
+        return list;
       })
       .finally(() => {
         if (heldLoading === loading) heldLoading = null;
@@ -760,7 +801,7 @@ async function holdings(refresh = false): Promise<Map<string, ContractSummary>> 
 }
 
 async function holds(contract: string): Promise<boolean> {
-  return (await holdings()).has(contract);
+  return (await holdings()).found.has(contract);
 }
 
 /**

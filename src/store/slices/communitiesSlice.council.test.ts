@@ -37,7 +37,7 @@ const slice = await loadStubbed<typeof import('./communitiesSlice.ts')>('./commu
     read, publicRead: never, write: never, deploy: never, join: never, leave: never, currentAgent: () => AUTHOR, writesSeen: () => 0,
     myContracts: async () => [],
   },
-  '/contractSources': { COMMUNITY: {}, COMMUNITY_BEFORE: {}, INITIATIVE: {} },
+  '/contractSources': { DIGITAL_AGENT: {}, COMMUNITY: {}, COMMUNITY_BEFORE: {}, INITIATIVE: {} },
   '/onWrite': { afterIssueWrite: never },
   '/pointers': { rememberPerson: never },
   '/digitalAgentContract': { readDigitalAgentProfile: never, findDigitalAgentContract: never },

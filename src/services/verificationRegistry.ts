@@ -343,7 +343,7 @@ export async function becomeFounder(me: RegistryIdentity): Promise<void> {
   // registering, is reused, but only one of today's source: a list this
   // person founded under earlier settings has other reads and rules.
   const file = Object.keys(VERIFICATION.source)[0];
-  const lists = (await myContracts(true)).filter((c) => c.name === VERIFICATION_CONTRACT_NAME && c.role === 'partner');
+  const lists = (await myContracts(true, VERIFICATION.contractName)).filter((c) => c.name === VERIFICATION_CONTRACT_NAME && c.role === 'partner');
   const deployed = lists.find((c) => c.source?.[file] === VERIFICATION.source[file]);
   // An earlier list answered anyone. It cannot be changed, but this person's
   // node can stop showing it to visitors, where it does that without asking.

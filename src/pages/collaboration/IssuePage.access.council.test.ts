@@ -57,7 +57,7 @@ const { issueAccess } = await loadStubbed<typeof import('./IssuePage.access.ts')
     read, publicRead, write: never, deploy: never, join: never, leave: never, currentAgent: () => ME, writesSeen: () => 0,
     myContracts: async () => answers.mine(),
   },
-  '/contractSources': { COMMUNITY: {}, COMMUNITY_BEFORE: {}, INITIATIVE: {} },
+  '/contractSources': { DIGITAL_AGENT: {}, COMMUNITY: {}, COMMUNITY_BEFORE: {}, INITIATIVE: {} },
   '/onWrite': { afterIssueWrite: never },
   '/secretBallot': {
     SECRET_BALLOT_PROPERTY: 's', SECRET_VOTE_NOT_COUNTED: 'x', issueBallotLink: never, issuePoll: never, myBallot: never, myChoices: never,
