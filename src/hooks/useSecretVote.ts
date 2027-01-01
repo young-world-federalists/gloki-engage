@@ -15,6 +15,8 @@ import {
   myBallot,
   ownReading,
   readPapers,
+  ballotsLost as askBallotsLost,
+  boxesAway as askBoxesAway,
   boxesGettingReady,
   boxesNotReady,
   checkWithBoxes,
@@ -143,6 +145,18 @@ export interface SecretVote {
   gettingReady: boolean;
   /** Whether the people who may vote are known (`view.crowd` is counted against them), and how to read them again. */
   voters: Pick<Voters, 'status' | 'retry'>;
+  /**
+   * The ballot boxes that did not answer when the page last looked, while the vote is open (boxesAway):
+   * a ballot one of them has to pass on or open waits until it is back, and is lost if it is not back
+   * before the close. Looked at on a timer, the same for every member. Empty when all answered; null
+   * until the page has heard from them, and kept as it was while this device reaches no box at all.
+   */
+  boxesAway: string[] | null;
+  /**
+   * Once voting has closed: at least how many ballots the boxes took and could not hand in (ballotsLost),
+   * or null when no box says. Asked once per closed poll and count of ballots cast, by every reader alike.
+   */
+  ballotsLost: number | null;
 }
 
 /** What the page knows of a vote that is, or is about to be, secret, from its own reading of the issue. */
@@ -347,6 +361,52 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
   const waitingFor = answer?.boxes ?? NONE;
   const gettingReady = answer?.soon ?? false;
 
+  // While the vote is open, every page that shows it looks at the boxes once a minute, voter or not:
+  // a member whose ballot waits for a box that is away is told at once, not minutes before the close.
+  const watchBoxes = offered && reading?.phase === 'open' ? `${reading.link.contract} ${reading.link.poll}` : '';
+  const [away, setAway] = useState<{ vote: string; boxes: string[] } | null>(null);
+  useEffect(() => {
+    if (!watchBoxes) return undefined;
+    let stopped = false;
+    const hidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+    const look = () => {
+      if (hidden()) return;
+      askBoxesAway().then(
+        // Null (no box answered this device): keep what the page last knew rather than call every box away.
+        (boxes) => { if (!stopped && boxes) setAway((was) => (was && was.vote === watchBoxes && was.boxes.join() === boxes.join() ? was : { vote: watchBoxes, boxes })); },
+        () => undefined,
+      );
+    };
+    look();
+    const timer = window.setInterval(look, BOXES_AGAIN_MS);
+    // A page that comes back into view looks at once, rather than at the next minute.
+    const shown = () => { if (!hidden()) look(); };
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') document.addEventListener('visibilitychange', shown);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') document.removeEventListener('visibilitychange', shown);
+    };
+  }, [watchBoxes]);
+  const boxesAwayNow = !watchBoxes ? NONE : away && away.vote === watchBoxes ? away.boxes : null;
+
+  // Once voting has closed, every page that shows the vote asks the boxes how many voters they carried a
+  // ballot for, voter or not, and says when ballots they took are missing from the count.
+  const lostKey = offered && reading && reading.phase !== 'open' ? `${reading.link.contract} ${reading.link.poll} ${reading.poll.cast}` : '';
+  const [lost, setLost] = useState<{ key: string; n: number | null } | null>(null);
+  useEffect(() => {
+    if (!lostKey || !reading) return undefined;
+    let stopped = false;
+    askBallotsLost(reading.link, reading.poll.cast).then(
+      (n) => { if (!stopped) setLost({ key: lostKey, n }); },
+      () => undefined,
+    );
+    return () => { stopped = true; };
+    // Asked once per closed poll and count of ballots cast; `reading` changes with every look at the issue.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lostKey]);
+  const ballotsLostNow = lost && lost.key === lostKey ? lost.n : null;
+
   // The crowd is counted against the community's own member list.
   const voting = active && status === 'on';
   // Asked again while the list is missing: without it the page cannot count
@@ -369,7 +429,7 @@ export function useSecretVote(initiativeId: string | undefined, communityId?: st
     return { ...reading, crowd, peersNeeded: Math.max(reading.poll.minRoll, MIN_VOTERS) };
   }, [active, reading, voters]);
 
-  return { status: active ? status : 'off', offered, view, noLinkAt: (status === 'off' && current?.noLinkAt) || null, refresh, reread, rereadPapers, boxesReady, waitingFor, gettingReady, voters: { status: votersStatus, retry: retryVoters } };
+  return { status: active ? status : 'off', offered, view, noLinkAt: (status === 'off' && current?.noLinkAt) || null, refresh, reread, rereadPapers, boxesReady, waitingFor, gettingReady, voters: { status: votersStatus, retry: retryVoters }, boxesAway: boxesAwayNow, ballotsLost: ballotsLostNow };
 }
 
 /**

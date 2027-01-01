@@ -18,15 +18,15 @@ const EN = translator({});
 const KEY = 'ab'.repeat(32);
 
 test('a link with a key says who invites, that it is for one person, and for how long', () => {
-  assert.equal(inviteWords(EN, { name: 'Kibera Youth', by: 'Amina', key: KEY }, 7),
-    'Amina invites you to Kibera Youth on Gloki. Open the link and press Join. The link is for you alone and works for 7 days.');
-  assert.equal(inviteWords(EN, { name: 'Kibera Youth', by: '', key: KEY }, 7),
-    'You are invited to Kibera Youth on Gloki. Open the link and press Join. The link is for you alone and works for 7 days.');
-  assert.equal(inviteWords(EN, { name: '', by: 'Amina', key: KEY }, 7),
-    'Amina invites you to a community on Gloki. Open the link and press Join. The link is for you alone and works for 7 days.');
+  assert.equal(inviteWords(EN, { name: 'Kibera Youth', by: 'Amina', key: KEY }, 6),
+    'Amina invites you to Kibera Youth on Gloki. Open the link and press Join. The link is for you alone and works for 6 hours.');
+  assert.equal(inviteWords(EN, { name: 'Kibera Youth', by: '', key: KEY }, 6),
+    'You are invited to Kibera Youth on Gloki. Open the link and press Join. The link is for you alone and works for 6 hours.');
+  assert.equal(inviteWords(EN, { name: '', by: 'Amina', key: KEY }, 6),
+    'Amina invites you to a community on Gloki. Open the link and press Join. The link is for you alone and works for 6 hours.');
 });
 
-test('a link without a key promises nothing about one person or days', () => {
+test('a link without a key promises nothing about one person or hours', () => {
   assert.equal(inviteWords(EN, { name: 'Kibera Youth', by: 'Amina', key: '' }, 7), 'Join Kibera Youth on Gloki. Open this link and press Join:');
   assert.equal(inviteWords(EN, { name: '', by: '', key: '' }, 7), 'Join my community on Gloki. Open this link and press Join:');
 });
@@ -36,10 +36,10 @@ test('the words are one line, whole in every language, and never hold the key', 
     for (const name of ['Kibera Youth', '']) {
       for (const by of ['Amina', '']) {
         for (const key of [KEY, '']) {
-          const words = inviteWords(t, { name, by, key }, 7);
+          const words = inviteWords(t, { name, by, key }, 6);
           assert.equal(/[\n{}]/.test(words), false, words);
           assert.equal(words.includes(KEY), false, words);
-          if (key) assert.ok(words.includes('7'), words);
+          if (key) assert.ok(words.includes('6'), words);
         }
       }
     }

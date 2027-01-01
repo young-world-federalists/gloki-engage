@@ -17,7 +17,7 @@ const fr: Dictionary = {
   'people.keeps.code': 'Sur un nouveau téléphone ou navigateur, vos anciens messages ne reviennent qu’à partir d’une copie que vous avez choisi de garder, et seulement avec votre code de messages.',
   'people.keeps.block': 'Un blocage vous cache une personne. Il ne vous cache pas à elle et n’enlève pas ce qu’elle a envoyé.',
   'people.keeps.copy': 'Rien ne peut être effacé des registres d’un serveur, et la personne à qui vous écrivez peut copier ce que vous envoyez.',
-  'people.keeps.unchecked': 'Le code de chiffrement des messages vient de Matrix. Aucun expert extérieur n’a encore vérifié la façon dont Gloki l’utilise, et vous devez aussi faire confiance à votre téléphone, à votre propre serveur et à ce site.',
+  'people.keeps.unchecked': 'Le code de chiffrement des messages vient de Matrix. Vous devez faire confiance à votre téléphone, à votre propre serveur et à ce site.',
   'people.person.title': 'Page publique',
   'people.person.unknownTitle': 'Gloki ne trouve pas cette personne',
   'people.person.unknownBody': 'Ouvrez sa page à partir de son nom dans une communauté ou une conversation.',
@@ -55,7 +55,7 @@ const fr: Dictionary = {
   'people.home.messages.other': '{n} nouveaux messages',
   'people.keeps.opens': 'Le serveur qui garde une conversation peut voir quand vous ouvrez Gloki et quand vous ouvrez cette conversation.',
   'people.keeps.backup': 'Une copie chiffrée de vos messages, si vous avez choisi d’en garder une.',
-  'people.about.notYet': 'Pas encore fait : à part les mots des messages, ce que vous enregistrez n’est pas chiffré, donc quiconque fait fonctionner votre nœud peut le lire. Une clé d’accès perdue ne peut pas être récupérée. Le logiciel n’a pas eu d’audit de sécurité.',
+  'people.about.notYet': 'À part les mots des messages, ce que vous enregistrez n’est pas chiffré, donc quiconque fait fonctionner votre nœud peut le lire. Une clé d’accès perdue ne peut pas être récupérée.',
 };
 
 export default fr;

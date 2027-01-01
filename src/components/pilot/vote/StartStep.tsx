@@ -46,8 +46,7 @@ const StartStep: React.FC<StartStepProps> = ({ drafts, decides, closesAt, absent
             {t('pilot.vote.start.secret', 'No name is attached to a ballot. Ballots stay sealed until voting closes, {when}. After that, anyone can check the count.', { when: whenText(closesAt, locale) })}
             <span className={styles.aside}>
               {t('pilot.vote.start.together', 'Your two ballots travel together, so someone who studies the public ledger may be able to tell that one person sent both.')}{' '}
-              {t('pilot.vote.start.seen', 'The people who run the ballot boxes can see that you voted, and when.')}{' '}
-              {ballotCheckText(t)}
+              {t('pilot.vote.start.seen', 'The people who run the ballot boxes can see that you voted, and when.')}{ballotCheckText(t) && ` ${ballotCheckText(t)}`}
             </span>
           </span>
         </li>

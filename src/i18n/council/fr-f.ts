@@ -34,7 +34,7 @@ const fr: Dictionary = {
   'council.f.invite.personal': "{by} vous invite à « {title} », un tour sur Gloki. Ouvrez le lien sur le téléphone avec lequel vous voterez. Il n’est que pour vous. Rejoignez le tour avant cette date : {until}.",
   'council.f.invite.personalUnnamed': "Voici une invitation à « {title} », un tour sur Gloki. Ouvrez le lien sur le téléphone avec lequel vous voterez. Il n’est que pour vous. Rejoignez le tour avant cette date : {until}.",
   'council.f.invite.oneTitle': "Un lien pour une seule personne",
-  'council.f.invite.oneWhat': "Pour une seule personne. Il fonctionne une fois, pendant {days} jours. Faites-en un nouveau pour chaque personne. Envoyez-le en privé : il fait entrer la personne qui l’ouvre, une seule fois.",
+  'council.f.invite.oneWhat': "Pour une seule personne. Il fonctionne une fois, pendant {hours} heures. Faites-en un nouveau pour chaque personne. Envoyez-le en privé : il fait entrer la personne qui l’ouvre, une seule fois.",
   'council.f.invite.oneLabel': "Message avec un lien pour une seule personne",
   'council.f.invite.oneMake': "Créer un lien pour une seule personne",
   'council.f.invite.oneMore': "Créer un lien pour une autre personne",

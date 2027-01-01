@@ -37,15 +37,15 @@ const say = (over: Partial<Result>) => shareMessage({ ...RESULT, ...over }, EN);
 
 test('an open community: title, winner, turnout, then the link alone', () => {
   assert.equal(say({}),
-    `Kibera Youth voted on “Water points break down every dry season”. Most hearts: “Train two people per pump”. 5 of 8 who could vote voted. Open vote, not audited, not binding.\n${LINK}`);
+    `Kibera Youth voted on “Water points break down every dry season”. Most hearts: “Train two people per pump”. 5 of 8 who could vote voted. Open vote, not binding.\n${LINK}`);
   assert.equal(say({ secret: true }),
-    `Kibera Youth voted on “Water points break down every dry season”. Most hearts: “Train two people per pump”. 5 of 8 who could vote voted. Secret vote, not audited, not binding.\n${LINK}`);
+    `Kibera Youth voted on “Water points break down every dry season”. Most hearts: “Train two people per pump”. 5 of 8 who could vote voted. Secret vote, not binding.\n${LINK}`);
 });
 
 test('an open community, no winner', () => {
   for (const outcome of ['tied', 'empty', 'none'] as const) {
     assert.equal(say({ outcome, winner: '' }),
-      `Kibera Youth voted on “Water points break down every dry season”. No solution won. 5 of 8 who could vote voted. Not audited, not binding.\n${LINK}`);
+      `Kibera Youth voted on “Water points break down every dry season”. No solution won. 5 of 8 who could vote voted. Not binding.\n${LINK}`);
   }
 });
 
@@ -61,7 +61,7 @@ test('a winner whose words were not read is not quoted as nothing', () => {
 
 test('members-only: neither the title nor the winner, in any language or outcome', () => {
   assert.equal(say({ membersOnly: true }),
-    `Kibera Youth finished a vote on Gloki. 5 of 8 who could vote voted. Not audited, not binding. Members can read the result here:\n${LINK}`);
+    `Kibera Youth finished a vote on Gloki. 5 of 8 who could vote voted. Not binding. Members can read the result here:\n${LINK}`);
   for (const [locale, tr] of ALL) {
     for (const outcome of ['winner', 'tied', 'empty', 'none'] as const) {
       for (const eligible of [8, null]) {

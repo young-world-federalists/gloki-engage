@@ -31,7 +31,7 @@ const fr: Dictionary = {
   'council.a.boxMandateHeading': "Les votants ont choisi une solution",
   'council.a.howHeading': "Comment le vote s'est passé",
   'council.a.readRecord': "Lire comment le vote s'est passé",
-  'council.a.earlyNote': "Gloki est l'application. La Global Democracy Initiative est l'équipe de bénévoles qui la fait, un projet des Young World Federalists. C'est une version précoce. Le logiciel n'a pas été audité.",
+  'council.a.earlyNote': "Gloki est l'application. La Global Democracy Initiative est l'équipe de bénévoles qui la fait, un projet des Young World Federalists. C'est une version précoce.",
   'council.a.votedMembers.one': "Votants dans {community} : {n} sur {v} membre qui pouvait voter.",
   'council.a.votedMembers.other': "Votants dans {community} : {n} sur les {v} membres qui pouvaient voter.",
   'council.a.votedVerified.one': "Votants dans {community} : {n} sur {v} membre vérifié qui pouvait voter.",
@@ -52,7 +52,6 @@ const fr: Dictionary = {
   'council.a.reachRecent.other': "{k} des personnes qui pouvaient voter ont rejoint la communauté dans les 7 jours avant le début du vote.",
   'council.a.reachRecentListed.one': "{k} des {m} personnes qui étaient membres au début du vote avait rejoint la communauté dans les 7 jours précédents.",
   'council.a.reachRecentListed.other': "{k} des {m} personnes qui étaient membres au début du vote avaient rejoint la communauté dans les 7 jours précédents.",
-  'council.a.reachAudit': "Non audité : personne hors du projet n'a contrôlé ce logiciel.",
   'council.a.reachBinding': "Non contraignant : il parle pour les personnes qui ont voté.",
   // How to quote it.
   'council.a.quote.line': "Pour citer ce résultat : {facts}. {link}",
@@ -61,7 +60,7 @@ const fr: Dictionary = {
   'council.a.quote.secret': "vote secret",
   'council.a.quote.voted': "votants : {n}",
   'council.a.quote.votedOf': "votants : {n} sur {v}",
-  'council.a.quote.limits': "non audité, non contraignant",
+  'council.a.quote.limits': "non contraignant",
   'council.a.joinedOlder': "Vous pouvez maintenant lire et écrire ici. Pour voter sur les sujets lancés ici avant cette date : {date}, vous devez aussi être vérifié·e : des personnes qui vous connaissent se portent garantes de vous.",
 };
 

@@ -20,6 +20,7 @@ const sw: Dictionary = {
   'pathway.box.voteYouVoted': "Umepiga kura.",
   'pathway.box.voteYouVotedResults': "Umepiga kura. Tazama matokeo hadi sasa.",
   'pathway.box.voteYouVotedSecret': "Umepiga kura. Matokeo baada ya {date}.",
+  'pathway.box.voteBallotWaiting': "Kura yako bado haijaingia. Tazama sababu kwenye karatasi ya kura.",
   'pathway.box.mandateYou': "Unaweza kusema kwamba unakubaliana na matokeo. Hilo halitumii pointi zako.",
   'pathway.box.join': "Ili kushiriki, jiunge na {community}.",
   'pathway.box.organisation': "Mashirika yanaweza kusoma, lakini watu pekee ndio wanaoshiriki. Kila mtu ana sauti sawa.",

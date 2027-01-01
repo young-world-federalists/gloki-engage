@@ -83,8 +83,9 @@ const KeepsPage: React.FC = () => {
         // Asked to join: `gloki.askedToJoin` and `gloki.knockedToJoin` (person, community, the inviter's door) in
         // utils/inviteMessage.ts, taken off the list by `noteAskedToJoin` when the join is through; signing out leaves them.
         // The invitation, its key included: `rememberInvite` in utils/inviteMessage.ts; `forgetInvite` runs when the
-        // person joins and in `logout` (contexts/AuthContext.tsx).
-        t('council.c.keeps.browserMore', 'This browser also keeps the communities you starred, hid or asked to join, the addresses of the nodes you signed in on, and an invitation you opened and have not used yet. Signing out removes the invitation, not the rest.'),
+        // person joins and in `logout` (contexts/AuthContext.tsx). Its address in the tab's history: utils/inviteHistory.ts,
+        // which `logout` tells; the random number is `gloki.lastSignOut` there. The browser's own list of visited pages is out of any site's reach.
+        t('council.c.keeps.browserMore', 'This browser also keeps the communities you starred, hid or asked to join, the addresses of the nodes you signed in on, and an invitation you opened and have not used yet. Signing out removes the invitation, not the rest. A random number, changed at each sign-out, keeps the Back button from opening an earlier invitation again. The invitation’s link can stay in your browser’s own history, which Gloki cannot clear.'),
         // `register` and `wipe` in services/push/device.ts; the 60 days are tools/push-relay's.
         ...(push ? [t('council.j.keeps.stored', "If you turn notifications on: a notification server keeps this device's notification address and which of your communities it listens for, until you turn them off or for 60 days. This browser then also keeps the names of your communities and their issues, for the notices.")] : []),
         // services/messages/store.ts (IndexedDB `gloki-messages`); signing out leaves it, `forgetHere`
@@ -173,8 +174,8 @@ const KeepsPage: React.FC = () => {
         push
           ? t('council.j.keeps.noMail', 'It sends you no email. It sends notifications only if you turn them on.')
           : t('council.c.keeps.noMail', 'It sends you no email and no notification.'),
-        // docs/MESSAGES.md, the limits; services/crypto/README.md: not reviewed.
-        ...when(messages, t('people.keeps.unchecked', 'The encryption code for messages comes from Matrix. No outside expert has checked how Gloki uses it yet, and you also have to trust your phone, your own server and this website.')),
+        // docs/MESSAGES.md, the limits.
+        ...when(messages, t('people.keeps.unchecked', 'The encryption code for messages comes from Matrix. You have to trust your phone, your own server and this website.')),
       ],
     },
   ];
@@ -184,7 +185,7 @@ const KeepsPage: React.FC = () => {
       <div className={styles.content}>
         {/* The title renders in the AppHeader block (D3), or in SignedOutInfo. */}
         <p className={styles.text}>
-          {t('council.c.keeps.intro', 'This page says what Gloki stores and who can read it. It is not a privacy notice. A full notice is being written.')}
+          {t('council.c.keeps.intro', 'This page says what Gloki stores and who can read it. It is not a privacy notice.')}
         </p>
 
         {sections.map((section) => (

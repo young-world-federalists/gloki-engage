@@ -36,6 +36,7 @@ import { coded, errorCode, isUnreachable, isWrongTime } from './errorText';
 import { CLIENT_FIRST_DELAY_MS, reconnectPacer, visibilityCatchUp } from './liveSync';
 import { readGates } from './readGate';
 import { withTimeLimit } from '../utils/timeLimit';
+import { textAsItArrives, withIdleLimit } from '../utils/idleLimit';
 import { writeEnded, writeStarted } from './appUpdate';
 import { approveInTime, checkTimeLeft } from './approvalDeadline';
 
@@ -62,7 +63,14 @@ const APP_NAME = 'Gloki';
 
 /** How long a session's first questions to the node may take: one that hangs must end in words, not in a spinner. */
 const NODE_ANSWERS_WITHIN_MS = 20_000;
-const LIST_ANSWERS_WITHIN_MS = 30_000;
+/**
+ * How long the list of the person's contracts may stay silent: before its answer starts, and
+ * between two parts of it. Not a limit on the whole: the list carries every contract's source
+ * (hundreds of KB), and a slow line that still receives it is never cut off (`contractsAsTheyArrive`).
+ */
+const LIST_SILENT_WITHIN_MS = 30_000;
+/** From then on the loading screen says that the list is still on its way (`onListProgress`). */
+const LIST_SLOW_AFTER_MS = 10_000;
 /** The same for a read of the person's own copy, unless the caller sets less: as long as a public read may take (readGate.ts). */
 const READ_ANSWERS_WITHIN_MS = 60_000;
 
@@ -75,8 +83,15 @@ let app: IbcApp | null = null;
 let sessionAgent: string | null = null;
 /** Counts signIn, resume and endSession, so that a slow resume never starts a session that is no longer wanted. */
 let sessionTurn = 0;
-let held: Map<string, ContractSummary> | null = null;
-let heldLoading: Promise<Map<string, ContractSummary>> | null = null;
+/** What the node lists: the contracts by id, and the rows still without one (`listed`). */
+interface Holdings {
+  found: Map<string, ContractSummary>;
+  unfinished: ContractSummary[];
+  /** When the list came. */
+  at: number;
+}
+let held: Holdings | null = null;
+let heldLoading: Promise<Holdings> | null = null;
 
 const eventListeners = new Set<(event: IbcEvent) => void>();
 let detach: (() => void) | null = null;
@@ -662,20 +677,120 @@ export async function signOut(): Promise<void> {
 
 // ─── Contracts the user holds ───────────────────────────────────────────────
 
-/** The user's contracts on their node (as a partner or a guest). */
-export async function myContracts(refresh = false): Promise<ContractSummary[]> {
-  return [...(await holdings(refresh)).values()];
+/**
+ * The user's contracts on their node (as a partner or a guest). `orMake`: the name of the Solidity
+ * contract the caller makes a new one of when the list has none. While the node lists one of those
+ * without its id, "has none" is not known, and this throws as a node that did not answer: a second
+ * profile or door is worse than trying again. Rows of other contracts stop nobody.
+ */
+export async function myContracts(refresh = false, orMake?: string): Promise<ContractSummary[]> {
+  const { found, unfinished } = await holdings(refresh);
+  if (orMake && unfinished.some((c) => (c.contract ? c.contract.split(':').pop() === orMake : !!c.name))) {
+    throw coded('Your node is still creating this contract', 'unreachable');
+  }
+  return [...found.values()];
 }
 
-async function holdings(refresh = false): Promise<Map<string, ContractSummary>> {
-  if (held && !refresh) return held;
+/**
+ * How a slow list of contracts goes, for the loading screen: 'waiting' while nothing of it came yet,
+ * 'arriving' while it comes slowly; 'none' before LIST_SLOW_AFTER_MS, and once it is in or failed.
+ */
+export type ListProgress = 'none' | 'waiting' | 'arriving';
+let listProgress: ListProgress = 'none';
+const listWatchers = new Set<(progress: ListProgress) => void>();
+
+function setListProgress(progress: ListProgress): void {
+  if (progress === listProgress) return;
+  listProgress = progress;
+  for (const fn of listWatchers) fn(progress);
+}
+
+/** Calls `fn` now and whenever the list's progress changes. Returns a function that stops it. */
+export function onListProgress(fn: (progress: ListProgress) => void): () => void {
+  listWatchers.add(fn);
+  fn(listProgress);
+  return () => {
+    listWatchers.delete(fn);
+  };
+}
+
+/**
+ * The person's contracts, asked as `Ibc.contracts()` asks (the same signed query and address,
+ * @ouripoupko/ibc 0.3.0 `request`), but read as the answer arrives. ibc-go has no lighter list:
+ * every summary carries its contract's whole source, tens of KB or more each. So the limit counts
+ * only silence, and an answer that started and then stopped says so ('slow-line'): the connection
+ * on the person's side, not the node. Its own fetch, because the client's gives no word on the way
+ * and cannot be stopped; nothing else in the app fetches this way.
+ */
+async function contractsAsTheyArrive(ibc: Ibc): Promise<ContractSummary[]> {
+  let started = false;
+  let slow = false;
+  const slowTimer = setTimeout(() => {
+    slow = true;
+    setListProgress(started ? 'arriving' : 'waiting');
+  }, LIST_SLOW_AFTER_MS);
+  const stopped = () => coded(
+    started ? 'The list of contracts stopped arriving: slow line, timed out' : 'The node did not answer: timed out',
+    started ? 'slow-line' : 'unreachable',
+  );
+  try {
+    return await withIdleLimit(async (heard, signal) => {
+      const auth = await ibc.query('get_contracts');
+      const res = await fetch(`${ibc.url}/ibc/app/${encodeURIComponent(ibc.agent)}?action=get_contracts&auth=${encodeURIComponent(JSON.stringify(auth))}`, { method: 'GET', signal });
+      heard();
+      const text = await textAsItArrives(res, () => {
+        started = true;
+        if (slow) setListProgress('arriving');
+        heard();
+      }).catch((err) => {
+        // The connection broke in the middle of the answer.
+        if (started && isUnreachable(err)) throw coded('The list of contracts stopped arriving: slow line', 'slow-line', err);
+        throw err;
+      });
+      const reply = JSON.parse(text);
+      if (reply && typeof reply === 'object' && !Array.isArray(reply) && 'message' in reply) throw new Error(String(reply.message));
+      return reply as ContractSummary[];
+    }, LIST_SILENT_WITHIN_MS, stopped);
+  } finally {
+    clearTimeout(slowTimer);
+    setListProgress('none');
+  }
+}
+
+/** How often, and how far apart, the list is asked for again while the node is still creating a contract in it. */
+const UNFINISHED_LOOKS = 5;
+const UNFINISHED_LOOK_MS = 400;
+/** How long a list with a contract still unfinished after that is used, so that not every read waits for the looks. */
+const UNFINISHED_KEPT_MS = 10_000;
+
+/**
+ * The node's list. While it creates a contract (a join, a deploy), the node can list it for a moment
+ * without its id (ibc-go execution/queries.go `summarize`: only the fields written so far). Nothing can
+ * be done with such a row, and code that reads its id throws, so the list is asked for again until
+ * every row has one. The rows that stay without come apart, as `unfinished`.
+ */
+async function listed(): Promise<Holdings> {
+  const a = connected();
+  for (let look = 1; ; look++) {
+    const all = await signedNow(contractsAsTheyArrive(a.ibc!));
+    const hasId = (c: ContractSummary) => typeof c.id === 'string' && c.id !== '';
+    const unfinished = all.filter((c) => !hasId(c));
+    if (unfinished.length === 0 || look === UNFINISHED_LOOKS) {
+      return { found: new Map(all.filter(hasId).map((c) => [c.id, c])), unfinished, at: Date.now() };
+    }
+    await new Promise((resolve) => setTimeout(resolve, UNFINISHED_LOOK_MS));
+    stillActing(a);
+  }
+}
+
+async function holdings(refresh = false): Promise<Holdings> {
+  if (held && !refresh && (held.unfinished.length === 0 || Date.now() - held.at < UNFINISHED_KEPT_MS)) return held;
   if (!heldLoading) {
     // A list asked for before the session changed is not kept for the next one.
-    const loading: Promise<Map<string, ContractSummary>> = withTimeLimit(signedNow(connected().ibc!.contracts()), LIST_ANSWERS_WITHIN_MS)
+    const loading: Promise<Holdings> = listed()
       .then((list) => {
-        const found = new Map(list.map((c) => [c.id, c]));
-        if (heldLoading === loading) held = found;
-        return found;
+        if (heldLoading === loading) held = list;
+        return list;
       })
       .finally(() => {
         if (heldLoading === loading) heldLoading = null;
@@ -686,7 +801,7 @@ async function holdings(refresh = false): Promise<Map<string, ContractSummary>> 
 }
 
 async function holds(contract: string): Promise<boolean> {
-  return (await holdings()).has(contract);
+  return (await holdings()).found.has(contract);
 }
 
 /**

@@ -21,14 +21,21 @@ const errorPage: Answer = () => { throw new SyntaxError('Unexpected token \'<\',
 
 let community = '';
 let n = 0;
-let answers: { access: Answer; list: Answer; mine: Answer; closedIssue: Answer };
+let answers: { access: Answer; list: Answer; mine: Answer; closedIssue: Answer; details: Answer; invitations: Answer };
 let passesSent: string[];
 
 beforeEach(() => {
   // A new community each time: what the app learned of one is kept while it is open.
   community = `0x${String(++n).padStart(64, 'a')}`;
   passesSent = [];
-  answers = { access: () => [true, PASS], list: listedHere, mine: () => [{ id: community, role: 'partner' }], closedIssue: () => true };
+  answers = {
+    access: () => [true, PASS],
+    list: listedHere,
+    mine: () => [{ id: community, role: 'partner' }],
+    closedIssue: () => true,
+    details: () => ({ name: 'Footbridge', description: '' }),
+    invitations: () => `0x${'e'.repeat(64)}`,
+  };
 });
 
 const read = async (contract: string, method: string, values: { pass?: string } = {}): Promise<unknown> => {
@@ -37,13 +44,20 @@ const read = async (contract: string, method: string, values: { pass?: string } 
   if (method === 'is_members_only') return answers.closedIssue();
   return null;
 };
+// The public copy of a community the person has not joined, at the node the link names.
+const publicReads: { host: string; contract: string; method: string; values: Record<string, unknown> }[] = [];
+const publicRead = async (host: { server: string }, contract: string, method: string, values: Record<string, unknown> = {}): Promise<unknown> => {
+  publicReads.push({ host: host.server, contract, method, values });
+  if (contract !== community) throw new Error('not expected here');
+  return method === 'get_details' ? answers.details() : answers.invitations();
+};
 const never = () => { throw new Error('not expected here'); };
 const { issueAccess } = await loadStubbed<typeof import('./IssuePage.access.ts')>('./IssuePage.access.ts', import.meta.url, {
   '/ibc': {
-    read, write: never, deploy: never, join: never, leave: never, currentAgent: () => ME, writesSeen: () => 0,
+    read, publicRead, write: never, deploy: never, join: never, leave: never, currentAgent: () => ME, writesSeen: () => 0,
     myContracts: async () => answers.mine(),
   },
-  '/contractSources': { COMMUNITY: {}, COMMUNITY_BEFORE: {}, INITIATIVE: {} },
+  '/contractSources': { DIGITAL_AGENT: {}, COMMUNITY: {}, COMMUNITY_BEFORE: {}, INITIATIVE: {} },
   '/onWrite': { afterIssueWrite: never },
   '/secretBallot': {
     SECRET_BALLOT_PROPERTY: 's', SECRET_VOTE_NOT_COUNTED: 'x', issueBallotLink: never, issuePoll: never, myBallot: never, myChoices: never,
@@ -101,4 +115,37 @@ test('an issue the community does not list yet is not "Page not found", and gets
   answers.closedIssue = () => false;
   assert.equal(await ask(), 'open', 'an issue anyone may read');
   assert.deepEqual(passesSent, []);
+});
+
+test('a reader of an open community\'s issue who has not joined it learns how to join it, at the issue\'s node', async () => {
+  answers.access = () => { throw coded('no such contract', 'not-found'); };
+  answers.mine = () => [];
+  answers.closedIssue = () => false;
+  publicReads.length = 0;
+  const access = await issueAccess(ME, community, ISSUE, LINK);
+  assert.equal(access.kind, 'open');
+  assert.ok(access.kind === 'open');
+  assert.equal(access.holdsCommunity, false);
+  assert.equal(access.communityName, 'Footbridge');
+  assert.deepEqual(access.visitor, { name: 'Footbridge', description: '', edition: 2 });
+  assert.ok(publicReads.every((r) => r.host === LINK.server && !('pass' in r.values)), 'public reads only, no pass');
+  assert.deepEqual(passesSent, []);
+});
+
+test('a community from before invitations is joined with its own source', async () => {
+  answers.access = () => { throw coded('no such contract', 'not-found'); };
+  answers.mine = () => [];
+  answers.closedIssue = () => false;
+  answers.invitations = () => { throw new Error('unknown method "invitation_message"'); };
+  const access = await issueAccess(ME, community, ISSUE, LINK);
+  assert.ok(access.kind === 'open' && access.visitor?.edition === 1);
+});
+
+test('when the community\'s public copy does not answer, the issue still opens, with no way to join named', async () => {
+  answers.access = () => { throw coded('no such contract', 'not-found'); };
+  answers.mine = () => [];
+  answers.closedIssue = () => false;
+  answers.details = away;
+  const access = await issueAccess(ME, community, ISSUE, LINK);
+  assert.ok(access.kind === 'open' && access.visitor === undefined && access.communityName === undefined);
 });

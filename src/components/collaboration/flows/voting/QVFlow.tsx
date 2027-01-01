@@ -22,7 +22,7 @@ import ImpactAssessmentCard from '../../../initiative/ImpactAssessmentCard';
 import styles from './QVFlow.module.scss';
 import { useLoadWhenReady } from '../../../../hooks/useLoadWhenReady';
 import { canCastSecretVote, sendWaitsFor, setUpStanding, useRecount, useSecretVote, type AwaitedVote } from '../../../../hooks/useSecretVote';
-import { castSecretVote, myChoices, type VoteStep } from '../../../../services/contracts/secretBallot';
+import { ballotIsIn, castSecretVote, myChoices, type VoteStep } from '../../../../services/contracts/secretBallot';
 import { noteOfError, noteOfOutcome, noteStands, type CastNote } from './castNote';
 import SecretVoteNotice from './SecretVoteNotice';
 import SecretVoteOrganizer from './SecretVoteOrganizer';
@@ -452,7 +452,9 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
   // The issue page's box says a secret vote's numbers from this screen's one reading of it (the
   // one useSecretVote of the page): the same for every member, and nothing more is read for them.
   const secretFacts = useMemo<BoxFacts | null>(() => (sv ? {
-    voted: !!sv.mine,
+    // "You voted" only once the ballot is in, or every box took it and none is away now (release test, 31 December 2026).
+    voted: ballotIsIn(sv.mine, sv.readAt, secret.boxesAway),
+    ballotWaiting: !!sv.mine && !ballotIsIn(sv.mine, sv.readAt, secret.boxesAway),
     voters: sv.poll.cast,
     roll: sv.state.commitments.length,
     closesAt: new Date(sv.poll.closesAt * 1000).toISOString(),
@@ -461,7 +463,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
     counted: sv.phase === 'results',
     closed: sv.phase !== 'open',
     onList: sv.enrolment !== 'left-out',
-  } : null), [sv]);
+  } : null), [sv, secret.boxesAway]);
   useEffect(() => {
     onSecretFacts?.(secretFacts);
   }, [onSecretFacts, secretFacts]);
@@ -589,7 +591,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
           total={voterCount}
           solid={Math.min(allocators, voterCount)}
           size={10}
-          youState={!sv && (hasVoted || canCast) ? (hasVoted ? 'in' : 'notYet') : planned && (mine?.recorded || (mine?.sentAt ?? 0) > 0) ? 'in' : undefined}
+          youState={!sv && (hasVoted || canCast) ? (hasVoted ? 'in' : 'notYet') : planned && sv && ballotIsIn(mine, sv.readAt, secret.boxesAway) ? 'in' : undefined}
         />
       ) : voterCount > 100 ? (
         <ProgressBar size="md" variant="neutral" value={turnoutPct} label={t('mechanisms.qv.turnoutLabel', 'Members who have voted')} />
@@ -791,7 +793,7 @@ const QVFlow: React.FC<QVFlowProps> = ({ instanceId, parentContractId, stageKey,
       {organizer}
       {/* The boxes say voting has closed: the notice would still offer to send the ballot. */}
       {sv && !leftOut && !mineInBox && castNote !== 'tooLate' && (
-        <SecretVoteNotice view={sv} onChanged={refreshAll} onLocalChange={secret.rereadPapers} onSendAgain={() => handleSecretCast(true)} sending={submitting} />
+        <SecretVoteNotice view={sv} onChanged={refreshAll} onLocalChange={secret.rereadPapers} onSendAgain={() => handleSecretCast(true)} sending={submitting} away={secret.boxesAway} lost={secret.ballotsLost} />
       )}
       {/* Sending a kept ballot again, from the notice: the ballot form is not on screen, so the steps show here. */}
       {sv && !showBallot && castWait}

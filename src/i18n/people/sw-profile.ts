@@ -17,7 +17,7 @@ const sw: Dictionary = {
   'people.keeps.code': 'Kwenye simu au kivinjari kipya, ujumbe wako wa zamani unarudi tu kutoka kwenye nakala uliyochagua kuweka, na kwa msimbo wako wa ujumbe tu.',
   'people.keeps.block': 'Kuzuia kunamficha mtu kwako. Hakukufichi kwake wala hakuondoi alichotuma.',
   'people.keeps.copy': 'Hakuna kinachoweza kufutwa kwenye kumbukumbu za seva, na mtu unayemwandikia anaweza kunakili unachotuma.',
-  'people.keeps.unchecked': 'Programu ya usimbaji fiche wa ujumbe inatoka Matrix. Bado hakuna mtaalamu wa nje aliyekagua jinsi Gloki inavyoitumia, na pia inabidi uiamini simu yako, seva yako mwenyewe na tovuti hii.',
+  'people.keeps.unchecked': 'Programu ya usimbaji fiche wa ujumbe inatoka Matrix. Inabidi uiamini simu yako, seva yako mwenyewe na tovuti hii.',
   'people.person.title': 'Ukurasa wa umma',
   'people.person.unknownTitle': 'Gloki haiwezi kumpata mtu huyu',
   'people.person.unknownBody': 'Fungua ukurasa wake kupitia jina lake katika jumuiya au mazungumzo.',
@@ -55,7 +55,7 @@ const sw: Dictionary = {
   'people.home.messages.other': 'Ujumbe mpya {n}',
   'people.keeps.opens': 'Seva inayohifadhi mazungumzo inaweza kuona unapofungua Gloki na unapofungua mazungumzo hayo.',
   'people.keeps.backup': 'Nakala ya ujumbe wako iliyosimbwa kwa njia fiche, ikiwa ulichagua kuiweka.',
-  'people.about.notYet': 'Bado hayajafanyika: isipokuwa maneno ya ujumbe, unachohifadhi hakijasimbwa kwa njia fiche, kwa hiyo anayeendesha nodi yako anaweza kukisoma. Ufunguo wa kuingia uliopotea hauwezi kurejeshwa. Programu bado haijafanyiwa ukaguzi wa usalama.',
+  'people.about.notYet': 'Isipokuwa maneno ya ujumbe, unachohifadhi hakijasimbwa kwa njia fiche, kwa hiyo anayeendesha nodi yako anaweza kukisoma. Ufunguo wa kuingia uliopotea hauwezi kurejeshwa.',
 };
 
 export default sw;

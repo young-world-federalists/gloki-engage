@@ -31,7 +31,7 @@ const { joinRound, makePersonalInvite } = await loadStubbed<{
     currentAgent: () => ME, join: nothing, read: async () => false,
     myContracts: async () => (held ? [{ id: ref.community }] : []),
   },
-  '/contractSources': { COMMUNITY: {} },
+  '/contractSources': { DIGITAL_AGENT: {}, COMMUNITY: {} },
   '/contractHosts': { hostedContract: nothing },
   '/glokiEngageCommunity': {
     NO_BALLOT_PAPERS: '', answersVisitors: async () => false, communityAccess: nothing, getBallotPapers: nothing,

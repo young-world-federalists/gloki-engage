@@ -101,7 +101,8 @@ const MandateIfFound: React.FC<MandateRouteProps & { listError: unknown }> = ({ 
     return notJoined ? (
       <NotFound
         title={t('council.r.missing.title', 'We could not open this result')}
-        body={t('council.r.missing.body', 'You have not joined the community this result is from, or the link is not complete. Ask the person who sent it for the link to the issue.')}
+        // A result's address names no node: only a community the reader is in says where it is kept.
+        body={t('council.r.notIn.body', "It is from a community you have not joined, and this link alone cannot find it. Ask the person who sent it for the link to the issue: anyone can read an open community's issue and join from there. If the community is for members only, ask a member for an invitation.")}
       />
     ) : listError ? (
       // The community's list was not read, so nobody knows whether it holds this result.

@@ -38,7 +38,7 @@ const fr: Dictionary = {
   'council.r.agree.mine': "Vous êtes d'accord avec le résultat",
   'council.r.box.agreed': "Vous êtes d'accord avec le résultat.",
   'council.r.missing.title': "Nous n'avons pas pu ouvrir ce résultat",
-  'council.r.missing.body': "Vous n'avez pas rejoint la communauté de ce résultat, ou le lien n'est pas complet. Demandez le lien du sujet à la personne qui vous l'a envoyé.",
+  'council.r.notIn.body': "Il vient d'une communauté que vous n'avez pas rejointe, et ce lien seul ne permet pas de le trouver. Demandez le lien du sujet à la personne qui vous l'a envoyé : tout le monde peut lire un sujet d'une communauté ouverte et la rejoindre depuis ce sujet. Si la communauté est réservée à ses membres, demandez une invitation à un membre.",
   'council.r.agree.undo': 'Annuler',
   'council.r.agree.failed': "Nous n'avons pas pu confirmer que c'est enregistré. {detail}",
   'council.r.agree.loadFailed': "Le nombre de personnes d'accord ne s'est pas chargé.",

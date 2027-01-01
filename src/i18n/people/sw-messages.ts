@@ -64,7 +64,7 @@ const sw: Dictionary = {
   'people.messages.notSent': 'Bado haujatumwa. Seva haifikiki. Ujumbe unabaki kwenye simu hii. Utatumwa seva ikirudi, Gloki ikiwa wazi.',
   'people.messages.notTold': '{name} haambiwi kama umesoma hili.',
   'people.messages.offLocked': 'Ujumbe husimbwa kwa njia fiche kwenye simu yako kabla ya kutumwa. Seva zinazouhifadhi haziwezi kuufungua. Zinaweza kuona nani anamwandikia nani, lini, na urefu wa ujumbe kwa makadirio.',
-  'people.messages.offNew': 'Usimbaji fiche unatoka Matrix, na wataalamu wa nje walikagua toleo lake la awali mwaka 2022. Jinsi Gloki inavyoutumia ni mpya, na bado hakuna mtaalamu wa nje aliyeikagua. Usitume chochote kinachoweza kumweka mtu hatarini.',
+  'people.messages.offNew': 'Usimbaji fiche unatoka Matrix. Usitume chochote kinachoweza kumweka mtu hatarini.',
   'people.messages.offTitle': 'Ujumbe umezimwa.',
   'people.messages.offWho': 'Watu mnaoshiriki nao jumuiya ya wanachama pekee wanaweza kukutumia ombi moja. Wewe unachagua kama utajibu.',
   'people.messages.oneMessage': 'Unaweza kutuma ujumbe mmoja, hadi herufi 500. Utaweza kuandika zaidi ikiwa {name} atakubali.',

@@ -381,7 +381,7 @@ export async function becomeFounder(me: RegistryIdentity): Promise<void> {
   // (isUnused). One that cannot be read, such as a deploy the node refused, is
   // passed over: it must not stand in the way of a new list.
   const file = Object.keys(VERIFICATION.source)[0];
-  const [founder, recorded, held] = await Promise.all([getFounder(), getVerificationLocation(), myContracts(true)]);
+  const [founder, recorded, held] = await Promise.all([getFounder(), getVerificationLocation(), myContracts(true, VERIFICATION.contractName)]);
   if (!founder) throw new Error('No founder is named yet');
   if (founder.toLowerCase() !== me.publicKey.toLowerCase()) throw new Error('Only the named founder can start verification');
   const lists = held.filter((c) => c.name === VERIFICATION_CONTRACT_NAME && c.role === 'partner');

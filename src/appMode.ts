@@ -44,7 +44,8 @@ function openedFullAppLink(): boolean {
   try {
     const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     const path = window.location.pathname.slice(base.length);
-    if (path.startsWith('/identity/join') && new URLSearchParams(window.location.search).has('invite')) return true;
+    // The invitation stands after the `#` since 31 December 2026, and as `?invite=` in links from before.
+    if (path.startsWith('/identity/join') && (new URLSearchParams(window.location.search).has('invite') || /^#(?:.*&)?invite=/.test(window.location.hash))) return true;
     return /^\/(community|initiative|mandate)\//.test(path);
   } catch {
     return false;

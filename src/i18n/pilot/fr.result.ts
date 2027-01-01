@@ -33,7 +33,6 @@ const fr: Dictionary = {
   'pilot.result.top3.two': "Deux projets sont dans le trio de tête des deux méthodes.",
   'pilot.result.about.limits': "Il montre ce que ces membres ont choisi et ne parle au nom de personne d’autre.",
   'pilot.result.about.checked': "À propos du logiciel de vote : {check}",
-  'pilot.result.about.unchecked': "Le logiciel de vote n’a pas encore été vérifié par un organisme extérieur.",
   'pilot.result.region.africa': "Afrique",
   'pilot.result.region.asiaPacific': "Asie et Pacifique",
   'pilot.result.region.europe': "Europe",

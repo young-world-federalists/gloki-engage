@@ -13,7 +13,7 @@ import { pointerOf, rememberPerson } from '../../services/people/pointers';
 import { myCard, readCard } from '../../services/people/card';
 import { readDigitalAgentProfile } from './agent/digitalAgentContract';
 import { displayNameFor } from '../../utils/displayName';
-import { errorKind } from '../../services/errorText';
+import { errorKind, errorText } from '../../services/errorText';
 import { Button, EmptyState, ErrorState, LoadingState } from '../shared';
 import PersonView from './PersonView';
 import styles from './PersonPage.module.scss';
@@ -30,8 +30,8 @@ interface Shown {
   links: string[];
 }
 
-/** `offline`: the reader's own side gave no answer. `unreachable`: the person's server. */
-type Page = { kind: 'loading' | 'unknown' | 'offline' | 'unreachable' } | { kind: 'ready'; person: Shown };
+/** `offline`: the reader's own side gave no answer (`why`). `unreachable`: the person's server. */
+type Page = { kind: 'loading' | 'unknown' | 'unreachable' } | { kind: 'offline'; why: unknown } | { kind: 'ready'; person: Shown };
 
 const same = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
 
@@ -54,16 +54,16 @@ const Person: React.FC<{ agent: string }> = ({ agent }) => {
     let cancelled = false;
 
     // After a reload forgot it, the member lists of the reader's communities say
-    // where a person's profile is. The page names none of them. True when one of
-    // them gave no answer: then not finding the person says nothing.
-    const findPointer = async (): Promise<boolean> => {
-      let unanswered = false;
+    // where a person's profile is. The page names none of them. When one of
+    // them gave no answer (what went wrong comes back): then not finding the person says nothing.
+    const findPointer = async (): Promise<unknown> => {
+      let unanswered: unknown = null;
       await Promise.all(communityIds.split(' ').filter(Boolean).map(async (id) => {
         try {
           const them = (await getCommunityMembers(id)).find((m) => same(m.agent, agent));
           if (them?.address && them.profile) rememberPerson(them.agent, { node: them.address, profile: them.profile });
         } catch (err) {
-          if (['network', 'generic'].includes(errorKind(err))) unanswered = true;
+          if (['network', 'generic', 'clock'].includes(errorKind(err))) unanswered = err;
         }
       }));
       return unanswered;
@@ -72,13 +72,13 @@ const Person: React.FC<{ agent: string }> = ({ agent }) => {
     const load = async (): Promise<void> => {
       const mine = () => (serverUrl && myProfile ? { node: serverUrl, profile: myProfile } : null);
       let pointer = own ? mine() : pointerOf(agent);
-      let unanswered = false;
+      let unanswered: unknown = null;
       if (!pointer && !own) {
         unanswered = await findPointer();
         pointer = pointerOf(agent);
       }
       if (!pointer) {
-        if (!cancelled) setPage({ kind: unanswered ? 'offline' : 'unknown' });
+        if (!cancelled) setPage(unanswered ? { kind: 'offline', why: unanswered } : { kind: 'unknown' });
         return;
       }
       try {
@@ -99,7 +99,7 @@ const Person: React.FC<{ agent: string }> = ({ agent }) => {
         });
       } catch (err) {
         console.error('[PersonPage] The page did not load:', err);
-        if (!cancelled) setPage({ kind: own ? 'offline' : 'unreachable' });
+        if (!cancelled) setPage(own || errorKind(err) === 'clock' ? { kind: 'offline', why: err } : { kind: 'unreachable' });
       }
     };
 
@@ -121,7 +121,7 @@ const Person: React.FC<{ agent: string }> = ({ agent }) => {
     return (
       <ErrorState
         title={page.kind === 'unreachable' ? t('people.person.unreachable', 'Their server does not answer.') : undefined}
-        message={page.kind === 'offline' ? t('error.network', 'Check your connection and try again.') : undefined}
+        message={page.kind !== 'offline' ? undefined : errorKind(page.why) === 'clock' ? errorText(page.why, t) : t('error.network', 'Check your connection and try again.')}
         onRetry={() => { setPage({ kind: 'loading' }); setAttempt((n) => n + 1); }}
       />
     );

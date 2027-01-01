@@ -16,6 +16,12 @@
       // On a domain of its own (the pilot, docs/PILOT_HOSTING.md) the site is at the root.
       var l = window.location;
       var segments = l.pathname.slice(1).split('/');
+      // The mark of an invitation's entry (src/utils/inviteHistory.ts): the new entry this makes would lose it.
+      try {
+        var state = history.state, mark = state && state.signOut;
+        if (typeof mark === 'string') sessionStorage.setItem('gloki.inviteMark', mark);
+        else sessionStorage.removeItem('gloki.inviteMark');
+      } catch (e) { /* storage blocked: no marks either */ }
       var keep = /\.github\.io$/.test(l.hostname) ? 1 : 0;
       l.replace(
         l.protocol + '//' + l.hostname + (l.port ? ':' + l.port : '') +

@@ -9,11 +9,13 @@ import { buildNotificationsScope, hydrateNotifications } from '../store/slices/n
 import { hydratePreferences } from '../store/slices/preferencesSlice';
 import { eventStreamService } from '../services/eventStream';
 import { endSession, resume, signIn, signOut } from '../services/ibc';
-import { isUnreachable } from '../services/errorText';
+import { isUnreachable, resumeFailure, type ResumeFailure } from '../services/errorText';
 import { KEY_FORGOTTEN_KEY, parseStoredUser, readStoredUser, type StoredUser } from '../services/storedUser';
 import { forgetInvite } from '../utils/inviteMessage';
+import { keepInvitePage, noteSignOut } from '../utils/inviteHistory';
 // The one small module, not the pilot's whole facade: this file is in every build's first load.
 import { forgetInvite as forgetRoundInvite } from '../services/pilot/invite';
+import { forgetTapped } from '../components/pilot/join/tapped';
 import { clearOrganization } from '../services/organizationActor';
 import { notifyOrganizationChanged } from '../hooks/useOrganization';
 import { clearAllDrafts } from '../services/drafts';
@@ -86,14 +88,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     };
   }, [dispatch]);
 
-  // The stored session could not be resumed because the node gave no answer (ResumeFailed.tsx).
-  const [resumeFailed, setResumeFailed] = useState(false);
+  // The stored session could not be resumed because the node gave no answer, the line was too slow, or this device's clock is wrong (ResumeFailed.tsx).
+  const [resumeFailed, setResumeFailed] = useState<ResumeFailure | null>(null);
 
   // Restores the stored session: silently, if this browser's app still acts for
   // the stored agent on the stored node. If not, falls back to the login page, which
   // shows why (its `loginError`); while the node gives no answer, to a page that tries again.
   const resumeSession = useCallback((storedUser: StoredUser) => {
-    setResumeFailed(false);
+    setResumeFailed(null);
     setIsLoading(true);
     resume(storedUser.serverUrl, storedUser.publicKey)
       .then(async (ok) => {
@@ -110,10 +112,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         // A node that does not answer is not a session that ended: the stored
         // session stays, and can be tried again once the node is back. Any other
         // failure drops it. (The same test as the sign-in page's "unreachable".)
-        if (!isUnreachable(err) && !replaced) store('user', null);
-        if (isUnreachable(err) && !replaced) {
+        const failure = resumeFailure(err);
+        if (!failure && !replaced) store('user', null);
+        if (failure && !replaced) {
           console.error('[AuthContext] The stored session was not resumed:', err);
-          setResumeFailed(true);
+          setResumeFailed(failure);
         } else if (!replaced) {
           store('loginError', message);
           store('loginErrorFrom', null);
@@ -136,9 +139,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const retryResume = useCallback(() => {
     const kept = readStoredUser();
     if (kept) resumeSession(kept);
-    else setResumeFailed(false);
+    else setResumeFailed(null);
   }, [resumeSession]);
-  const leaveResume = useCallback(() => setResumeFailed(false), []);
+  const leaveResume = useCallback(() => setResumeFailed(null), []);
 
   // The browser is online again: once more by itself.
   useEffect(() => {
@@ -154,6 +157,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const here = user.publicKey ?? (isLoading || resumeFailed ? storedUser?.publicKey : null);
   useEffect(() => {
     if (!here) return undefined;
+    // This reload is the one that counts: it drops the drafts first (utils/inviteHistory.ts has one for signed-out pages).
+    const letGo = keepInvitePage();
     const me = here.toLowerCase();
     const onStorage = (e: StorageEvent) => {
       const now = e.key === 'user' ? parseStoredUser(e.newValue) : null;
@@ -161,11 +166,15 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       if (!signedOut && (!now || now.publicKey.toLowerCase() === me)) return;
       endSession();
       clearPendingAsk();
+      forgetTapped();
       clearAllDrafts();
       window.location.reload();
     };
     window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      letGo();
+    };
   }, [here]);
 
   // From a click: the user signs in on their node's page (a popup), which
@@ -174,6 +183,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     // Until the node's window has answered, the signed-out page stays on screen
     // and shows its own waiting and error states.
     let signedIn: string | null = null;
+    // A sign-out in another tab does not reload this page under the node's window.
+    const letGo = keepInvitePage();
     try {
       setIsSigningIn(true);
       const publicKey = await signIn(serverUrl);
@@ -201,6 +212,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       dispatch(setCurrentUser(null));
       throw error;
     } finally {
+      letGo();
       setIsSigningIn(false);
       setIsLoading(false);
     }
@@ -208,11 +220,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const logout = () => {
     store('user', null);
+    // Before the other tabs hear of it. Back then finds no invitation opened until now, its key included.
+    noteSignOut();
     store(SIGNED_OUT_KEY, String(Date.now()));
     store(SIGNED_OUT_KEY, null);
     // An invitation not finished yet can hold a key that lets one person in: not for the next person.
     forgetInvite();
     forgetRoundInvite();
+    forgetTapped();
     // The person a newcomer came to ask is kept for the tab: not for the next person.
     clearPendingAsk();
     // The door they joined through is spent. Left behind, it would open "Create

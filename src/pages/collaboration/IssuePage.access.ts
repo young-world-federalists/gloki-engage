@@ -17,7 +17,7 @@
 // new issue yet. The pass is never sent on such a guess.
 // Nothing here joins or enters anything.
 import { contractRead } from '../../services/api';
-import { NO_PASS, communityAccess, getCommunityDetails, getInitiativeRefs, issuePass } from '../../services/contracts/glokiEngageCommunity';
+import { NO_PASS, communityAccess, getInitiativeRefs, issuePass, openCommunityAt, type OpenCommunity } from '../../services/contracts/glokiEngageCommunity';
 import { registerInitiativeHost } from '../../services/contracts/glokiEngageInitiative';
 import { errorKind } from '../../services/errorText';
 import { myContracts } from '../../services/ibc';
@@ -38,6 +38,11 @@ export type IssueAccess =
       membersOnly: boolean;
       /** The community's name as its public copy gave it, for a person who does not hold it. */
       communityName?: string;
+      /**
+       * An open community the person does not hold, as its public copy at `host` showed it: what
+       * joining it there needs. Left out when that copy did not answer.
+       */
+      visitor?: OpenCommunity;
     }
   /** The issue belongs to a members-only community this person is not a member of. */
   | { kind: 'membersOnly' }
@@ -157,9 +162,17 @@ async function resolve(communityId: string, issueId: string, link: IssueHost | n
   } catch (err) {
     return isNotThere(err) ? { kind: 'missing' } : { kind: 'unreachable', error: err };
   }
-  // An open community answers visitors: its name, from the same node. No name is no harm.
-  const details = await getCommunityDetails({ contractId: communityId, host: link }).catch(() => null);
-  return { kind: 'open', host: link, holdsCommunity: false, membersOnly: false, communityName: details?.name || undefined };
+  // An open community answers visitors: its name and what joining it takes, from the same node (a
+  // member's, who raised the issue). Without them the page still reads the issue.
+  const visitor = await openCommunityAt(communityId, link).catch(() => null);
+  return {
+    kind: 'open',
+    host: link,
+    holdsCommunity: false,
+    membersOnly: false,
+    communityName: visitor?.name || undefined,
+    ...(visitor ? { visitor } : {}),
+  };
 }
 
 /**

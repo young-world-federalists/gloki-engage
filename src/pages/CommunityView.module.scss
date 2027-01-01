@@ -108,6 +108,14 @@
   }
 }
 
+// The way on under a page note: one primary and one secondary, side by side while they fit.
+.pageNoteActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: $spacing-sm;
+}
+
 .spinner {
   width: 40px;
   height: 40px;

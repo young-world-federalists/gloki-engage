@@ -173,7 +173,7 @@ const MandateSection: React.FC<MandateSectionProps> = ({ issueId, communityId, o
         </Link>
         {/* The same foot line as on the result's own page (MandateDocument). */}
         <p className={styles.note}>
-          {t('council.a.earlyNote', 'Gloki is the app. The Global Democracy Initiative is the volunteer team that makes it, a project of Young World Federalists. This is an early version. The software has not been audited.')}
+          {t('council.a.earlyNote', 'Gloki is the app. The Global Democracy Initiative is the volunteer team that makes it, a project of Young World Federalists. This is an early version.')}
         </p>
       </>
     );

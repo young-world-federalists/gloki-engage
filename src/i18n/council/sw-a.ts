@@ -31,7 +31,7 @@ const sw: Dictionary = {
   'council.a.boxMandateHeading': "Wapiga kura wamechagua suluhisho",
   'council.a.howHeading': "Jinsi kura ilivyokwenda",
   'council.a.readRecord': "Soma jinsi kura ilivyokwenda",
-  'council.a.earlyNote': "Gloki ni programu. Global Democracy Initiative ni timu ya wanaojitolea inayoitengeneza, mradi wa Young World Federalists. Hili ni toleo la awali. Programu haijafanyiwa ukaguzi.",
+  'council.a.earlyNote': "Gloki ni programu. Global Democracy Initiative ni timu ya wanaojitolea inayoitengeneza, mradi wa Young World Federalists. Hili ni toleo la awali.",
   'council.a.votedMembers.one': "Waliopiga kura katika {community}: {n} kati ya mwanachama {v} aliyeweza kupiga kura.",
   'council.a.votedMembers.other': "Waliopiga kura katika {community}: {n} kati ya wanachama {v} walioweza kupiga kura.",
   'council.a.votedVerified.one': "Waliopiga kura katika {community}: {n} kati ya mwanachama {v} aliyethibitishwa aliyeweza kupiga kura.",
@@ -52,7 +52,6 @@ const sw: Dictionary = {
   'council.a.reachRecent.other': "Kati ya walioweza kupiga kura, watu {k} walijiunga katika siku 7 kabla ya kura kuanza.",
   'council.a.reachRecentListed.one': "Kati ya watu {m} waliokuwa wanachama kura ilipoanza, mtu {k} alikuwa amejiunga katika siku 7 zilizotangulia.",
   'council.a.reachRecentListed.other': "Kati ya watu {m} waliokuwa wanachama kura ilipoanza, watu {k} walikuwa wamejiunga katika siku 7 zilizotangulia.",
-  'council.a.reachAudit': "Haijakaguliwa: hakuna mtu wa nje ya mradi aliyekagua programu hii.",
   'council.a.reachBinding': "Hayamfungi mtu: ni sauti ya watu waliopiga kura tu.",
   // How to quote it.
   'council.a.quote.line': "Kunukuu matokeo haya: {facts}. {link}",
@@ -61,7 +60,7 @@ const sw: Dictionary = {
   'council.a.quote.secret': "kura ya siri",
   'council.a.quote.voted': "waliopiga kura {n}",
   'council.a.quote.votedOf': "waliopiga kura {n} kati ya {v}",
-  'council.a.quote.limits': "hayajakaguliwa, hayamfungi mtu",
+  'council.a.quote.limits': "hayamfungi mtu",
   'council.a.joinedOlder': "Sasa unaweza kusoma na kuandika hapa. Ili kupiga kura kwenye masuala yaliyoanzishwa hapa kabla ya {date}, unahitaji pia kuthibitishwa: watu wanaokufahamu wanakudhamini.",
 };
 

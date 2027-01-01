@@ -7,7 +7,7 @@ import { afterEach, beforeEach, mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { loadStubbed, memoryStorage } from './pilot/real/stubbed.testSupport.ts';
-import { errorKind, isUnreachable } from './errorText.ts';
+import { errorKind, isSlowLine, isUnreachable } from './errorText.ts';
 
 const ME = `0x${'a'.repeat(40)}`;
 const NODE = 'https://node.test';
@@ -53,7 +53,8 @@ class FakeIbc {
   leaveSilently = () => this.submit('leave');
   setPublicSilently = never;
   read = () => does.read();
-  contracts = () => { lists += 1; return does.list(); };
+  url = NODE;
+  query = async () => ({ signed: true });
   close(): void { this.status = 'closed'; }
 }
 let ibc = new FakeIbc();
@@ -78,6 +79,23 @@ Object.assign(globalThis, {
   },
 });
 Object.defineProperty(globalThis, 'navigator', { value: { onLine: true } });
+// The list of contracts is the one request ibc.ts sends itself (contractsAsTheyArrive): its
+// answer comes from `does.list`, whole, or as a body that `does.list` may give in parts.
+let asked: string[] = [];
+Object.assign(globalThis, {
+  fetch: async (url: string) => {
+    lists += 1;
+    asked.push(url);
+    const answer = await does.list();
+    return answer instanceof ReadableStream ? { body: answer } : { body: null, text: async () => JSON.stringify(answer) };
+  },
+});
+/** A body that the test sends in parts: `send` one, `end` it. */
+function parts(): { body: ReadableStream<Uint8Array>; send: (text: string) => void; end: () => void } {
+  let out!: ReadableStreamDefaultController<Uint8Array>;
+  const body = new ReadableStream<Uint8Array>({ start(c) { out = c; } });
+  return { body, send: (text) => out.enqueue(new TextEncoder().encode(text)), end: () => out.close() };
+}
 registerHooks({
   resolve: (specifier, context, next) => (specifier === '@ouripoupko/ibc' ? { url: 'fake:client', shortCircuit: true } : next(specifier, context)),
   load: (url, context, next) => (url === 'fake:client'
@@ -111,6 +129,7 @@ beforeEach(async () => {
   assert.equal(await app.resume(NODE, ME), true);
   sent = [];
   lists = 0;
+  asked = [];
   writing = 0;
 });
 afterEach(() => {
@@ -140,6 +159,59 @@ test('one lost list answer does not hold up what is asked after it', async () =>
   assert.equal(lists, 2);
 });
 
+test('the list is asked as the client asks it: the signed query, at the person\'s own address', async () => {
+  await app.myContracts(true);
+  assert.deepEqual(asked, [`${NODE}/ibc/app/${ME}?action=get_contracts&auth=${encodeURIComponent(JSON.stringify({ signed: true }))}`]);
+});
+
+test('a list that keeps arriving on a slow line is never cut off, and the loading screen hears how it goes', async () => {
+  const seen: string[] = [];
+  const stop = app.onListProgress((p) => seen.push(p));
+  const answer = parts();
+  does.list = async () => answer.body;
+  const list = watch(app.myContracts(true).then((l) => l.map((c) => c.id).join()));
+  await pass(10_000);
+  assert.deepEqual(seen, ['none', 'waiting']);
+  const json = JSON.stringify([{ id: 'one' }, { id: 'two' }]);
+  // Three minutes in all, a part every 25 s: more than the old 30 s limit for the whole.
+  for (let i = 0; i < 7; i++) {
+    answer.send(json.slice(i * 4, i * 4 + 4));
+    await pass(0);
+    await pass(25_000);
+  }
+  answer.send(json.slice(28));
+  answer.end();
+  await pass(0);
+  assert.equal(list.now(), 'ok one,two');
+  assert.deepEqual(seen, ['none', 'waiting', 'arriving', 'none']);
+  stop();
+});
+
+test('a list that starts and then stops arriving says that the connection is slow, not that the node is away', async () => {
+  const answer = parts();
+  does.list = async () => answer.body;
+  let failed: unknown = null;
+  void app.myContracts(true).catch((err) => { failed = err; });
+  await pass(0);
+  answer.send('[{"id":');
+  await pass(0);
+  await pass(29_000);
+  assert.equal(failed, null);
+  await pass(1_000);
+  assert.ok(isSlowLine(failed), String(failed));
+  assert.ok(isUnreachable(failed)); // the session is kept (AuthContext)
+  assert.ok(isSlowLine(`unreachable: ${String(failed)}`)); // and so is the cause, as the store keeps it
+});
+
+test('a list of which nothing arrives is a node that does not answer, as before', async () => {
+  does.list = never;
+  let failed: unknown = null;
+  void app.myContracts(true).catch((err) => { failed = err; });
+  await pass(30_000);
+  assert.ok(isUnreachable(failed));
+  assert.equal(isSlowLine(failed), false);
+});
+
 test('a list asked of one node is never given to the session on another', async () => {
   let answer: (list: unknown) => void = () => {};
   does.list = () => new Promise((go) => { answer = go; });
@@ -150,6 +222,68 @@ test('a list asked of one node is never given to the session on another', async 
   assert.deepEqual((await app.myContracts()).map((c) => c.id), ['on-the-second']);
   answer([{ id: 'on-the-first' }]);
   await pass(0);
+  assert.deepEqual((await app.myContracts()).map((c) => c.id), ['on-the-second']);
+});
+
+test('a contract the node is still creating is waited for, and never handed on without its id', async () => {
+  // As ibc-go lists it in that moment: some of its fields, the id not among them (the join page once ended on the error page over it).
+  const half = { name: 'Community', contract: 'x', role: 'partner' };
+  const answers: unknown[][] = [[{ id: C }, half], [{ id: C }, half], [{ id: C }, { ...half, id: '0xnew' }]];
+  does.list = async () => answers.shift() ?? [];
+  const asked = app.myContracts(true);
+  await pass(0);
+  await pass(400);
+  await pass(400);
+  assert.deepEqual((await asked).map((c) => c.id), [C, '0xnew']);
+  assert.equal(lists, 3);
+
+  // One that stays that way is left out, and the others are there.
+  does.list = async () => [{ id: C }, half, { ...half, id: '' }];
+  lists = 0;
+  const stuck = app.myContracts(true);
+  for (let i = 0; i < 5; i++) await pass(400);
+  assert.deepEqual((await stuck).map((c) => c.id), [C]);
+  assert.equal(lists, 5);
+
+  // Reads do not each wait for the looks: that list serves for ten seconds, unless the caller wants a new one.
+  for (let i = 0; i < 4; i++) assert.equal(await app.read(C, 'get_details'), 'read');
+  assert.equal(lists, 5);
+  does.list = async () => [{ id: C }, { ...half, id: '0xnew' }];
+  assert.deepEqual((await app.myContracts(true)).map((c) => c.id), [C, '0xnew']);
+  does.list = async () => [{ id: C }, half];
+  const again = Promise.all([app.myContracts(true), app.myContracts(true)]);
+  for (let i = 0; i < 5; i++) await pass(400);
+  await again;
+  assert.equal(lists, 11); // both callers shared the five looks
+  await pass(10_000);
+  does.list = async () => [{ id: C }, { ...half, id: '0xnew' }];
+  assert.deepEqual((await app.myContracts()).map((c) => c.id), [C, '0xnew']);
+});
+
+test('"has none" is never said of a contract the node lists without its id: the caller would make a second', async () => {
+  const profile = { name: 'my profile', contract: 'DigitalAgent.sol:DigitalAgent', role: 'partner' };
+  const ask = async (rows: unknown[], orMake?: string): Promise<string> => {
+    does.list = async () => rows;
+    const asked = app.myContracts(true, orMake).then((l) => l.map((c) => c.id).join(), (err: unknown) => `${errorKind(err)} ${isUnreachable(err)}`);
+    for (let i = 0; i < 5; i++) await pass(400);
+    return asked;
+  };
+  assert.equal(await ask([{ id: C }, profile], 'DigitalAgent'), 'network true');
+  assert.equal(await ask([{ id: C }, { name: 'something', role: 'partner' }], 'DigitalAgent'), 'network true');
+  // Another contract stuck that way locks nobody out, nor does a row that says nothing.
+  assert.equal(await ask([{ id: C }, profile], 'CommunityDoor'), C);
+  assert.equal(await ask([{ id: C }, { role: 'partner' }], 'DigitalAgent'), C);
+  assert.equal(await ask([{ id: C }, profile]), C);
+});
+
+test('a session that ends while the node is still creating a contract gets no list of the next one', async () => {
+  does.list = async () => [{ name: 'half' }];
+  const how = watch(app.myContracts(true));
+  await pass(0);
+  does.list = async () => [{ id: 'on-the-second' }];
+  await app.resume('https://second.test', ME);
+  await pass(400);
+  assert.equal(how.now(), 'signed-out signedOut');
   assert.deepEqual((await app.myContracts()).map((c) => c.id), ['on-the-second']);
 });
 

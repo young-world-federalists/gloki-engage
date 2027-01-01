@@ -10,11 +10,13 @@ import { OfflineBanner } from './components/shared/connectivity';
 import ScrollReset from './components/shared/ScrollReset';
 import NotFound from './pages/NotFound';
 import ResumeFailed from './components/identity/ResumeFailed';
+import SlowListNote from './components/identity/SlowListNote';
 import { TwoStatePage, RealOnlyPage, StageFooter, ToastProvider } from './components/shared';
 import StagingNotice from './components/shared/StagingNotice';
 import { setDemoDataMode } from './services/dataMode';
 import { DemoFlagUrlSync, useDemoMode } from './hooks/useDemoMode';
 import { useI18n } from './i18n';
+import { checkInviteEntry } from './utils/inviteHistory';
 import { tryHydrateFromHash } from './services/demo/demoUrlShare';
 import { useAppSelector } from './store/hooks';
 import { useT } from './i18n';
@@ -126,6 +128,7 @@ function RootRoute() {
       <div className="loading-container">
         <div className="loading-spinner"></div>
         <p>{t('app.validatingSession', 'Signing you in…')}</p>
+        <SlowListNote />
       </div>
     );
   }
@@ -142,6 +145,15 @@ function RootRoute() {
 function DataModeReset() {
   useLocation();
   setDemoDataMode(false);
+  return null;
+}
+
+// An invitation the app opens itself (from the welcome steps, say) is a new history entry: marked like
+// one that came from a link, so that Back does not bring it back after a sign-out. A replace by the router
+// drops the mark (the join page changing its own address, say): it gets a new `key`, and is marked again.
+function InviteEntryMark() {
+  const { key, pathname, search } = useLocation();
+  useEffect(() => { checkInviteEntry(import.meta.env.BASE_URL); }, [key, pathname, search]);
   return null;
 }
 
@@ -193,6 +205,7 @@ function AppContent() {
       <div className="loading-container">
         <div className="loading-spinner"></div>
         <p>{t('app.validatingSession', 'Signing you in…')}</p>
+        <SlowListNote />
       </div>
     );
   }
@@ -218,6 +231,7 @@ function AppContent() {
             <StagingNotice />
             <Suspense fallback={loading}>
               <DataModeReset />
+              <InviteEntryMark />
               <DemoFlagUrlSync />
               <Routes>
                 {PILOT_ROUTES && (
@@ -251,6 +265,7 @@ function AppContent() {
           <OfflineBanner />
           <Suspense fallback={<div className="loading-container"><div className="loading-spinner"></div><p>{t('common.loading', 'Loading…')}</p></div>}>
             <DataModeReset />
+            <InviteEntryMark />
             <DemoFlagUrlSync />
             <ScrollReset />
             {pushOffered() && <Suspense fallback={null}><PushKeeper /></Suspense>}

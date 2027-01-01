@@ -10,7 +10,7 @@
 // agent id, or with an invitation a member made for one person; and its members get a reader pass, which opens its issues on
 // their creators' nodes. The pass goes only to an issue the community itself
 // lists, at the node it lists it on (issuePass): a link can name any node.
-import { currentAgent, deploy, join, leave, myContracts, read, write, type ContractHost } from '../ibc';
+import { currentAgent, deploy, join, leave, myContracts, publicRead, read, write, type ContractHost } from '../ibc';
 import { COMMUNITY, COMMUNITY_BEFORE } from '../contractSources';
 import { coded, errorKind, reportError } from '../errorText';
 import { clearDraft, readDraft, writeDraft } from '../drafts';
@@ -295,9 +295,13 @@ function editionOf(it: Awaited<ReturnType<typeof myContracts>>[number]): Communi
   return abi.some((f) => f.name === 'accept_invitation') ? 2 : 1;
 }
 
-const DAY = 86_400;
-/** How long an invitation lets its person in. */
-export const INVITATION_DAYS = 7;
+const HOUR = 3_600;
+/**
+ * How long an invitation lets its person in. While one is open, whoever holds a link of the community can
+ * see which accounts are its members (never names, text or votes): so hours, not days (release test,
+ * 31 December 2026; Eston chose "open for hours" the same evening). Only the node can close that fully.
+ */
+export const INVITATION_HOURS = 6;
 
 /**
  * Makes an invitation for one person: the member's node asks them about it,
@@ -306,7 +310,7 @@ export const INVITATION_DAYS = 7;
  */
 export async function makeInvitation(communityId: string): Promise<string> {
   const key = newInvitationKey();
-  await write(communityId, 'invite', { ticket: ticketOf(key), valid_for: INVITATION_DAYS * DAY }, { ask: true });
+  await write(communityId, 'invite', { ticket: ticketOf(key), valid_for: INVITATION_HOURS * HOUR }, { ask: true });
   return key;
 }
 
@@ -448,6 +452,43 @@ export async function answersVisitors(contractId: string, host: ContractHost): P
       throw err;
     },
   );
+}
+
+/** What an open community shows a person who has not joined it. */
+export interface OpenCommunity {
+  name: string;
+  description: string;
+  /** Which source it is of, which joining needs (`joinCommunity`). */
+  edition: CommunityEdition;
+}
+
+/** Whether a failed public read says that the contract answers no visitor (a members-only community). */
+const answersNoVisitor = (err: unknown): boolean => /no public contract/i.test(err instanceof Error ? err.message : String(err));
+
+/**
+ * A community the person has not joined, as `host`'s public copy shows it: an
+ * open one, with what joining it needs; null for a members-only one, which
+ * answers no visitor and so tells nothing of itself. Throws when the node gave
+ * neither answer (it is away, or busy): that says nothing of the community.
+ * A public read only: it sends no pass and joins nothing.
+ */
+export async function openCommunityAt(contractId: string, host: ContractHost): Promise<OpenCommunity | null> {
+  let details: Record<string, unknown> | null;
+  try {
+    details = (await publicRead(host, contractId, 'get_details')) as Record<string, unknown> | null;
+  } catch (err) {
+    if (answersNoVisitor(err)) return null;
+    throw err;
+  }
+  // Only the source that takes invitations has this function: one from before does not know it.
+  const edition: CommunityEdition = await publicRead(host, contractId, 'invitation_message', { who: `0x${'00'.repeat(20)}` }).then(
+    () => 2 as const,
+    (err) => {
+      if (/unknown method/i.test(err instanceof Error ? err.message : String(err))) return 1 as const;
+      throw err;
+    },
+  );
+  return { name: String(details?.name ?? ''), description: String(details?.description ?? ''), edition };
 }
 
 // An issue a community once listed stays listed.

@@ -134,7 +134,7 @@ test('an older vote: today\'s count, a winner, and the record says what it does 
   assert.deepEqual(auditLines(rec, WORDS).map((m) => say(m)), [
     'Whether every ballot came from a verified member was not recorded when the vote ended.',
   ]);
-  assert.equal(quoteText(t, rec, WORDS, false), 'To quote this result: Kibera Water, “Our well is dirty”, most hearts: “Clean the well”, open vote, 3 voted, not audited, not binding. https://gloki.example/mandate/c/i');
+  assert.equal(quoteText(t, rec, WORDS, false), 'To quote this result: Kibera Water, “Our well is dirty”, most hearts: “Clean the well”, open vote, 3 voted, not binding. https://gloki.example/mandate/c/i');
 });
 
 test('a short issue: its dates name its own steps, and solutions opened in two moves are said once', () => {
@@ -182,7 +182,7 @@ test('a planned open vote: the ballot\'s hearts only, the recorded counts, dates
     'All 3 ballots came from verified members of Kibera Water.',
     '1 ballot gave hearts to solutions that were not on the ballot. Those hearts are not counted.',
   ]);
-  assert.equal(quoteText(t, rec, WORDS, false), 'To quote this result: Kibera Water, “Our well is dirty”, most hearts: “Clean the well”, 9 January 2027, open vote, 3 of 9 voted, not audited, not binding. https://gloki.example/mandate/c/i');
+  assert.equal(quoteText(t, rec, WORDS, false), 'To quote this result: Kibera Water, “Our well is dirty”, most hearts: “Clean the well”, 9 January 2027, open vote, 3 of 9 voted, not binding. https://gloki.example/mandate/c/i');
 });
 
 test('an open vote of verified members that closed by itself says how many could vote when it started', () => {
@@ -334,10 +334,10 @@ test('a members vote: a ballot from outside the list is not counted, and is said
     'All 2 counted ballots came from people on the voter list.',
     '1 ballot came from a person who could not vote. It is not counted.',
   ]);
-  assert.equal(quoteText(t, rec, WORDS, false), 'To quote this result: Kibera Water, “Our well is dirty”, most hearts: “Clean the well”, 9 January 2027, open vote, 2 of 3 voted, not audited, not binding. https://gloki.example/mandate/c/i');
+  assert.equal(quoteText(t, rec, WORDS, false), 'To quote this result: Kibera Water, “Our well is dirty”, most hearts: “Clean the well”, 9 January 2027, open vote, 2 of 3 voted, not binding. https://gloki.example/mandate/c/i');
   // Members only, or not known: neither the issue nor what won.
   for (const closed of [true, null]) {
-    assert.equal(quoteText(t, rec, WORDS, closed), 'To quote this result: Kibera Water, 9 January 2027, open vote, 2 of 3 voted, not audited, not binding. https://gloki.example/mandate/c/i');
+    assert.equal(quoteText(t, rec, WORDS, closed), 'To quote this result: Kibera Water, 9 January 2027, open vote, 2 of 3 voted, not binding. https://gloki.example/mandate/c/i');
   }
 });
 
@@ -372,7 +372,7 @@ test('a secret members vote: the poll\'s totals, and who had a ballot paper', ()
   assert.equal(reach[0], 'Who could vote: 4 of the 5 people who were members of Kibera Water when the vote started, the ones with a ballot paper. A member let each of them in.');
   assert.equal(reach[2], 'Secret vote: ballots carry no name.');
   assert.equal(reach[3], '2 of the 5 people who were members when the vote started had joined in the 7 days before.');
-  assert.match(quoteText(t, rec, WORDS, false), /secret vote, 3 of 4 voted, not audited, not binding\./);
+  assert.match(quoteText(t, rec, WORDS, false), /secret vote, 3 of 4 voted, not binding\./);
 });
 
 test('a plan this app cannot read, and a demo community open to anyone: no rule is claimed', () => {
