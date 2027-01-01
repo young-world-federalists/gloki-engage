@@ -74,7 +74,7 @@ const RoundResult: React.FC = () => {
             {data.result.winner !== null && round.record && <PassOn record={round.record} drafts={data.drafts} chosenId={data.result.winner} />}
             <Section title={t('pilot.result.check.title', 'What was checked')}>
               <RecountLine roundRef={ref} />
-              <p className={styles.note}>{ballotCheckText(t)}</p>
+              {ballotCheckText(t) && <p className={styles.note}>{ballotCheckText(t)}</p>}
             </Section>
             <Compare
               result={data.result}
@@ -177,7 +177,7 @@ const Before: React.FC = () => {
         </p>
       )}
       {voted && <p className={styles.line}>{t('pilot.result.before.voted', 'You have voted. There is nothing more to do until the result opens.')}</p>}
-      <p className={styles.note}>{ballotCheckText(t)}</p>
+      {ballotCheckText(t) && <p className={styles.note}>{ballotCheckText(t)}</p>}
       <div className={styles.actions}>
         {phase === 'writing' && (
           <Button onClick={() => navigate(paths.roundPath(ref, 'write'))}>{t('pilot.result.before.toDrafts', 'Go to the drafts')}</Button>

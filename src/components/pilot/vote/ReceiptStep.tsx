@@ -55,7 +55,7 @@ const ReceiptStep: React.FC<ReceiptStepProps> = ({ roundRef, receipts, lost, dra
             {closed
               ? t('pilot.vote.receipt.secretClosed', 'No name is attached to a ballot. Voting has closed, and anyone can check the count.')
               : t('pilot.vote.receipt.secret', 'No name is attached to a ballot. Ballots stay sealed until voting closes, and then anyone can check the count. The result opens {when}.', { when })}
-            <span className={styles.aside}>{ballotCheckText(t)}</span>
+            {ballotCheckText(t) && <span className={styles.aside}>{ballotCheckText(t)}</span>}
           </p>
         </div>
       )}

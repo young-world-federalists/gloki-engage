@@ -33,7 +33,6 @@ const sw: Dictionary = {
   'pilot.result.top3.two': "Rasimu mbili ziko katika tatu za juu za njia zote mbili.",
   'pilot.result.about.limits': "Inaonyesha walichochagua wanachama hawa, na haizungumzi kwa niaba ya mtu mwingine yeyote.",
   'pilot.result.about.checked': "Kuhusu programu ya kura: {check}",
-  'pilot.result.about.unchecked': "Programu ya kura bado haijakaguliwa na wataalamu wa nje.",
   'pilot.result.region.africa': "Afrika",
   'pilot.result.region.asiaPacific': "Asia na Pasifiki",
   'pilot.result.region.europe': "Ulaya",

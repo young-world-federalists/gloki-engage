@@ -212,8 +212,12 @@ first. (`server-side` and `ui` are the retired two-branch model; GitHub Pages is
   A `v: 1` plan or none keeps verified members, for good; so do open communities and pilot rounds.
   `services/pathway/voters.ts` and `hooks/useVoters.ts` are the only place that says who may vote: never ask
   `ruleFor('vote')` on a real page. A result says how far it reaches (`components/mandate/ResultReach.tsx`):
-  who could vote, how many of them are verified (as this device reads the list), who did, not binding; that
-  the software is not audited stands once, at the result's foot. Never write that a community or the voters "decided".
+  who could vote, how many of them are verified (as this device reads the list), who did, not binding. Never write
+  that a community or the voters "decided".
+- **No audit words, no to-do lists on screen** (1 Jan 2027, Eston): no page, share text or link preview says the
+  code is or is not audited or checked by outsiders, and none claims it was. Say what is true today for the
+  reader (what is not encrypted, what cannot be undone), never a list of work still to do. Code comments and
+  docs may still say "not audited".
 - **A result shows by itself** (27 Dec 2026, Eston): a vote that closes at a kept time (secret, or open with a
   fixed close) is at its Result for every reader once that time has passed; nobody publishes it. The ledger's
   stage stays `vote` (`set_stage` always asks for a passkey); the issue adapter and the demo layer answer

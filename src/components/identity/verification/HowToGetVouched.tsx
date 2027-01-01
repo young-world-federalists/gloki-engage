@@ -1,7 +1,6 @@
 import React from 'react';
 import { Button, LoadingState, useToast } from '../../shared';
 import { useT } from '../../../i18n';
-import { useDemoMode } from '../../../hooks/useDemoMode';
 import type { VerificationCtx } from '../../../services/verification';
 import AskByLink from './AskByLink';
 import NeedProfileCard from './NeedProfileCard';
@@ -17,24 +16,15 @@ interface HowToGetVouchedProps {
 }
 
 /**
- * What vouching means and what is planned, as two quiet lines. Inside the
- * how-to card, and on its own where a page lists the people to ask instead.
+ * What vouching means, as one quiet line. Inside the how-to card, and on its own where a
+ * page lists the people to ask instead.
  */
 export const VouchingNotes: React.FC = () => {
   const t = useT();
-  const isDemo = useDemoMode();
   return (
-    <>
-      <p className={styles.note}>
-        {t('verification.noMoney', 'Vouching only says: I know this person and they are real. There is no money and no debt.')}
-      </p>
-      {/* The demo walk-through still offers the planned routes (PathwayCards), so it does not call them planned. */}
-      {!isDemo && (
-        <p className={styles.note}>
-          {t('verification.planned', 'Video calls and invitations are planned. For now, people vouch by link.')}
-        </p>
-      )}
-    </>
+    <p className={styles.note}>
+      {t('verification.noMoney', 'Vouching only says: I know this person and they are real. There is no money and no debt.')}
+    </p>
   );
 };
 

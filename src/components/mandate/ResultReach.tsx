@@ -22,7 +22,7 @@ interface ResultReachProps {
  * "How far this result reaches" (council plan, December 2026, decision 3): who could vote, how many
  * of them are verified, who did, whether ballots carry names, and that the result is not binding.
  * Built from the record, on every mandate and every vote with no winner. Never folded, and printed.
- * That the software is not audited stands once, at the foot of the result.
+ * The app says nothing about an audit (Eston, 1 Jan 2027).
  */
 const ResultReach: React.FC<ResultReachProps> = ({ record, community, communityId, level = 2, verified = null }) => {
   const { t, tn } = useI18n();

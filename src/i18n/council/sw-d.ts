@@ -21,9 +21,9 @@ const sw: Dictionary = {
   'council.d.result.turnout.other': "Watu {n} kati ya {v} walioweza kupiga kura walipiga kura.",
   'council.d.result.people.one': "Mtu {n} alipiga kura.",
   'council.d.result.people.other': "Watu {n} walipiga kura.",
-  'council.d.result.noteOpen': "Kura ya wazi, haijakaguliwa, haifungi mtu.",
-  'council.d.result.noteSecret': "Kura ya siri, haijakaguliwa, haifungi mtu.",
-  'council.d.result.note': "Haijakaguliwa, haifungi mtu.",
+  'council.d.result.noteOpen': "Kura ya wazi, haifungi mtu.",
+  'council.d.result.noteSecret': "Kura ya siri, haifungi mtu.",
+  'council.d.result.note': "Haifungi mtu.",
   'council.d.result.finished': "{community} imemaliza kupiga kura kwenye Gloki.",
   'council.d.result.membersRead': "Wanachama wanaweza kusoma matokeo hapa:",
 };

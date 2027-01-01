@@ -173,8 +173,8 @@ const KeepsPage: React.FC = () => {
         push
           ? t('council.j.keeps.noMail', 'It sends you no email. It sends notifications only if you turn them on.')
           : t('council.c.keeps.noMail', 'It sends you no email and no notification.'),
-        // docs/MESSAGES.md, the limits; services/crypto/README.md: not reviewed.
-        ...when(messages, t('people.keeps.unchecked', 'The encryption code for messages comes from Matrix. No outside expert has checked how Gloki uses it yet, and you also have to trust your phone, your own server and this website.')),
+        // docs/MESSAGES.md, the limits.
+        ...when(messages, t('people.keeps.unchecked', 'The encryption code for messages comes from Matrix. You have to trust your phone, your own server and this website.')),
       ],
     },
   ];
@@ -184,7 +184,7 @@ const KeepsPage: React.FC = () => {
       <div className={styles.content}>
         {/* The title renders in the AppHeader block (D3), or in SignedOutInfo. */}
         <p className={styles.text}>
-          {t('council.c.keeps.intro', 'This page says what Gloki stores and who can read it. It is not a privacy notice. A full notice is being written.')}
+          {t('council.c.keeps.intro', 'This page says what Gloki stores and who can read it. It is not a privacy notice.')}
         </p>
 
         {sections.map((section) => (

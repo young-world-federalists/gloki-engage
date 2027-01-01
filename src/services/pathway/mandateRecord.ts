@@ -429,8 +429,7 @@ function verifiedLines(rec: MandateRecord, verified: number | null | undefined):
 
 /**
  * "How far this result reaches": who could vote, how many are verified, who voted, how, and that it
- * is not binding. That the software is not audited is said once, at the foot of the result
- * (`council.a.earlyNote`), not in this box (Eston, 27 Dec 2026).
+ * is not binding. The app says nothing about an audit (Eston, 1 Jan 2027).
  */
 export function reachLines(rec: MandateRecord, w: Pick<RecordWords, 'community'> & { verified?: number | null }): Msg[] {
   return [
@@ -596,7 +595,6 @@ export function tookPartLines(rec: MandateRecord, took: TookPart, verified?: num
     // "verified members" is already in the line above for a vote of verified members.
     ...(rec.who === 'members' ? verifiedLines(rec, verified) : []),
     openOrSecret(rec),
-    // That the software is not audited stands once, at the foot of the result (Eston, 27 Dec 2026: not in bold up here).
     msg('council.v.binds', 'It binds no one. Pledges bind no one either.'),
   ];
 }
@@ -795,7 +793,7 @@ export function quoteText(t: TFunction, rec: MandateRecord, w: RecordWords, memb
     rec.secret ? t('council.a.quote.secret', 'secret vote') : t('council.a.quote.open', 'open vote'),
     v === null ? t('council.a.quote.voted', '{n} voted', { n }) : t('council.a.quote.votedOf', '{n} of {v} voted', { n, v }),
     rec.counted !== null && rec.counted < rec.ballots ? t('council.v.quoteCounted', '{counted} of {cast} ballots counted', { counted: rec.counted, cast: rec.ballots }) : '',
-    t('council.a.quote.limits', 'not audited, not binding'),
+    t('council.a.quote.limits', 'not binding'),
   ];
   return t('council.a.quote.line', 'To quote this result: {facts}. {link}', { facts: facts.filter(Boolean).join(', '), link: w.link });
 }

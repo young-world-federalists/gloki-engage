@@ -50,7 +50,7 @@ const AboutPage: React.FC = () => {
             {isBeta
               ? t(
                   'about.today.beta',
-                  'This is a test version. It has sign-up with a passkey, vouching by people who know you, and one shared forum. Communities, issues and voting are being built and are not part of this test.',
+                  'This is a test version. It has sign-up with a passkey, vouching by people who know you, and one shared forum. Communities, issues and voting are not part of this test.',
                 )
               : t(
                   'council.c.about.today',
@@ -60,10 +60,10 @@ const AboutPage: React.FC = () => {
           <p className={styles.text}>
             {hasPeople('messages') ? t(
               'people.about.notYet',
-              'Not done yet: apart from the words of messages, what you store is not encrypted, so whoever runs your node can read it. A lost passkey cannot be recovered. The software has not had a security audit.',
+              'Apart from the words of messages, what you store is not encrypted, so whoever runs your node can read it. A lost passkey cannot be recovered.',
             ) : t(
               'about.today.notYet',
-              'Not done yet: what you store is not encrypted, so whoever runs your node can read it. A lost passkey cannot be recovered. The software has not had a security audit.',
+              'What you store is not encrypted, so whoever runs your node can read it. A lost passkey cannot be recovered.',
             )}
           </p>
           {/* Not in the beta: the page speaks of communities and votes, which the beta does not have. */}
