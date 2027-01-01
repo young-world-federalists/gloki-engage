@@ -153,6 +153,68 @@ test('a list asked of one node is never given to the session on another', async 
   assert.deepEqual((await app.myContracts()).map((c) => c.id), ['on-the-second']);
 });
 
+test('a contract the node is still creating is waited for, and never handed on without its id', async () => {
+  // As ibc-go lists it in that moment: some of its fields, the id not among them (the join page once ended on the error page over it).
+  const half = { name: 'Community', contract: 'x', role: 'partner' };
+  const answers: unknown[][] = [[{ id: C }, half], [{ id: C }, half], [{ id: C }, { ...half, id: '0xnew' }]];
+  does.list = async () => answers.shift() ?? [];
+  const asked = app.myContracts(true);
+  await pass(0);
+  await pass(400);
+  await pass(400);
+  assert.deepEqual((await asked).map((c) => c.id), [C, '0xnew']);
+  assert.equal(lists, 3);
+
+  // One that stays that way is left out, and the others are there.
+  does.list = async () => [{ id: C }, half, { ...half, id: '' }];
+  lists = 0;
+  const stuck = app.myContracts(true);
+  for (let i = 0; i < 5; i++) await pass(400);
+  assert.deepEqual((await stuck).map((c) => c.id), [C]);
+  assert.equal(lists, 5);
+
+  // Reads do not each wait for the looks: that list serves for ten seconds, unless the caller wants a new one.
+  for (let i = 0; i < 4; i++) assert.equal(await app.read(C, 'get_details'), 'read');
+  assert.equal(lists, 5);
+  does.list = async () => [{ id: C }, { ...half, id: '0xnew' }];
+  assert.deepEqual((await app.myContracts(true)).map((c) => c.id), [C, '0xnew']);
+  does.list = async () => [{ id: C }, half];
+  const again = Promise.all([app.myContracts(true), app.myContracts(true)]);
+  for (let i = 0; i < 5; i++) await pass(400);
+  await again;
+  assert.equal(lists, 11); // both callers shared the five looks
+  await pass(10_000);
+  does.list = async () => [{ id: C }, { ...half, id: '0xnew' }];
+  assert.deepEqual((await app.myContracts()).map((c) => c.id), [C, '0xnew']);
+});
+
+test('"has none" is never said of a contract the node lists without its id: the caller would make a second', async () => {
+  const profile = { name: 'my profile', contract: 'DigitalAgent.sol:DigitalAgent', role: 'partner' };
+  const ask = async (rows: unknown[], orMake?: string): Promise<string> => {
+    does.list = async () => rows;
+    const asked = app.myContracts(true, orMake).then((l) => l.map((c) => c.id).join(), (err: unknown) => `${errorKind(err)} ${isUnreachable(err)}`);
+    for (let i = 0; i < 5; i++) await pass(400);
+    return asked;
+  };
+  assert.equal(await ask([{ id: C }, profile], 'DigitalAgent'), 'network true');
+  assert.equal(await ask([{ id: C }, { name: 'something', role: 'partner' }], 'DigitalAgent'), 'network true');
+  // Another contract stuck that way locks nobody out, nor does a row that says nothing.
+  assert.equal(await ask([{ id: C }, profile], 'CommunityDoor'), C);
+  assert.equal(await ask([{ id: C }, { role: 'partner' }], 'DigitalAgent'), C);
+  assert.equal(await ask([{ id: C }, profile]), C);
+});
+
+test('a session that ends while the node is still creating a contract gets no list of the next one', async () => {
+  does.list = async () => [{ name: 'half' }];
+  const how = watch(app.myContracts(true));
+  await pass(0);
+  does.list = async () => [{ id: 'on-the-second' }];
+  await app.resume('https://second.test', ME);
+  await pass(400);
+  assert.equal(how.now(), 'signed-out signedOut');
+  assert.deepEqual((await app.myContracts()).map((c) => c.id), ['on-the-second']);
+});
+
 test('a read with no answer ends as unreachable', async () => {
   does.read = never;
   const how = watch(app.read(C, 'get_details'));

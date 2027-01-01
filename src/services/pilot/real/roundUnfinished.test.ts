@@ -22,7 +22,7 @@ globalThis.localStorage = memoryStorage();
 const { createRound } = await loadStubbed<{ createRound(input: NewRound): Promise<RoundRef> }>('./round.ts', import.meta.url, {
   '/store': { store: { getState: () => ({ user: { serverUrl: 'https://node.test' } }) } },
   '/ibc': { currentAgent: () => ME, join: nothing, read: async () => true, myContracts: nothing },
-  '/contractSources': { COMMUNITY: {} },
+  '/contractSources': { DIGITAL_AGENT: {}, COMMUNITY: {} },
   '/contractHosts': {
     hostedContract: () => ({
       read: async ({ name }: { name: string }) => {

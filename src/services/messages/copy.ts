@@ -25,7 +25,7 @@ interface Found {
 
 /** The copy made under this key, if there is one. */
 async function find(o: CopyOwner): Promise<Found | null> {
-  const mine = (await myContracts())
+  const mine = (await myContracts(false, BACKUP.contractName))
     .filter((c) => c.role === 'partner' && (c.contract ?? '').split(':').pop() === BACKUP.contractName)
     .map((c) => c.id)
     .sort();

@@ -50,11 +50,23 @@ export function isWrongTime(err: unknown): boolean {
  * of it answers a restart with an empty page, which the client cannot read as
  * JSON). Also a request turned away for its time (`isWrongTime`): the session is as good as before.
  * Also true for the text of such an error, which is all the store keeps.
+ * Any TypeError or SyntaxError counts, a fault in the app's own code too: a session kept for nothing does less harm than one lost.
  */
 export function isUnreachable(err: unknown): boolean {
   if (err instanceof TypeError || err instanceof SyntaxError || errorCode(err) === 'unreachable' || isWrongTime(err)) return true;
   const message = err instanceof Error ? err.message : String(err ?? '');
   return /failed to fetch|networkerror|load failed|timed? ?out|in time|\bunreachable\b|^SyntaxError\b/i.test(message);
+}
+
+/**
+ * Why a kept session could not be resumed, or null when the session itself ended. A wrong clock counts
+ * as "not reached" for the session (`isUnreachable`), but the person has something to put right, so the
+ * words differ (components/identity/ResumeFailed.tsx).
+ */
+export type ResumeFailure = 'clock' | 'unreachable';
+export function resumeFailure(err: unknown): ResumeFailure | null {
+  if (isWrongTime(err)) return 'clock';
+  return isUnreachable(err) ? 'unreachable' : null;
 }
 
 const BY_CODE: Record<string, ErrorKind> = {

@@ -13,7 +13,7 @@ const nothing = () => { throw new Error('not part of this test'); };
 const { coded } = await loadStubbed<{ coded<T>(work: () => Promise<T>): Promise<T> }>('./round.ts', import.meta.url, {
   '/store': { store: { getState: () => ({ user: {} }) } },
   '/ibc': { currentAgent: nothing, join: nothing, read: nothing, myContracts: nothing },
-  '/contractSources': { COMMUNITY: {} },
+  '/contractSources': { DIGITAL_AGENT: {}, COMMUNITY: {} },
   '/contractHosts': { hostedContract: nothing },
   '/glokiEngageCommunity': {
     NO_BALLOT_PAPERS: '', answersVisitors: nothing, communityAccess: nothing, getBallotPapers: nothing, getCommunityDetails: nothing,

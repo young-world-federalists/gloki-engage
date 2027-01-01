@@ -22,18 +22,17 @@ export interface Knock {
 
 let door: { agent: string; id: Promise<string | null> } | null = null;
 
-/** The signed-in person's door, if they have one. */
+/** The signed-in person's door, if they have one. Throws when their node did not say. */
 function findMyDoor(): Promise<string | null> {
   const agent = currentAgent();
   if (!agent || isDemoDataMode()) return Promise.resolve(null);
   if (door?.agent === agent) return door.id;
-  const id = myContracts()
+  const id = myContracts(false, DOOR.contractName)
     // The node names a contract "<file>:<name>"; the door is the one this person deployed (a partner of it).
-    .then((list) => list.find((c) => (c.contract ?? '').split(':').pop() === DOOR.contractName && c.role === 'partner')?.id ?? null)
-    .catch(() => null);
+    .then((list) => list.find((c) => (c.contract ?? '').split(':').pop() === DOOR.contractName && c.role === 'partner')?.id ?? null);
   door = { agent, id };
-  void id.then((found) => {
-    if (!found && door?.id === id) door = null; // not there yet: look again next time
+  void id.catch(() => null).then((found) => {
+    if (!found && door?.id === id) door = null; // not there yet, or not known: look again next time
   });
   return id;
 }
@@ -77,7 +76,7 @@ export async function knock(
 
 /** Every knock at the person's own door, newest first; none without a door. */
 export async function knocksAtMyDoor(): Promise<Knock[]> {
-  const id = await findMyDoor();
+  const id = await findMyDoor().catch(() => null);
   if (!id) return [];
   const list = (await read(id, 'get_knocks')) as Record<string, unknown>[] | null;
   return (list ?? [])
@@ -98,6 +97,6 @@ export function onKnock(listener: () => void): () => void {
     if (!event.contract || event.action !== 'contract_write') return;
     void findMyDoor().then((id) => {
       if (id && id === event.contract) listener();
-    });
+    }, () => undefined);
   });
 }

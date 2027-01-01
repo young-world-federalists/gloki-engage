@@ -15,6 +15,7 @@ import StagingNotice from './components/shared/StagingNotice';
 import { setDemoDataMode } from './services/dataMode';
 import { DemoFlagUrlSync, useDemoMode } from './hooks/useDemoMode';
 import { useI18n } from './i18n';
+import { checkInviteEntry } from './utils/inviteHistory';
 import { tryHydrateFromHash } from './services/demo/demoUrlShare';
 import { useAppSelector } from './store/hooks';
 import { useT } from './i18n';
@@ -145,6 +146,15 @@ function DataModeReset() {
   return null;
 }
 
+// An invitation the app opens itself (from the welcome steps, say) is a new history entry: marked like
+// one that came from a link, so that Back does not bring it back after a sign-out. A replace by the router
+// drops the mark (the join page changing its own address, say): it gets a new `key`, and is marked again.
+function InviteEntryMark() {
+  const { key, pathname, search } = useLocation();
+  useEffect(() => { checkInviteEntry(import.meta.env.BASE_URL); }, [key, pathname, search]);
+  return null;
+}
+
 // S42 — in the beta every pipeline route (communities, initiatives, stage
 // feeds, mandates, the organization home) sends the visitor back to `/`.
 // The routes and their components stay in the bundle; the flag hides them.
@@ -218,6 +228,7 @@ function AppContent() {
             <StagingNotice />
             <Suspense fallback={loading}>
               <DataModeReset />
+              <InviteEntryMark />
               <DemoFlagUrlSync />
               <Routes>
                 {PILOT_ROUTES && (
@@ -251,6 +262,7 @@ function AppContent() {
           <OfflineBanner />
           <Suspense fallback={<div className="loading-container"><div className="loading-spinner"></div><p>{t('common.loading', 'Loading…')}</p></div>}>
             <DataModeReset />
+            <InviteEntryMark />
             <DemoFlagUrlSync />
             <ScrollReset />
             {pushOffered() && <Suspense fallback={null}><PushKeeper /></Suspense>}

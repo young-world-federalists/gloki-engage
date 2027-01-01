@@ -17,7 +17,7 @@
 import { store } from '../../../store';
 import { currentAgent, join, myContracts, read, type ContractHost } from '../../ibc';
 import { errorCode as thrownCode } from '../../errorText';
-import { COMMUNITY } from '../../contractSources';
+import { COMMUNITY, DIGITAL_AGENT } from '../../contractSources';
 import { hostedContract, type HostedContract } from '../../contractHosts';
 import {
   NO_BALLOT_PAPERS, answersVisitors, communityAccess, getBallotPapers, getCommunityDetails, getCommunityMembers,
@@ -558,7 +558,7 @@ export function makePersonalInvite(ref: RoundRef): Promise<string> {
 async function myProfileContract(): Promise<string> {
   const known = store.getState().user.digitalAgentContractId;
   if (known) return known;
-  const found = findDigitalAgentContract((await myContracts(true)).map((c) => ({ id: c.id, name: c.name ?? '' }) as IContract));
+  const found = findDigitalAgentContract((await myContracts(true, DIGITAL_AGENT.contractName)).map((c) => ({ id: c.id, name: c.name ?? '' }) as IContract));
   if (!found) throw pilotError('no-profile', 'give your name and country first');
   return found.id;
 }

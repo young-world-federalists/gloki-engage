@@ -102,9 +102,9 @@ export async function readCard(agent: string): Promise<PersonCardView | null> {
   }
 }
 
-/** The signed-in person's card contract: the one their profile names, else the first of them. */
-async function myCardId(): Promise<string | null> {
-  const mine = (await myContracts())
+/** The signed-in person's card contract: the one their profile names, else the first of them. `orMake`: the caller makes one when there is none. */
+async function myCardId(orMake = false): Promise<string | null> {
+  const mine = (await myContracts(false, orMake ? PERSON_CARD.contractName : undefined))
     .filter((c) => c.role === 'partner' && (c.contract ?? '').split(':').pop() === PERSON_CARD.contractName)
     .map((c) => c.id)
     .sort();
@@ -142,7 +142,7 @@ let making: { agent: string; id: Promise<string> } | null = null;
 export async function ensureCard({ quiet }: { quiet: boolean }): Promise<string> {
   const me = currentAgent();
   if (!me || isDemoDataMode()) throw coded('Not signed in to a node', 'signed-out');
-  const found = await myCardId();
+  const found = await myCardId(true);
   if (found) return found;
   if (making?.agent !== me) {
     const id = deploy({ ...PERSON_CARD, name: 'Person card', args: {}, quiet }).finally(() => {
