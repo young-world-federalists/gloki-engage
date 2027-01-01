@@ -7,6 +7,8 @@ import { checkInviteEntry, isInviteAddress, keepInvitePage, noteSignOut, watchIn
 
 const KEY = 'ab'.repeat(32);
 const JOIN = `/base/identity/join?invite=abc#k=${KEY}`;
+/** The form with the invitation after the "#" too. */
+const JOIN_HASH = `/base/identity/join#invite=abc&k=${KEY}`;
 const ROUND = `/base/invite?i=abc#k=${KEY}`;
 
 type State = Record<string, unknown> | null;
@@ -57,6 +59,7 @@ beforeEach(() => {
       location: {
         get pathname() { return entries[at].url.pathname; },
         get search() { return entries[at].url.search; },
+        get hash() { return entries[at].url.hash; },
         reload: () => { reloads += 1; },
       },
       history: {
@@ -69,7 +72,7 @@ beforeEach(() => {
 });
 
 test('Back after a sign-out finds no invitation and no key, whether the page is loaded again or not', () => {
-  for (const [link, loadedAgain] of [[JOIN, false], [JOIN, true], [ROUND, false], [ROUND, true]] as const) {
+  for (const [link, loadedAgain] of [[JOIN, false], [JOIN, true], [JOIN_HASH, false], [JOIN_HASH, true], [ROUND, false], [ROUND, true]] as const) {
     entries = [];
     at = -1;
     push(link);
@@ -85,13 +88,42 @@ test('Back after a sign-out finds no invitation and no key, whether the page is 
 });
 
 test('until someone signs out the invitation stays: after a reload, signing in, and Back', () => {
-  push(JOIN);
+  for (const link of [JOIN, JOIN_HASH]) {
+    push(link);
+    load();
+    load();
+    assert.equal(here(), link);
+    push('/base/identity/keeps', { idx: 1 });
+    go(-1);
+    assert.equal(here(), link);
+  }
+});
+
+test('the join page moving the invitation behind the "#" leaves the entry marked', () => {
+  for (const signedOut of [false, true]) {
+    push(JOIN);
+    load();
+    // As the router replaces an address: a state of its own, the mark not in it. Then App.tsx, InviteEntryMark.
+    window.history.replaceState({ usr: null, key: 'k', idx: 0 }, '', JOIN_HASH);
+    assert.equal(checkInviteEntry('/base/'), false);
+    assert.equal(entries[at].state?.signOut, kept.get('gloki.lastSignOut'));
+    push('/base/', { idx: 1 });
+    if (signedOut) noteSignOut();
+    go(-1);
+    assert.equal(here(), signedOut ? '/base/' : JOIN_HASH);
+    load();
+    assert.equal(here(), signedOut ? '/base/' : JOIN_HASH);
+  }
+});
+
+test('an invitation put into the address by hand, on a join page already open, is put away too', () => {
+  push('/base/identity/join');
   load();
+  push(JOIN_HASH); // no load: only what stands after the "#" changed, and the browser says "popstate"
+  tell('popstate');
+  noteSignOut();
   load();
-  assert.equal(here(), JOIN);
-  push('/base/identity/keeps', { idx: 1 });
-  go(-1);
-  assert.equal(here(), JOIN);
+  assert.equal(here(), '/base/');
 });
 
 test('the same link opened again after the sign-out works, and is put away by the next one', () => {
@@ -148,8 +180,14 @@ test('a page the browser kept whole is loaded again after a sign-out, and only t
 });
 
 test('only the two invitation pages count', () => {
-  for (const [path, search] of [['/identity/join', '?invite=x'], ['/base/identity/join/', '?demo=false&invite='], ['/invite', '?i=x']]) assert.equal(isInviteAddress(path, search), true, path + search);
-  for (const [path, search] of [['/identity/join', ''], ['/invite', ''], ['/community/0x1', '?invite=x'], ['/', '?i=x']]) assert.equal(isInviteAddress(path, search), false, path + search);
+  for (const [path, search, hash] of [
+    ['/identity/join', '?invite=x', ''], ['/base/identity/join/', '?demo=false&invite=', ''], ['/invite', '?i=x', ''],
+    ['/identity/join', '', '#invite=x'], ['/base/identity/join/', '?demo=false', `#invite=x&k=${KEY}`], ['/identity/join', '', `#k=${KEY}&invite=x`],
+  ]) assert.equal(isInviteAddress(path, search, hash), true, path + search + hash);
+  for (const [path, search, hash] of [
+    ['/identity/join', '', ''], ['/invite', '', ''], ['/community/0x1', '?invite=x', ''], ['/', '?i=x', ''],
+    ['/identity/join', '', '#content'], ['/community/0x1', '', '#invite=x'], ['/', '', '#invite=x'],
+  ]) assert.equal(isInviteAddress(path, search, hash), false, path + search + hash);
 });
 
 test('a sign-out in another tab does not reload the page under a running sign-in or over typed text', () => {
@@ -242,7 +280,7 @@ test('an address with no file of its own goes through 404.html and keeps its mar
     assert.equal(tab.size, 0);
     load();
   };
-  for (const link of [`/invite?i=abc#k=${KEY}`, `/identity/join?invite=abc#k=${KEY}`, `/identity/join/?invite=abc&x=1#k=${KEY}`]) {
+  for (const link of [`/invite?i=abc#k=${KEY}`, `/identity/join?invite=abc#k=${KEY}`, `/identity/join/?invite=abc&x=1#k=${KEY}`, `/identity/join#invite=abc&k=${KEY}`, `/identity/join/?x=1#invite=abc&k=${KEY}`]) {
     push(link);
     served();
     assert.equal(here(), link);

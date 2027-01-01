@@ -147,7 +147,8 @@ function DataModeReset() {
 }
 
 // An invitation the app opens itself (from the welcome steps, say) is a new history entry: marked like
-// one that came from a link, so that Back does not bring it back after a sign-out.
+// one that came from a link, so that Back does not bring it back after a sign-out. A replace by the router
+// drops the mark (the join page changing its own address, say): it gets a new `key`, and is marked again.
 function InviteEntryMark() {
   const { key, pathname, search } = useLocation();
   useEffect(() => { checkInviteEntry(import.meta.env.BASE_URL); }, [key, pathname, search]);

@@ -47,10 +47,14 @@ function lastSignOut(): string | null {
   }
 }
 
-/** Whether an address of this site is one that opens an invitation, whatever it is worth. */
-export function isInviteAddress(pathname: string, search: string): boolean {
+/**
+ * Whether an address of this site is one that opens an invitation, whatever it is worth. A community's
+ * stands as `?invite=` or, like its key, after the "#" (`#invite=`); a round's as `?i=` alone.
+ */
+export function isInviteAddress(pathname: string, search: string, hash: string): boolean {
   const params = new URLSearchParams(search);
-  return (/\/identity\/join\/?$/.test(pathname) && params.has(INVITE_PARAM)) || (/\/invite\/?$/.test(pathname) && params.has(ROUND_PARAM));
+  if (/\/invite\/?$/.test(pathname)) return params.has(ROUND_PARAM);
+  return /\/identity\/join\/?$/.test(pathname) && (params.has(INVITE_PARAM) || new URLSearchParams(hash.slice(1)).has(INVITE_PARAM));
 }
 
 /** Someone signed out: every invitation opened in this browser until now is put away (`checkInviteEntry`). */
@@ -73,8 +77,8 @@ export function noteSignOut(): void {
  * `base`: the site's base (`import.meta.env.BASE_URL`).
  */
 export function checkInviteEntry(base: string): boolean {
-  const { pathname, search } = window.location;
-  if (!isInviteAddress(pathname, search)) return false;
+  const { pathname, search, hash } = window.location;
+  if (!isInviteAddress(pathname, search, hash)) return false;
   const state = window.history.state as Record<string, unknown> | null;
   const now = lastSignOut();
   const mark = state?.[MARK];
