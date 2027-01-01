@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { build } from './build.mjs';
 import { pack, safeName, unpack } from './tar.mjs';
 
@@ -54,4 +55,11 @@ test('a release holds the box, the updater, what they import and read, and not t
   const pkg = JSON.parse(unpack(tar).find((f) => f.name.endsWith('/package.json') && f.name.split('/').length === 2).data);
   assert.equal(pkg.name, 'gloki-ballot-box');
   assert.ok(!('react' in (pkg.dependencies ?? {})));
+});
+
+test('the README names the version a keeper would copy', () => {
+  const version = readFileSync(new URL('../VERSION', import.meta.url), 'utf8').trim();
+  const readme = readFileSync(new URL('./README.md', import.meta.url), 'utf8');
+  assert.ok(readme.includes(`V=${version} `), `README.md still says another version than ${version}`);
+  assert.ok(readme.includes(`box-v${version}`) && readme.includes(`sign.sh ${version} `));
 });

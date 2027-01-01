@@ -14,7 +14,7 @@ On a Debian or Ubuntu server with systemd, an ibc node, Node.js 22.18 or later,
 and (once the stewards have made their joint key) a drand daemon:
 
 ```sh
-V=1.0.2   # the newest release: https://github.com/young-world-federalists/gloki-engage/releases
+V=1.0.3   # the newest release: https://github.com/young-world-federalists/gloki-engage/releases
 curl -LO https://github.com/young-world-federalists/gloki-engage/releases/download/box-v$V/ballot-box-$V.tar
 tar -xf ballot-box-$V.tar
 sudo ballot-box-$V/tools/ballot-box/release/install.sh \
@@ -145,10 +145,10 @@ the system (`unattended-upgrades`); the box survives the restarts they cause.
 ## For a signer: signing a release
 
 1. Someone raises `tools/ballot-box/VERSION`, merges it, and pushes the tag:
-   `git tag box-v1.0.2 && git push origin box-v1.0.2`. A workflow builds the
+   `git tag box-v1.0.3 && git push origin box-v1.0.3`. A workflow builds the
    release from the tag and publishes it, unsigned.
 2. Each signer, on their own computer, in a checkout of this repository:
-   `tools/ballot-box/release/sign.sh 1.0.2 <your name> <your ssh key>`.
+   `tools/ballot-box/release/sign.sh 1.0.3 <your name> <your ssh key>`.
    It rebuilds the release from the tag, refuses if the published copy differs
    by one byte, shows what changed since the last release, asks, signs,
    says whether the signature counts under that name with the release's list
@@ -163,6 +163,9 @@ key on it):
 ```sh
 ssh-keygen -t ed25519-sk -C "gloki box releases" -f ~/.ssh/gloki-box-signing   # or -t ed25519 without a hardware key
 ```
+
+A hardware key needs OpenSSH 8.2 or later on the signer's computer and on each
+box's server (`ssh -V`); the key asks for a touch at every signature.
 
 The public half (`~/.ssh/gloki-box-signing.pub`) goes in `allowed_signers` as
 `<name> namespaces="gloki-ballot-box" <the public key>`, one line for each
