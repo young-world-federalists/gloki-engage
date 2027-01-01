@@ -1989,6 +1989,7 @@ const sw: Dictionary = {
   'error.noFounder': 'Timu ya mradi bado haijamtaja mtu wa kwanza, kwa hiyo hakuna anayeweza kuanza.',
   'error.notFounder': 'Mtu aliyetajwa na timu ya mradi pekee ndiye anayeweza kuanza hili, na si akaunti hii. Hakuna kilichobadilishwa.',
   'error.notStarted': 'Bado hakuna aliyethibitishwa kwenye mtandao huu, kwa hiyo hakuna anayeweza kukudhamini. Rudi timu ya mradi ikishaanza.',
+  'error.alreadyStarted': 'Orodha ya watu waliothibitishwa tayari imeanzishwa, huenda kutoka dirisha lingine. Haikuanzishwa mara ya pili. Ukurasa huu unaonyesha hali ilivyo sasa.',
   'error.placeTaken': 'Mtu mwingine anathibitishwa sasa. Wakati watu waliothibitishwa ni chini ya wanne, mtu mmoja tu anaweza kuthibitishwa kwa wakati mmoja. Jaribu tena nafasi ikiwa wazi.',
   'error.tooLong': 'Maandishi au anwani moja ni ndefu kuliko mtandao unavyokubali, kwa hiyo hakuna kilichohifadhiwa.',
   'verification.request.takeBack': 'Ondoa ombi',

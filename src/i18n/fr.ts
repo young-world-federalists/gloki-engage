@@ -1991,6 +1991,7 @@ const fr: Dictionary = {
   'error.noFounder': 'L’équipe du projet n’a pas encore désigné la première personne : personne ne peut donc commencer.',
   'error.notFounder': 'Seule la personne désignée par l’équipe du projet peut commencer, et ce n’est pas ce compte. Rien n’a été modifié.',
   'error.notStarted': 'Personne n’est encore vérifié sur ce réseau : personne ne peut donc se porter garant de vous. Revenez quand l’équipe du projet aura commencé.',
+  'error.alreadyStarted': 'La liste des personnes vérifiées a déjà été commencée, peut-être depuis une autre fenêtre. Elle n’a pas été commencée une deuxième fois. Cette page montre où en sont les choses maintenant.',
   'error.placeTaken': 'Quelqu’un d’autre est en cours de vérification. Tant que moins de quatre personnes sont vérifiées, une seule personne peut être vérifiée à la fois. Réessayez quand la place sera libre.',
   'error.tooLong': 'Un texte ou une adresse est plus long que ce que le réseau accepte : rien n’a été enregistré.',
   'verification.request.takeBack': 'Retirer',

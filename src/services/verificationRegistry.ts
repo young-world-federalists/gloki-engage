@@ -376,7 +376,10 @@ export async function becomeFounder(me: RegistryIdentity): Promise<void> {
   // second contract, so one that is recorded already is found out first. A
   // contract deployed by an earlier try, stopped before registering, is reused,
   // but only one of today's source (a list this person founded under earlier
-  // settings has other reads and rules), and only if nobody used it (isUnused).
+  // settings has other reads and rules), only if visitors can read it (one that
+  // was put away below stays closed to them), and only if nobody used it
+  // (isUnused). One that cannot be read, such as a deploy the node refused, is
+  // passed over: it must not stand in the way of a new list.
   const file = Object.keys(VERIFICATION.source)[0];
   const [founder, recorded, held] = await Promise.all([getFounder(), getVerificationLocation(), myContracts(true)]);
   if (!founder) throw new Error('No founder is named yet');
@@ -386,13 +389,15 @@ export async function becomeFounder(me: RegistryIdentity): Promise<void> {
   let deployed = lists.find((c) => c.id === recorded?.contract);
   if (recorded && !deployed) throw new Error('Verification has already started');
   for (const c of deployed ? [] : lists) {
-    if (c.source?.[file] !== VERIFICATION.source[file] || !(await isUnused(c.id, me))) continue;
+    if (!c.public || c.source?.[file] !== VERIFICATION.source[file] || !(await isUnused(c.id, me).catch(() => false))) continue;
     deployed = c;
     break;
   }
   // An earlier list cannot be changed or taken away, but this person's node can
-  // stop showing it to visitors, where it does that without asking.
-  for (const earlier of lists) if (earlier !== deployed) void closeToVisitorsQuietly(earlier.id);
+  // stop showing it to visitors, where it does that without asking. One that is
+  // not public is left alone: it may be another window's, live a moment ago and
+  // about to be made public and recorded.
+  for (const earlier of lists) if (earlier !== deployed && earlier.public) void closeToVisitorsQuietly(earlier.id);
   const contractId = deployed?.id ?? (await deploy({
     ...VERIFICATION,
     name: VERIFICATION_CONTRACT_NAME,

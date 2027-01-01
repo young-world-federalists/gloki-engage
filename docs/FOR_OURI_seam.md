@@ -91,12 +91,17 @@ audited. Every earlier signature and every rule about who reads what is kept.
    vote. An open or secret vote of verified members that still runs has no voters until people are
    verified again, so let none run.
 2. On the node: `node tools/setup-application.mjs <node url> <the same key file> <founder's agent id>`.
+   Use the tool of this version: the one published on main before it ignores a founder's id or `--reset`
+   and does an ordinary run. Check that it prints "account: already registered" and "Forum: already
+   deployed". If it says "made a new key", the path of the key file is wrong and it has made a new, empty
+   account: do not use the settings it prints.
    The founder finds their agent id on their profile page in the app. Same account, the same forum
    (its posts stay), a new `ApplicationSettings` and so a new `VITE_APPLICATION_SETTINGS_CONTRACT`. The
    tool reads the founder back unsigned and says who may start the list, or that nobody can. Copy the
    id with its capital letters: they are its check, and the tool warns when there are none.
 3. Set the new value for staging, main and the pilot site. Publish staging.
-4. The founder presses "Get verified" there ("For the project team") and sees that they are verified.
+4. The founder presses "Get verified" there ("For the project team") and sees that they are verified. At
+   this first press their node opens its own page once, to ask them to trust the new sources.
 5. Check with an unsigned `get_verification` that the settings name that list and the founder's node
    (running the setup tool again, with nothing after the key file, prints both).
 6. Publish main and the pilot site, and check the value in each published site: one left on the old
@@ -104,14 +109,22 @@ audited. Every earlier signature and every rule about who reads what is kept.
 
 **Starting the list again later.** `node tools/setup-application.mjs <node url> <key file> --reset` takes
 the recorded list out of the settings and does nothing else; it prints what it did and reads it back
-unsigned. It cannot be undone: nobody is verified until the founder presses "Get verified" again, which
-starts a new, empty list. To change the founder, name the new one first (the same command with their
+unsigned. It cannot be undone: in a page loaded after it nobody is verified until the founder presses "Get
+verified" again. **Everyone reloads first, the founder too**: a page that was open keeps showing and using
+the old list until it is reloaded, so the founder finds no button there, and a request, vouch or registration
+made there goes to the old list and is lost. To change the founder, name the new one first (the same command with their
 agent id in place of `--reset`), then reset; the other way round the old founder could start in between.
 While a list started by someone else is recorded, the tool says that the new name counts only after a
 reset. The founder's button never brings back a list that was in use: `becomeFounder` takes up a list this
-person deployed earlier only if it is of today's source, nobody else is on it or asking, and it lists them
-under the node and profile they have now; otherwise it deploys a new one. So a new `ApplicationSettings`
-always means a new list too, also where only the settings' source changed.
+person deployed earlier only if it is of today's source, visitors can still read it, nobody else is on it or
+waiting, and it lists them under the node and profile they have now; otherwise it deploys a new one. So
+after a reset, or with a new `ApplicationSettings`, the list is a new one, or the same one again if the
+founder was alone on it and nobody else was waiting (a request the founder had declined stays declined
+there, and that person may ask again). This deploy always makes a new one, because the list's source changed.
+
+**The founder's node moves.** The contract lets the founder change the address recorded for the list, but
+neither the app nor a tool offers it. Until then the app reads the list at the old address. The way out today
+is a reset and a new list.
 
 **What people notice.** The list of verified people starts again, and nobody is told so: tell the ones
 who were on it. The first four are verified one at a time, each with a vouch from everyone verified so
@@ -148,6 +161,12 @@ A refused call is still recorded by the node, whatever its size, and every write
 - **Each request names a node, and the app contacts it.** To show a name, the app of a verified person
   reads the profile at the node address given in each request it shows. Whoever runs that node sees the
   reader's network address and when they looked, and one that never answers delays the names.
+- **`free_place` names a person, not a turn.** A tap from a page that is out of date is refused when somebody
+  else holds the place by now, but if the same person lost it and holds it again, it frees their later turn.
+  They can ask again.
+- **The settings cannot tell whether an id is a list.** A founder who calls `register_verification` by hand
+  could record an id that is not one. Only the owner's reset corrects that. The app deploys the list itself
+  and records that id.
 
 Check: `tools/ibc-check/verification.mjs` (117).
 

@@ -44,7 +44,6 @@ const ApprovePage: React.FC = () => {
   const [leaving, setLeaving] = useState<string | null>(null);
   const [failed, setFailed] = useState<{ id: string; text: string } | null>(null);
   const [freeing, setFreeing] = useState(false);
-  const [freeFailed, setFreeFailed] = useState('');
   const [copied, setCopied] = useState<string | null>(null);
   const [waitedLong, setWaitedLong] = useState(false);
   const verified = trust === 'verified';
@@ -103,13 +102,13 @@ const ApprovePage: React.FC = () => {
   const holderName = nameOrNull(byKey.get(candidate), candidate);
   const freePlace = async () => {
     setFreeing(true);
-    setFreeFailed('');
     try {
       await freePlaceOf(candidate);
       toast.show({ tone: 'success', message: t('council.b.held.freed', 'The place is free. Someone else can be verified now.') });
     } catch (err) {
       reportError('ApprovePage.freePlace', err);
-      setFreeFailed(failureText(err, t, (error) => t('council.b.held.failed', 'The place was not freed. {error}', { error })));
+      // Not inside the card: the re-read below takes the card away when someone else holds the place by now.
+      toast.show({ tone: 'error', message: failureText(err, t, (error) => t('council.b.held.failed', 'The place was not freed. {error}', { error })) });
     } finally {
       await refetch().catch(() => undefined);
       setFreeing(false);
@@ -164,9 +163,6 @@ const ApprovePage: React.FC = () => {
               <p className={pages.intro}>
                 {t('council.b.held.note', 'If you free the place, their requests and any vouches they have are removed. They can ask again.')}
               </p>
-              {freeFailed && (
-                <Banner tone="error">{freeFailed}</Banner>
-              )}
               <div className={styles.actions}>
                 <Button size="md" variant="secondary" loading={freeing} disabled={!!answering} onClick={() => void inTap(freePlace)}>
                   {t('council.b.held.free', 'Free the place')}

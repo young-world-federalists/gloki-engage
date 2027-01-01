@@ -64,6 +64,7 @@ test('what the verified list refuses has a sentence of its own, never "reload th
     ['No founder is named yet', 'noFounder', /has not named/],
     ['Only the named founder can start verification', 'notFounder', /named can start/],
     ['Verification has not started', 'notStarted', /Nobody is verified/],
+    ['Verification has already started', 'alreadyStarted', /already been started.*not started a second time/],
     ['Someone else is being verified right now', 'placeTaken', /Someone else is being verified/],
     ['Someone else holds the place now', 'placeMoved', /Someone else holds the place now, so nothing was changed/],
     ['Nobody holds the place now', 'placeFree', /already free/],

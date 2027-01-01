@@ -10,7 +10,7 @@
 // put on what they throw, and falls back to the wording of older throws.
 import type { TFunction } from '../i18n';
 
-export type ErrorKind = 'network' | 'windowClosed' | 'popupBlocked' | 'signedOut' | 'notFound' | 'alreadyVoted' | 'declined' | 'refused' | 'unsure' | 'noAnswer' | 'otherAccount' | 'clock' | 'askLimit' | 'noFounder' | 'notFounder' | 'notStarted' | 'placeTaken' | 'placeMoved' | 'placeFree' | 'tooLong' | 'generic';
+export type ErrorKind = 'network' | 'windowClosed' | 'popupBlocked' | 'signedOut' | 'notFound' | 'alreadyVoted' | 'declined' | 'refused' | 'unsure' | 'noAnswer' | 'otherAccount' | 'clock' | 'askLimit' | 'noFounder' | 'notFounder' | 'notStarted' | 'alreadyStarted' | 'placeTaken' | 'placeMoved' | 'placeFree' | 'tooLong' | 'generic';
 
 /** The codes thrown errors carry (`coded` below). */
 export type ErrorCode = 'blocked' | 'closed' | 'dismissed' | 'signed-out' | 'not-found' | 'refused' | 'unreachable' | 'no-answer' | 'other-account' | 'forum-not-open' | 'too-late' | 'time-ran-out' | 'clock';
@@ -75,6 +75,7 @@ const OWN_WORDS: [RegExp, ErrorKind][] = [
   [/No founder is named yet/, 'noFounder'],
   [/Only the named founder can start verification/, 'notFounder'],
   [/Verification has not started/, 'notStarted'],
+  [/Verification has already started/, 'alreadyStarted'],
   [/Someone else is being verified right now/, 'placeTaken'],
   [/Someone else holds the place now/, 'placeMoved'],
   [/Nobody holds the place now/, 'placeFree'],
@@ -141,6 +142,8 @@ export function errorText(err: unknown, t: TFunction): string {
       return t('error.notFounder', 'Only the person the project team has named can start this, and that is not this account. Nothing was changed.');
     case 'notStarted':
       return t('error.notStarted', 'Nobody is verified on this network yet, so nobody can vouch for you. Come back once the project team has started.');
+    case 'alreadyStarted':
+      return t('error.alreadyStarted', 'The list of verified people has already been started, perhaps from another window. It was not started a second time. This page shows how things stand now.');
     case 'placeTaken':
       return t('error.placeTaken', 'Someone else is being verified now. While fewer than four people are verified, only one person can be verified at a time. Try again when the place is free.');
     case 'placeMoved':
